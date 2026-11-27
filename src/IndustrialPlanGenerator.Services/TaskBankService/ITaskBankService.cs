@@ -4,54 +4,49 @@ namespace IndustrialPlanGenerator.Services.Contracts.TaskBank;
 public interface ITaskBankService
 {
     /// <summary>
-    /// Filtrar Tareas de Mantenimiento
+    /// Analize the tasks to obtain a list that complain with the parameters in filter
+    /// The Techs only can see Task that have equal line as the Tech
     /// </summary>
-    /// <param name="user"> usuario (Necesario para separar logica por rol)</param>
-    /// <param name="filter"> Parametros a Filtrar</param>
-    /// <returns> Tareas filtradas</returns>
-    Task<List<TaskDto>> FilterTasks(ClaimsPrincipal user, TaskFilterDto filter);
+    /// <param name="techInfo"> Information that say if user is a tech</param>
+    /// <param name="filter"> Parameters to filter</param>
+    /// <returns> A list of leaked tasks, with an authorization boolean</returns>
+    Task<(List<TaskDto> tasks, bool notAuthorized)> FilterTasks(TaskUserTechInfo techInfo, TaskFilterDto filter);
 
     /// <summary>
-    /// Obtener Tarea de Mantenimiento con un ID en especifico
+    /// Get a Maintenance Task by Id
     /// </summary>
-    /// <param name="user"> usuario (Necesario para separar logica por rol)</param>
-    /// <param name="id"> Identificador de la tarea</param>
-    /// <returns> Tarea de Mantenimiento con igual id, notFound=true en caso de no encontrarla</returns>
-    Task<(TaskDto result, bool notFound)> GetTaskbyId(ClaimsPrincipal user, Guid id);
+    /// <param name="techInfo"> Information that say if user is a tech</param>
+    /// <param name="id"> Task's id</param>
+    /// <returns> The Maintenance Task with this Id, a notFound boolean, an authorization boolean</returns>
+    Task<(TaskDto? result, bool notFound, bool notAuthorized)> GetTaskbyId(TaskUserTechInfo techInfo, Guid id);
 
     /// <summary>
-    /// Crear tarea de mantenimiento o retornar una similar
+    /// Check tasks with the same parameters. If there is no one equal create a new Maintenance Task
     /// </summary>
-    /// <param name="taskinfo"> informacion de la tarea a crear</param>
-    /// <returns> Tarea de Mantenimiento nueva. En caso de existir una tarea activa identica activa booleano exist</returns>
-    Task<(TaskDto result, bool exist)> CreateTask(TaskCreateDto taskinfo);
+    /// <param name="techInfo"> Information that say if user is a tech</param>
+    /// <param name="taskinfo"> information of the new Maintenance Task</param>
+    /// <returns>  The new Maintenance Task (or an equal existent tasks), an existence boolean (if exist a similar task), an authorization boolean (create a task in an unauthorized line), a badRequest boolean (if systemId Found)</returns>
+    Task<(TaskDto? result, bool exist, bool notAuthorized, bool badRequest)> CreateTask(TaskUserTechInfo techInfo, TaskCreateDto taskinfo);
 
     /// <summary>
-    /// Permite a un tecnico reclasificar una tarea que le pertenezca
+    /// Allow the technician reclassify a task that he created
     /// </summary>
-    /// <param name="id"> identificador de la tarea</param>
-    /// <param name="user"> usuario para validar pertenencia de la tarea</param>
-    /// <param name="updates"> Datos de actualizacion de la tarea</param>
-    /// <returns> booleano de verificacion: notFound=>tarea no encontrada, invalidplan=>ya esta en plan valido</returns>
-    Task<(bool invalidplan, bool notFound)> ReclassifyTask(Guid id, ClaimsPrincipal user, TaskUpdateDto updates);
+    /// <param name="id"> task's id</param>
+    /// <param name="techInfo"> Information that say if user is a tech</param>
+    /// <param name="updates"> Parameters that the tech want update</param>
+    /// <returns> A touple of booleans: inValidPlan (indicate if the task is in a valid plan), notFound (there is not a task with this id), notAuthorized (the task was not created by the user or want update his line to an unauthorized one)</returns>
+    Task<(bool inValidPlan, bool notFound, bool notAuthorized)> ReclassifyTask(Guid id, TaskUserTechInfo techInfo, TaskUpdateDto updates);
 
     /// <summary>
-    /// Obtener Tareas Duplicadas de un grupo de tareas activas
+    /// Obtain All duplicates tasks (Considered duplicates if has equal description, systemId, type and criticality)
     /// </summary>
-    /// <returns> Retorna tareas duplicadas</returns>
+    /// <returns> Get a list with the information of the duplicates tasks</returns>
     Task<List<TaskDto>> GetDuplicatesTasks();
 
     /// <summary>
-    /// Marcar la tarea de mantenimiento como duplicada
+    /// Update the maintenance task's status as duplicated
     /// </summary>
-    /// <param name="id"> id de la tarea</param>
-    /// <returns> booleano de verificacion: notFound=>tarea no encontrada, isNotAlreadyDuplicade=>ya estaba como tarea duplicada</returns>
-    Task<(bool notFound, bool isAlreadyDuplicade)> MarkDuplicateTasks(Guid id);
-
-    /// <summary>
-    /// Desmarcar la tarea de mantenimiento como duplicada
-    /// </summary>
-    /// <param name="id"> id de la tarea</param>
-    /// <returns> booleano de verificacion: notFound=>tarea no encontrada, isNotAlreadyDuplicade=>ya estaba como tarea normal</returns>
-    Task<(bool notFound, bool isNotAlreadyDuplicade)> DisMarkDuplicateTasks(Guid id);
+    /// <param name="id"> task id</param>
+    /// <returns> Verification boolean: notFound (if there is not tasks with that id)</returns>
+    Task<bool> MarkDuplicateTasks(Guid id);
 }

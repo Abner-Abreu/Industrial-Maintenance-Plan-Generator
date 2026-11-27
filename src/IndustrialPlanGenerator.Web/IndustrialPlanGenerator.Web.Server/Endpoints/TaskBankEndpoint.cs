@@ -11,61 +11,56 @@ public static class TaskBankEndpoints
         var api = app.MapGroup("/api");
         var tareas = api.MapGroup("/tareas");
 
-        // TAR-1: GET /api/tareas [PDF]
+        // TAR-1: GET /api/tareas
         tareas.MapGet("/", GetTaskwithFilter)
         .WithName("GetTaskWithFilters")
-        .WithSummary("Devuelve las tareas que cumplan con los filtros correspondientes.")
+        .WithSummary("Get a list of tasks that complains with the filters parameters.")
         .Produces<List<TaskDto>>(StatusCodes.Status200OK)
+        .ProducesProblem(StatusCodes.Status401Unauthorized)
         .RequireAuthorization(policy => policy.RequireRole(Policies.Technician, Policies.PlantManager, Policies.Administrator));
 
         // // TAR-2: GET /api/tareas/{id}
         tareas.MapGet("/{id:guid}", GetTaskbyId)
         .WithName("GetTaskbyId")
-        .WithSummary("Devuelve una tareas que posea el id correspondiente.")
+        .WithSummary("Get a task by id.")
         .Produces<TaskDto>(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status401Unauthorized)
         .RequireAuthorization(policy => policy.RequireRole(Policies.Technician, Policies.PlantManager, Policies.Administrator));
 
         // TAR-3: POST /api/tareas
         tareas.MapPost("/", CreateTask)
         .WithName("CreateTask")
-        .WithSummary("Genera una tarea nueva")
+        .WithSummary("Create a new task")
         .Produces<TaskDto>(StatusCodes.Status201Created)
         .ProducesProblem(StatusCodes.Status409Conflict)
+        .ProducesProblem(StatusCodes.Status401Unauthorized)
+        .ProducesProblem(StatusCodes.Status400BadRequest)
         .RequireAuthorization(policy => policy.RequireRole(Policies.Technician));
 
         // TAR-4: PUT /api/tareas/{id}
         tareas.MapPut("/{id:guid}", ReclassifyTask)
         .WithName("ReclassifyTask")
-        .WithSummary("Reclasifica una tarea de mantenimiento")
+        .WithSummary("Reclassify a task")
         .Produces(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+        .ProducesProblem(StatusCodes.Status401Unauthorized)
         .RequireAuthorization(policy => policy.RequireRole(Policies.Technician));
         
-        // TAR-5: GET /api/tareas/duplicados (se coloca antes de {id} para evitar colisión de rutas)
+        // TAR-5: GET /api/tareas/duplicados
         tareas.MapGet("/duplicados", ViewDuplicates)
         .WithName("ViewDuplicatesTasks")
-        .WithSummary("Ver tareas de mantenimiento duplicadas")
+        .WithSummary("Get duplicates tasks")
         .Produces<List<TaskDto>>(StatusCodes.Status200OK)
         .RequireAuthorization(policy => policy.RequireRole(Policies.Administrator));
         
-        // TAR-6: PUT /api/tareas/{id}/marcar-duplicada         (Cambie el tipo de Post -> Put)
+        // TAR-6: PUT /api/tareas/{id}/marcar-duplicada
         tareas.MapPut("/{id:guid}/marcar-duplicada", MarkDuplicates)
         .WithName("MarkDuplicatesTasks")
-        .WithSummary("Marcar tareas de mantenimiento duplicadas")
+        .WithSummary("Mark a task as duplicate")
         .Produces(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status404NotFound)
-        .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
-        .RequireAuthorization(policy => policy.RequireRole(Policies.Administrator));
-
-        //Cree este endpoint por si acaso >:3
-        tareas.MapPut("/{id:guid}/desmarcar-duplicada", DisMarkDuplicates)
-        .WithName("DisMarkDuplicatesTasks")
-        .WithSummary("Desmarcar tareas de mantenimiento como duplicadas")
-        .Produces(StatusCodes.Status200OK)
-        .ProducesProblem(StatusCodes.Status404NotFound)
-        .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
         .RequireAuthorization(policy => policy.RequireRole(Policies.Administrator));
 
         return app;
@@ -73,81 +68,143 @@ public static class TaskBankEndpoints
 
 
     /// <summary>
-    /// Llama al servicio del banco de tareas para conseguir tareas por filtrado
+    /// Call the Service of Tasks Bank to obtain information of tasks that complain with certain properties
     /// </summary>
-    /// <param name="user"> Usuario (Necesario para separar la logica por rol)</param>
-    /// <param name="filter"> Filtros</param>
-    /// <param name="service"> Servicio del Banco de Tareas</param>
-    /// <returns> Tareas Filtradas</returns>
-    private static async Task<Ok<List<TaskDto>>> GetTaskwithFilter(ClaimsPrincipal user, TaskFilterDto filter, ITaskBankService service)
+    /// <param name="user"> Info of the user</param>
+    /// <param name="filter"> Parameters to filter</param>
+    /// <param name="service"> Interface that implement the logic of Tasks Bank</param>
+    /// <returns> `Http results: Ok (with a list of tasks), Unauthorized (if Tech want see tasks that he can't)</returns>
+    private static async Task<Results<Ok<List<TaskDto>>, UnauthorizedHttpResult>> GetTaskwithFilter(ClaimsPrincipal user, TaskFilterDto filter, ITaskBankService service)
     {
-        List<TaskDto> result = await service.FilterTasks(user, filter);
-        return TypedResults.Ok(result);
-    }
+        var userIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value
+        ?? user.FindFirst("sub")?.Value;
 
-
-    /// <summary>
-    /// Llama al Servicio del Banco de Tareas para obtener una Tarea por un Id
-    /// </summary>
-    /// <param name="user"> Usuario (Necesario para separar la logica por rol)</param>
-    /// <param name="id"> Identificador de la Tarea</param>
-    /// <param name="service"> Servicio del Banco de Tareas</param>
-    /// <returns> Tarea de igual id, o null en caso de no existir</returns>
-    private static async Task<Results<Ok<TaskDto>, NotFound>> GetTaskbyId(Guid id, ClaimsPrincipal user, ITaskBankService service)
-    {
-        var (result, notFound) = await service.GetTaskbyId(user, id);
-        if(notFound)
+        if(!Guid.TryParse(userIdClaim, out var userId))
         {
-            return TypedResults.NotFound();
+            return TypedResults.Unauthorized();
+        }
+
+        TaskUserTechInfo userInfo = new TaskUserTechInfo(user.IsInRole(Policies.Technician),userId);
+
+        var (result, notAuthorized) = await service.FilterTasks(userInfo, filter);
+        if (notAuthorized)
+        {
+            return TypedResults.Unauthorized();
         }
         return TypedResults.Ok(result);
     }
 
 
     /// <summary>
-    /// Llamada al servicio para la creacion de Tareas de Mantenimiento nuevas (en caso de haber una identica retorna la existente)
+    /// Call the Service of Tasks Bank to obtain information of a task by Id
     /// </summary>
-    /// <param name="info"> Informacion de la nueva tarea</param>
-    /// <param name="service"> Servicio del Banco de Tareas</param>
-    /// <returns> Tarea Creada o la existente</returns>
-    private static async Task<Results<Created<TaskDto>, Conflict>> CreateTask(TaskCreateDto info, ITaskBankService service)
+    /// <param name="user"> Info of the user</param>
+    /// <param name="id"> Identifier of the task</param>
+    /// <param name="service"> Interface that implement the logic of Tasks Bank</param>
+    /// <returns> Http results: Ok (with the task), NotFound (if there is not a task with that id),  Unauthorized (if Tech want see tasks that he can't)</returns>
+    private static async Task<Results<Ok<TaskDto>, NotFound, UnauthorizedHttpResult>> GetTaskbyId(Guid id, ClaimsPrincipal user, ITaskBankService service)
     {
-        var (result, exist) = await service.CreateTask(info);
+        var userIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value
+        ?? user.FindFirst("sub")?.Value;
+
+        if(!Guid.TryParse(userIdClaim, out var userId))
+        {
+            return TypedResults.Unauthorized();
+        }
+        
+        TaskUserTechInfo userInfo = new TaskUserTechInfo(user.IsInRole(Policies.Technician),userId);
+
+        var (result, notFound, notAuthorized) = await service.GetTaskbyId(userInfo, id);
+        if(notFound || result == null)
+        {
+            return TypedResults.NotFound();
+        }
+        else if (notAuthorized)
+        {
+            return TypedResults.Unauthorized();
+        }
+        return TypedResults.Ok(result);
+    }
+
+
+    /// <summary>
+    /// Call the Service of Tasks Bank to create a new Maintenance Task.
+    /// If there is a task witn the same parameters, return that task
+    /// </summary>
+    /// <param name="user"> Info of the user</param>
+    /// <param name="info"> Information abaut the new task</param>
+    /// <param name="service"> Interface that implement the logic of Tasks Bank</param>
+    /// <returns> Http results: Created (with the task), Conflict (if there is an equal task. Return the existent task),  Unauthorized (if Tech want create a task in a line that he can't), BadRequest (If the is not a system with this systemId)</returns>
+    private static async Task<Results<Created<TaskDto>, Conflict<TaskDto>, UnauthorizedHttpResult, BadRequest>> CreateTask(ClaimsPrincipal user, TaskCreateDto info, ITaskBankService service)
+    {
+        var userIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value
+        ?? user.FindFirst("sub")?.Value;
+
+        if(!Guid.TryParse(userIdClaim, out var userId))
+        {
+            return TypedResults.Unauthorized();
+        }
+        
+        TaskUserTechInfo userInfo = new TaskUserTechInfo(user.IsInRole(Policies.Technician),userId);
+
+        var (result, exist, notAuthorized, badRequest) = await service.CreateTask(userInfo, info);
         if (exist)
         {
-            return TypedResults.Conflict();
+            return TypedResults.Conflict(result);
+        }
+        else if (notAuthorized)
+        {
+            return TypedResults.Unauthorized();
+        }
+        else if (badRequest)
+        {
+            return TypedResults.BadRequest();
         }
         return TypedResults.Created("", result);
     }
 
 
     /// <summary>
-    /// Llama al servicio para actualizar los parametros de una tarea que no este en un plan valido
+    /// Call the Service of Tasks Bank to update an especific Maintenance Task.
     /// </summary>
-    /// <param name="id"> Identificador de la tarea</param>
-    /// <param name="user"> Usuario para verificar pertenecia de la tarea</param>
-    /// <param name="updates"> Datos a actualizar</param>
-    /// <param name="service"> Servicio del Banco de Tareas</param>
-    /// <returns> Tarea con los parametros actualizados, o null en caso de estar en plan valido</returns>
-    private static async Task<Results<Ok, UnprocessableEntity, NotFound>> ReclassifyTask(Guid id, ClaimsPrincipal user, TaskUpdateDto updates, ITaskBankService service)
+    /// <param name="id"> task's id</param>
+    /// <param name="user"> Info of the user</param>
+    /// <param name="updates"> Parameters to update</param>
+    /// <param name="service"> Interface that implement the logic of Tasks Bank</param>
+    /// <returns> Http results: Ok, UnprocessableEntity (if the task is in a valid plan), NotFound (if there isn't a task with that id) , Unauthorized (if task don't own to the user or change the task line to an authorized one)</returns>
+    private static async Task<Results<Ok, UnprocessableEntity, NotFound, UnauthorizedHttpResult>> ReclassifyTask(Guid id, ClaimsPrincipal user, TaskUpdateDto updates, ITaskBankService service)
     {
-        var (invalidplan, notFound) = await service.ReclassifyTask(id, user, updates);
-        if (invalidplan)
+        var userIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value
+        ?? user.FindFirst("sub")?.Value;
+
+        if(!Guid.TryParse(userIdClaim, out var userId))
+        {
+            return TypedResults.Unauthorized();
+        }
+        
+        TaskUserTechInfo userInfo = new TaskUserTechInfo(user.IsInRole(Policies.Technician),userId);
+
+        var (inValidPlan, notFound, notAuthorized) = await service.ReclassifyTask(id, userInfo, updates);
+        if (inValidPlan)
         {
             return TypedResults.UnprocessableEntity();
         }
-        else if(notFound){
+        else if (notFound){
             return TypedResults.NotFound();
+        }
+        else if (notAuthorized)
+        {
+            return TypedResults.Unauthorized();
         }
         return TypedResults.Ok();
     }
 
 
     /// <summary>
-    /// Obtener mediante el servicio las tareas duplicadas de un grupo de tareas activas
+    /// Call the Service of Tasks Bank to obtain all the duplicates tasks
     /// </summary>
-    /// <param name="service"> Servicio del Banco de Tareas</param>
-    /// <returns> Tareas Duplicadas</returns>
+    /// <param name="service"> Interface that implement the logic of Tasks Bank</param>
+    /// <returns> Http results: Ok (with all duplicates tasks)</returns>
     private static async Task<Ok<List<TaskDto>>> ViewDuplicates(ITaskBankService service)
     {
         List<TaskDto> result = await service.GetDuplicatesTasks();
@@ -156,43 +213,18 @@ public static class TaskBankEndpoints
 
 
     /// <summary>
-    /// Marcar tarea de mantenimiento como duplicada
+    /// Call the Service of Tasks Bank to update the task's Status as Duplicated
     /// </summary>
-    /// <param name="id"> id de la tarea duplicada</param>
-    /// <param name="service"> Servicio del Banco de Tareas</param>
-    /// <returns> Respuesta Ok</returns>
-    private static async Task<Results<Ok, UnprocessableEntity, NotFound>> MarkDuplicates(Guid id, ITaskBankService service)
+    /// <param name="id"> Task id</param>
+    /// <param name="service"> Interface that implement the logic of Tasks Bank</param>
+    /// <returns> Http results: Ok, NotFound (if there is not a task with this id)</returns>
+    private static async Task<Results<Ok, NotFound>> MarkDuplicates(Guid id, ITaskBankService service)
     {
-        var (notFound, isAlreadyDuplicade) = await service.MarkDuplicateTasks(id);
-        if (isAlreadyDuplicade)
-        {
-            return TypedResults.UnprocessableEntity();
-        }
-        else if(notFound){
+        bool notFound = await service.MarkDuplicateTasks(id);
+        if(notFound){
             return TypedResults.NotFound();
         }
         return TypedResults.Ok();
     }
-
-
-    /// <summary>
-    /// Desmarcar tarea de mantenimiento como duplicada
-    /// </summary>
-    /// <param name="id"> id de la tarea duplicada</param>
-    /// <param name="service"> Servicio del Banco de Tareas</param>
-    /// <returns> Respuesta Ok</returns>
-    private static async Task<Results<Ok, UnprocessableEntity, NotFound>> DisMarkDuplicates(Guid id, ITaskBankService service)
-    {
-        var (notFound, isAlreadyDuplicade) = await service.DisMarkDuplicateTasks(id);
-        if (isAlreadyDuplicade)
-        {
-            return TypedResults.UnprocessableEntity();
-        }
-        else if(notFound){
-            return TypedResults.NotFound();
-        }
-        return TypedResults.Ok();
-    }
-
 }
 

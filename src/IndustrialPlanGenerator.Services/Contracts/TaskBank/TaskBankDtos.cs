@@ -4,29 +4,39 @@ using TaskStatus = IndustrialPlanGenerator.Domain.Entities.TaskStatus;
 namespace IndustrialPlanGenerator.Services.Contracts.TaskBank;
 
 
+// Created to operate by rols
+
+/// <summary>
+/// Send the information necessary to resolve is user is a Tech
+/// </summary>
+/// <param name="isTech"> Boolean that say if user is a tech</param>
+/// <param name="techId"> Tech's id</param>
+public sealed record TaskUserTechInfo(bool isTech, Guid techId);
+
+
+
+
+
 // Tasks Bank-1
 
 /// <summary>
-/// Obtener Tareas con los valores de filtrado
+/// Dto to save filter parameters
 /// </summary>
-/// <param name="LineId"> Identificador de Linea (opcional)</param>
-/// <param name="SystemId"> Identificador del Sistema o Equipo (opcional)</param>
-/// <param name="Type"> Tipo (Preventivo, Correctivo, Predictivo) (opcional)</param>
-/// <param name="Criticality"> Criticidad (Bajo, Medio, Alto) (opcional)</param>
-/// <param name="Status"> Estado (Activo, Duplicado) (opcional)</param>
-/// <param name="CreatorId"> Identificador del Creador (opcional)</param>
-/// <param name="Date"> Fecha de Creacion (opcional)</param>
-/// <param name="Description"> Descripcion de la Tarea (opcional)</param>
-public sealed record TaskFilterDto(Guid? LineId, Guid? SystemId, MaintenanceType? Type, Criticality? Criticality, TaskStatus? Status, Guid? CreatorId, DateOnly? Date, string? Description);
+/// <param name="LineId"> Line's Identifier (optional)</param>
+/// <param name="SystemId"> System-Equipment's Identifier(optional)</param>
+/// <param name="Type"> Task's Type (Preventive, Corrective, Predictive) (optional)</param>
+/// <param name="Criticality"> Task's Criticality (Low, Medium, High) (optional)</param>
+public sealed record TaskFilterDto(Guid? LineId, Guid? SystemId, MaintenanceType? Type, Criticality? Criticality);
 
 /// <summary>
-/// Dto de salida para obtener informacion de una tarea
+/// Dto to show information about a task
 /// </summary>
-/// <param name="id"> id de la tarea</param>
-/// <param name="description"> descripcion de la tarea</param>
-/// <param name="criticality"> criticidad de la tarea</param>
-/// <param name="systemId"> id del sistema o equipo al que responde la tarea</param>
-public sealed record TaskDto(Guid id, string description, Criticality criticality, Guid systemId);
+/// <param name="id"> Task's Id</param>
+/// <param name="description"> Task's Description</param>
+/// <param name="type"> Task's Type</param>
+/// <param name="criticality"> Task's Criticality</param>
+/// <param name="systemId"> Task System's Id</param>
+public sealed record TaskDto(Guid id, string description, MaintenanceType type, Criticality criticality, Guid systemId);
 
 
 
@@ -35,12 +45,12 @@ public sealed record TaskDto(Guid id, string description, Criticality criticalit
 // Tasks Bank-3
 
 /// <summary>
-/// Datos para la creacion de tareas
+/// Dto with the information to create tasks
 /// </summary>
-/// <param name="Description"> Descripcion de la tarea</param>
-/// <param name="SystemId"> Identificador del Sistema o Equipo</param>
-/// <param name="Type"> Tipo (Preventivo, Correctivo, Predictivo)</param>
-/// <param name="Criticality"> Criticidad (Bajo, Medio, Alto)</param>
+/// <param name="Description"> Description of the tasks</param>
+/// <param name="SystemId"> Identifier of the Equipment System</param>
+/// <param name="Type"> Type (Preventive, Corrective, Predictive)</param>
+/// <param name="Criticality"> Criticality (Low, Medium, High)</param>
 public sealed record TaskCreateDto(string Description, Guid SystemId, MaintenanceType Type, Criticality Criticality);
 
 
@@ -50,9 +60,9 @@ public sealed record TaskCreateDto(string Description, Guid SystemId, Maintenanc
 // Tasks Bank-4
 
 /// <summary>
-/// Reclasificar la Tarea cambiando los parametros
+/// Reclassify task changing the parameters
 /// </summary>
-/// <param name="SystemId"> Identificador del Sistema</param>
-/// <param name="Type"> Tipo (Preventivo, Correctivo, Predictivo)</param>
-/// <param name="Criticality"> Criticidad (Bajo, Medio, Alto)</param>
+/// <param name="SystemId"> Id of the EquipmentSystem</param>
+/// <param name="Type"> Type (Preventive, Corrective, Predictive)</param>
+/// <param name="Criticality"> Criticality (Low, Medium, High)</param>
 public sealed record TaskUpdateDto(Guid SystemId, MaintenanceType Type, Criticality Criticality);
