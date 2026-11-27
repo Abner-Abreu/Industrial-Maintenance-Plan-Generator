@@ -4,26 +4,26 @@ using IndustrialPlanGenerator.Services.Contracts.PlanAssig;
 public interface IAssigPlans
 {
     /// <summary>
-    /// Crear asignacion
+    /// Make an assignation
     /// </summary>
-    /// <param name="assig"> datos de la asignacion</param>
-    /// <returns> Asignacion con datos booleanos de confirmacion (bool IsValid, bool belongline, bool IsDouble)</returns>
-    Task<(AssigGetOne, bool, bool, bool)> CreateAssig(AssignationCreateDto assig);
+    /// <param name="assig"> Dates of assignations</param>
+    /// <returns> Values of the assignation, bool isNotValid (is plan is not valid), bool belongline (if operator don't belog in that line), bool IsDouble (if is a double assignation), bool NotFound (if plan or operator wasn't found)</returns>
+    Task<(AssignationDto? assignation, bool isNotValid, bool notBelongLine, bool IsDouble, bool NotFound)> CreateAssig(AssignationCreateDto assig);
 
 
     /// <summary>
-    /// Cancelar una asignacion
+    /// Cancel an assignation
     /// </summary>
-    /// <param name="id">id de la asignacion</param>
-    /// <returns> booleano que confirma si se llego a encontrar la asignacion</returns>
+    /// <param name="id"> asignation's Id</param>
+    /// <returns> Boolean that says if operation was sucessful</returns>
     Task<bool> CancelAssig(Guid id);
 
 
     /// <summary>
-    /// Obtener asignaciones con valores de filtrado
+    /// Get a list of assignation with filter parameters
     /// </summary>
-    /// <param name="user"> usuario</param>
-    /// <param name="filter"> parametros del filtro</param>
-    /// <returns> asignaciones que cumplen con el filtrado</returns>
-    Task<List<AssigGetOne>> GetAssig(ClaimsPrincipal user, AssignationFilterDto filter);
+    /// <param name="user"> User information</param>
+    /// <param name="filter"> Filter parameters</param>
+    /// <returns> A list of assignations that comply with filter parameters, unauthorized (if tech select an unauthorized line)</returns>
+    Task<(List<AssignationDto>, bool unauthorized)> GetAssig(AssigUserInfo user, AssignationFilterDto filter);
 }

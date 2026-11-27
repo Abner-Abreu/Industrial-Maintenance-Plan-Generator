@@ -14,16 +14,16 @@ public static class PlanAssigEndpoints
         // ASG-1: POST /api/asignaciones
         asignaciones.MapPost("/", CreateAssig)
         .WithName("CreateAssig")
-        .WithSummary("Crear una asignacion")
-        .Produces<AssigGetOne>(StatusCodes.Status201Created)
+        .WithSummary("Create an assignation")
+        .Produces<AssignationDto>(StatusCodes.Status201Created)
         .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
         .ProducesProblem(StatusCodes.Status409Conflict)
         .RequireAuthorization(policy => policy.RequireRole(Policies.Administrator, Policies.PlantManager));
         
         // ASG-2: DELETE /api/asignaciones/{id}/cancelar
         asignaciones.MapPost("/{id:guid}/cancelar", CancelAssig)
-        .WithName("CreateAssig")
-        .WithSummary("Cancelar una asignacion")
+        .WithName("CancelAssig")
+        .WithSummary("Cancel an assignation")
         .Produces(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .RequireAuthorization(policy => policy.RequireRole(Policies.Administrator, Policies.PlantManager));
@@ -31,24 +31,28 @@ public static class PlanAssigEndpoints
         // ASG-3: GET /api/asignaciones [PDF]
         asignaciones.MapGet("/", GetAssig)
         .WithName("GetAssig")
-        .WithSummary("Obtener Asignaciones por filtro")
-        .Produces<List<AssigGetOne>>(StatusCodes.Status200OK)
+        .WithSummary("Get assignations by filter")
+        .Produces<List<AssignationDto>>(StatusCodes.Status200OK)
         .RequireAuthorization(policy => policy.RequireRole(Policies.Administrator, Policies.PlantManager, Policies.Technician));
         
         return app;
     }
 
     /// <summary>
-    /// Datos para crear una asignacion
+    /// Create an assignation
     /// </summary>
-    /// <param name="assig">Datos de la asignacion</param>
-    /// <param name="service">Servicio de Asignacion</param>
-    /// <returns> Asignacion nueva</returns>
-    private static async Task<Results<Created<AssigGetOne>, UnprocessableEntity, Conflict>> CreateAssig(AssignationCreateDto assig, IAssigPlans service)
+    /// <param name="assig"> Data of the assignation</param>
+    /// <param name="service"> Interface that implement the logic of Assignations</param>
+    /// <returns> Http results: Create (Data of the new assignation), UnprocessableEntity (if plan isn't valid or operator don't belong to this line), Conflic (If is a double assignation), NotFound (if Operator or Plan wasn't found)</returns>
+    private static async Task<Results<Created<AssignationDto>, UnprocessableEntity, Conflict, NotFound>> CreateAssig(AssignationCreateDto assig, IAssigPlans service)
     {
-        var (result, IsValid, belongline, IsDouble) = await service.CreateAssig(assig);
+        var (result, IsNotValid, notBelongLine, IsDouble, NotFound) = await service.CreateAssig(assig);
 
-        if (!IsValid || !belongline)
+        if (NotFound)
+        {
+            return TypedResults.NotFound();
+        }
+        else if (IsNotValid || notBelongLine)
         {
             return TypedResults.UnprocessableEntity();
         }
@@ -64,11 +68,11 @@ public static class PlanAssigEndpoints
 
 
     /// <summary>
-    /// Cancela una asignacion
+    /// Cancel an assignation
     /// </summary>
-    /// <param name="id"> id de la asignacion</param>
-    /// <param name="service"> Servicio de asignacion</param>
-    /// <returns> Llamada http vacia con confirmacion o no encontrada</returns>
+    /// <param name="id"> asignation's id</param>
+    /// <param name="service"> Interface that implement the logic of Assignations</param>
+    /// <returns> Http results: Ok (Complete), NotFound (assignation wasn't found)</returns>
     private static async Task<Results<Ok,NotFound>> CancelAssig(Guid id, IAssigPlans service)
     {
         bool notFoundAssig = await service.CancelAssig(id);
@@ -81,15 +85,29 @@ public static class PlanAssigEndpoints
 
 
     /// <summary>
-    /// Obtener asignaciones con valores de filtrado
+    /// Get assignations with filter
     /// </summary>
-    /// <param name="user"> usuario</param>
-    /// <param name="filter"> filtro de las asignaciones</param>
-    /// <param name="service"> Servicio de asignacion</param>
-    /// <returns> asignaciones filtradas</returns>
-    private static async Task<Ok<List<AssigGetOne>>> GetAssig(ClaimsPrincipal user, AssignationFilterDto filter, IAssigPlans service)
+    /// <param name="user"> user information</param>
+    /// <param name="filter"> Filter parameters</param>
+    /// <param name="service"> Interface that implement the logic of Assignations</param>
+    /// <returns> Leaked assignations</returns>
+    private static async Task<Results<Ok<List<AssignationDto>>, UnauthorizedHttpResult>> GetAssig(ClaimsPrincipal user, AssignationFilterDto filter, IAssigPlans service)
     {
-        List<AssigGetOne> result = await service.GetAssig(user, filter);
+        var userIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value
+        ?? user.FindFirst("sub")?.Value;
+
+        if(!Guid.TryParse(userIdClaim, out var userId))
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        AssigUserInfo userInfo= new AssigUserInfo(user.IsInRole(Policies.Technician),userId);
+
+        var (result, unauthorized) = await service.GetAssig(userInfo, filter);
+        if (unauthorized)
+        {
+            return TypedResults.Unauthorized();
+        }
         return TypedResults.Ok(result);
     }
 
