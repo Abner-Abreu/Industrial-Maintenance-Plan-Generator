@@ -33,6 +33,13 @@ public class TaskExecutionRepository : ITaskExecutionRepository
             .AnyAsync(t => t.Id == executionId && !t.Completed, ct);
     }
 
+    public async Task<IReadOnlyList<TaskExecution>> GetbyLine(Guid lineId, CancellationToken ct = default)
+    {
+        return await _context.TaskExecutions
+            .Where(t => t.PlanAssignment.MaintenancePlan.LineId == lineId)
+            .ToListAsync(ct);
+    }
+
     public async Task AddAsync(TaskExecution execution, CancellationToken ct = default)
     {
         await _context.TaskExecutions.AddAsync(execution, ct);

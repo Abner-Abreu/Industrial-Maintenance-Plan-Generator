@@ -10,6 +10,8 @@ public interface ITaskExecutionRepository
     // RI-34
     Task<bool> IsThereUnfulfilledExecutionAsync(Guid executionId, CancellationToken ct = default);
 
+    Task<IReadOnlyList<TaskExecution>> GetbyLine(Guid lineId, CancellationToken ct = default);
+
     Task AddAsync(TaskExecution execution, CancellationToken ct = default);
     void Update(TaskExecution execution);
 }

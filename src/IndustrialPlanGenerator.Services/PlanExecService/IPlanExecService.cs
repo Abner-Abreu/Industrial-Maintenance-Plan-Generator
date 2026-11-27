@@ -4,29 +4,29 @@ using IndustrialPlanGenerator.Services.Contracts.PlanExec;
 public interface IPlanExecService
 {
     /// <summary>
-    /// Obtener el avance de ejecucion de la asignacion del usuario (Operador)
+    /// Get the progress of the user's assignation 
     /// </summary>
-    /// <param name="lineid"> id de la linea (opcional)</param>
-    /// <param name="user"> usuario</param>
-    /// <returns> retornar el avance de la asignacion(ExecProgress)</returns>
-    Task<(List<ExecProgressDto> progress, bool notFound)> GetExecutionProgress(Guid? lineid, ClaimsPrincipal user);
+    /// <param name="lineid"> line's Id (optional)</param>
+    /// <param name="userId"> user id</param>
+    /// <returns> Get the progress of the user assignation</returns>
+    Task<List<ExecProgressDto>> GetExecutionProgress(Guid? lineid, Guid userId);
 
 
     /// <summary>
-    /// Obtener el avance de ejecucion por id de la asignacion
+    /// Get the progress of the assignation by id
     /// </summary>
-    /// <param name="id"> id de la asignacion</param>
-    /// <param name="user"> usuario</param>
-    /// <returns> retornar el avance de la asignacion, o null en caso de no encontrarla</returns>
-    Task<(ExecProgressbyAssig progress, bool notFound)> GetExecutionbyId(Guid? id, ClaimsPrincipal user);
+    /// <param name="id"> assignation's id</param>
+    /// <param name="userInfo"> user's Info</param>
+    /// <returns> get the progres of the assignation, boolean notFoun (if assignation wasn't found)</returns>
+    Task<(List<PlanExecutionsDto> executions, bool notFound, bool unauthorized)> GetExecutionbyId(Guid id, ExecUserInfo userInfo);
 
 
     /// <summary>
-    /// Registrar la ejecucion de una tarea
+    /// Register the execution of a task
     /// </summary>
-    /// <param name="taskid"> id de la tarea de mantenimiento</param>
-    /// <param name="execinfo"> informacion sobre la ejecucion</param>
-    /// <returns> Booleanos de verificacion: NotAssig->Asignacion no activa, NoTaskPlan->Tarea no pertenece al plan, IsRegistered:Si la tarea esta registrada</returns>
-    Task<(PlanExecutionsDto execution, bool NotAssig, bool NoTaskPlan, bool IsRegistered)> CreateExecution(Guid taskid, ExecCreateDto execinfo);
+    /// <param name="assignationId"> assignation's id</param>
+    /// <param name="execinfo"> execution's information</param>
+    /// <returns> Get that execution, NotAssig (if assignation wasn't active), NoTaskPlan (if task doesn't own to the plan), IsRegistered (if task was registered)</returns>
+    Task<(PlanExecutionsDto? execution, bool NotAssig, bool NoTaskPlan, bool IsRegistered)> CreateExecution(Guid assignationId, ExecCreateDto execinfo);
 
 }

@@ -17,23 +17,23 @@ public static class PlanExecEndpoints
         // EJE-1: GET /api/mis-asignaciones?lineaId=
         api.MapGet("/mis-asignaciones", MyAssigs)
         .WithName("MyAssigs")
-        .WithSummary("Ver asignaciones con su respectivo avance")
+        .WithSummary("Get user assignation with his executions")
         .Produces<List<ExecProgressDto>>(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .RequireAuthorization(policy => policy.RequireRole(Policies.Operator));
 
         // EJE-2: GET /api/asignaciones/{id}
-        asignaciones.MapGet("/{id:guid}", MyAssigbyId)
-        .WithName("MyAssigbyId")
-        .WithSummary("Ver una asignacion especificada por id")
-        .Produces<ExecProgressbyAssig>(StatusCodes.Status200OK)
+        asignaciones.MapGet("/{id:guid}", GetAssigbyId)
+        .WithName("GetAssigbyId")
+        .WithSummary("Get an assignation by Id and his executions")
+        .Produces<List<PlanExecutionsDto>>(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .RequireAuthorization(policy => policy.RequireRole(Policies.Operator, Policies.Technician, Policies.Administrator, Policies.PlantManager));
         
         // EJE-3: POST /api/asignaciones/{id}/ejecuciones
         asignaciones.MapPost("/{id:Guid}/ejecuciones", CreateExec)
         .WithName("CreateExec")
-        .WithSummary("Ingresar una ejecucion del plan de mantenimiento")
+        .WithSummary("Create an execution by an assignation")
         .Produces<PlanExecutionsDto>(StatusCodes.Status201Created)
         .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
         .ProducesProblem(StatusCodes.Status409Conflict)
@@ -44,48 +44,67 @@ public static class PlanExecEndpoints
     }
 
     /// <summary>
-    /// Obtener Tareas y pogresos de la assignacion
+    /// Get an assignation and his progress
     /// </summary>
-    /// <param name="lineaid"> id de la linea</param>
-    /// <param name="user"> usuario</param>
-    /// <param name="service"> servicio de Ejecucion de Planes</param>
-    /// <returns> Planes de Mantenimiento asignados con los progresos de estas</returns>
-    public static async Task<Results<Ok<List<ExecProgressDto>>, NotFound>> MyAssigs(Guid lineaid, ClaimsPrincipal user, IPlanExecService service)
+    /// <param name="lineaid"> line's Id</param>
+    /// <param name="user"> user's info</param>
+    /// <param name="service"> Interface that implement the logic of Executions</param>
+    /// <returns> Http Results: Ok (List of assignation and progress), Unauthorized (if can't obtain user Id )</returns>
+    public static async Task<Results<Ok<List<ExecProgressDto>>, UnauthorizedHttpResult>> MyAssigs(Guid lineaid, ClaimsPrincipal user, IPlanExecService service)
     {
-        var (result, notFound) = await service.GetExecutionProgress(lineaid, user);
-        if (notFound)
+        var userIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value
+        ?? user.FindFirst("sub")?.Value;
+
+        if(!Guid.TryParse(userIdClaim, out var userId))
         {
-            return TypedResults.NotFound();
+            return TypedResults.Unauthorized();
         }
+
+        var result = await service.GetExecutionProgress(lineaid, userId);
         return TypedResults.Ok(result);
     }
 
 
     /// <summary>
-    /// Obtener Tareas y pogresos de la assignacion
+    /// Get an assignation by Id and his executions
     /// </summary>
-    /// <param name="id"> id de la asignacion</param>
-    /// <param name="user"> usuario</param>
-    /// <param name="service"> servicio de Ejecucion de Planes</param>
-    /// <returns> Planes de Mantenimiento asignados con los progresos de estas o null en caso de no existir dicha asignacion</returns>
-    public static async Task<Results<Ok<ExecProgressbyAssig>,NotFound>> MyAssigbyId(Guid id, ClaimsPrincipal user, IPlanExecService service)
+    /// <param name="id"> Assignation's id</param>
+    /// <param name="user"> user info</param>
+    /// <param name="service"> Interface that implement the logic of Executions</param>
+    /// <returns> Http Results: Ok (List of executions of this assignations), NotFound (if assignation wasn't found), Unauthorized (if can't obtain user Id)</returns>
+    public static async Task<Results<Ok<List<PlanExecutionsDto>>,NotFound, UnauthorizedHttpResult>> GetAssigbyId(Guid id, ClaimsPrincipal user, IPlanExecService service)
     {
-        var (result, notFound) = await service.GetExecutionbyId(id, user);
+        var userIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value
+        ?? user.FindFirst("sub")?.Value;
+
+        if(!Guid.TryParse(userIdClaim, out var userId))
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        ExecUserInfo userInfo= new ExecUserInfo(user.IsInRole(Policies.Technician), user.IsInRole(Policies.Operator), userId);
+
+        var (result, notFound, unauthorized) = await service.GetExecutionbyId(id, userInfo);
         if (notFound)
         {
             return TypedResults.NotFound();
         }
+        else if (unauthorized)
+        {
+            return TypedResults.Unauthorized();
+        }
+
         return TypedResults.Ok(result);
     }
 
 
     /// <summary>
-    /// Registra la ejecucion de una tarea de una asignacion
+    /// Make a register of an execution
     /// </summary>
-    /// <param name="id"> id de la tarea</param>
-    /// <param name="execinfo"> informacion de la ejecucion</param>
-    /// <param name="service"> Servicio de Ejecucion de Planes</param>
-    /// <returns> Respuestas de peticiones created, unprocessable y conflict sin valor de retorno</returns>
+    /// <param name="id"> assigment's id</param>
+    /// <param name="execinfo"> execution's information</param>
+    /// <param name="service"> Interface that implement the logic of Executions</param>
+    /// <returns> Http Results: Created (If teh execution was sucessfully created), UnprocessableEntity< (If the assignation wasn't active, or task is not in the plan), Conflict (if task execution was registered previusly)</returns>
     public static async Task<Results<Created<PlanExecutionsDto>, UnprocessableEntity, Conflict>> CreateExec(Guid id, ExecCreateDto execinfo, IPlanExecService service)
     {
         var (result, NotAssig, NoTaskPlan, IsRegistered) = await service.CreateExecution(id, execinfo);

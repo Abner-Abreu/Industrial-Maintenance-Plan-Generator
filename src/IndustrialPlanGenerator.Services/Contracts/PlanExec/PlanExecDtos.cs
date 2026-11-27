@@ -6,36 +6,36 @@ namespace IndustrialPlanGenerator.Services.Contracts.PlanExec;
 // PlanExecution-1
 
 /// <summary>
-/// Informacion de una asignacion
+/// Save informations of an assignation
 /// </summary>
-/// <param name="id"> id de la asignacion</param>
-/// <param name="planId"> id del plan asociado</param>
-/// <param name="date"> fecha de la asignacion</param>
+/// <param name="id"> assignation's id</param>
+/// <param name="planId"> plan's Id</param>
+/// <param name="date"> creation date</param>
 public sealed record MyAssigDto(Guid id, Guid planId, DateOnly date);
 
 /// <summary>
-/// Dto de salida para obtener informacion de una tarea
+/// Get information abaut a task
 /// </summary>
-/// <param name="id"> id de la tarea</param>
-/// <param name="description"> descripcion de la tarea</param>
-/// <param name="criticality"> criticidad de la tarea</param>
-/// <param name="systemId"> id del sistema o equipo al que responde la tarea</param>
+/// <param name="id"> task's id</param>
+/// <param name="description"> task's description</param>
+/// <param name="criticality"> task's criticality</param>
+/// <param name="systemId"> task's system id</param>
 public sealed record ExecTaskDto(Guid id, string description, Criticality criticality, Guid systemId);
 
 /// <summary>
-/// Informacion sobre una ejecucion
+/// Information abaut an execution
 /// </summary>
-/// <param name="id"> id de la ejecucion</param>
-/// <param name="taskId"> id de la tarea en cuestion</param>
-/// <param name="compliance"> booleano de cumplimiento</param>
-/// <param name="comments"> comentarios de la ejecucion</param>
+/// <param name="id"> execution id</param>
+/// <param name="taskId"> task's id</param>
+/// <param name="compliance"> compliance boolean</param>
+/// <param name="comments"> observations of the execution</param>
 public sealed record PlanExecutionsDto(Guid id, ExecTaskDto task, bool compliance, string? comments);
 
 /// <summary>
-/// Datos para ver las asignaciones de los operadores y el progreso de estas
+/// Save assignations and the progress of this
 /// </summary>
-/// <param name="Plans"> Planes a la que son asignados (Poseen las tareas)</param>
-/// <param name="Execution"> Ejecucion de dichas tareas (Criterios del avance de las tareas)</param>
+/// <param name="Plans"> Assigned plans (Have tasks)</param>
+/// <param name="Execution"> Execution of that tasks (Progress)</param>
 public sealed record ExecProgressDto(MyAssigDto assignation, List<PlanExecutionsDto> executions);
 
 
@@ -45,10 +45,12 @@ public sealed record ExecProgressDto(MyAssigDto assignation, List<PlanExecutions
 // PlanExecution-2
 
 /// <summary>
-/// Dto de informacion sobre el avance de una asignacion determinada
+/// Save the user information
 /// </summary>
-/// <param name="executions"> ejecucion de esa asignacion</param>
-public sealed record ExecProgressbyAssig(List<PlanExecutionsDto> executions);
+/// <param name="isTech"> Boolean that say if user is a tech</param>
+/// <param name="isOperator"> Boolean that say if user is a operator</param>
+/// <param name="userId"> user's Id</param>
+public sealed record ExecUserInfo(bool isTech, bool isOperator, Guid userId);
 
 
 
@@ -57,9 +59,9 @@ public sealed record ExecProgressbyAssig(List<PlanExecutionsDto> executions);
 // PlanExecution-3
 
 /// <summary>
-/// Registro de entrada de ejecucion de tareas
+/// Entry log of the executon of the task
 /// </summary>
-/// <param name="taskId"> Identificador de la tarea a registrar</param>
-/// <param name="fulfilled"> Booleano del cumplimiento de la tarea</param>
-/// <param name="comments"> Observaciones de la ejecucion</param>
+/// <param name="taskId"> task's id</param>
+/// <param name="fulfilled"> boolean that say if task was complete</param>
+/// <param name="comments"> Observations</param>
 public sealed record ExecCreateDto(Guid taskId, bool fulfilled, string comments);
