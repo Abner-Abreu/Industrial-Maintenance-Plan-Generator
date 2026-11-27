@@ -1,46 +1,47 @@
 using System.Security.Claims;
 using IndustrialPlanGenerator.Services.Contracts.Plans;
 
+namespace IndustrialPlanGenerator.Services.Contracts.Plans;
 
 public interface IPlansService
 {
     /// <summary>
-    /// Crear un plan de mantenimiento previsualizado
+    /// Create a preview plan
     /// </summary>
-    /// <param name="user"> Usuario para verificar linea y permisos de generacion</param>
-    /// <param name="planPrev"> Datos para la creacion del plan</param>
-    /// <returns> Tareas y criterios del plan</returns>
-    Task<PlanDto> CreatePlan(ClaimsPrincipal user, PlanPrevDto planPrev);
+    /// <param name="techInfo"> Information that say if user is a tech</param>
+    /// <param name="planPrev"> Data abaut the new plan</param>
+    /// <returns> Information abaut the previes of the plan, notAuth: if not authorize to create plans in this line, noTasks: no tasks in this line, badRequest: Parameter or total tasks are invalids</returns>
+    Task<(GetPreviewInfo? info, bool notAuth, bool noTasks, bool badrequest)> PreviewPlan(PlanUserTechInfo techInfo, PlanPrevDto planPrev);
 
     /// <summary>
-    /// Crear un plan de mantenimiento que no cumple con los criterios establecidos
+    /// Create a plan and if don't comply with the criterias is set as noncomplied
     /// </summary>
-    /// <param name="user"> Usuario para verificar linea y permisos de generacion</param>
-    /// <param name="planPrev"> Datos para la creacion del plan</param>
-    /// <returns> Tareas y criterios del plan</returns>
-    Task<PlanDto> NonCompliancePlan(ClaimsPrincipal user, PlanPrevDto planPrev);
+    /// <param name="techInfo"> Information that say if user is a tech</param>
+    /// <param name="planPrev"> Data abaut the new plan</param>
+    /// <returns> Information abaut the new plan created, notAuth: if not authorize to create plans in this line, noTasks: no tasks in this line, badRequest: Parameter or total tasks are invalids</returns>
+    Task<(PlanDto? plan, bool notAuth, bool noTasks, bool badrequest)> CreatePlan(PlanUserTechInfo techInfo, PlanPrevDto planPrev);
 
     /// <summary>
-    /// Obtener planes de mantenimiento filtrados por parametros
+    /// Obtain Maintenance Plans that complains with the filters params
     /// </summary>
-    /// <param name="user"> usuario para obtener linea en caso de tecnico</param>
-    /// <param name="filter"> valores a filtrar</param>
-    /// <returns> Planes filtrados</returns>
-    Task<List<PlanDto>> FilterPlans(ClaimsPrincipal user, PlanFilterDto filter);
+    /// <param name="techInfo"> Information that say if user is a tech</param>
+    /// <param name="filter"> filter parameters</param>
+    /// <returns> Information abaut leaked plans, an Unauthorized boolean (if Tech want see a plan in a unauthorized line)</returns>
+    Task<(List<PlanDto>? Plans, bool Unauthorized)> FilterPlans(PlanUserTechInfo techInfo, PlanFilterDto filter);
 
     /// <summary>
-    /// Ver un plan de mantenimiento
+    /// Get the information abaut a Maintenance Plan
     /// </summary>
-    /// <param name="id"> Id del plan</param>
-    /// <param name="user"> Usuario para obtener linea en caso de tecnico</param>
-    /// <returns> Plan de Mantenimiento con parametros y validaciones, o null si no se encuentra el plan</returns>
-    Task<(PlanViewDto result, bool notFound)> ViewPlan(Guid id, ClaimsPrincipal user);
+    /// <param name="id"> Plan's Id</param>
+    /// <param name="userInfo"> Dates from the user to analize rol cases (Tech, Operator)</param>
+    /// <returns> The information abaut the plan, boolean notFound (if there is not a plan with this id)</returns>
+    Task<(PlanViewDto? result, bool notFound, bool Unauthorized)> ViewPlan(Guid id, PlanViewUserInfo userInfo);
 
     /// <summary>
-    /// Obtener historial de un plan de mantenimiento en especifico
+    /// Get the history of a Maintenance Plan
     /// </summary>
-    /// <param name="id"> id del plan</param>
-    /// <returns> Historial del plan de mantenimiento, o null en caso de no encontrar dicho plan</returns>
-    Task<(PlanTrazabilityDto result, bool notFound)> TrazabilityPlan(Guid id);
+    /// <param name="id"> Plan's Id</param>
+    /// <returns> History of the plan, notFound boolean (if the plan wasn't found)</returns>
+    Task<(PlanTrazabilityDto? result, bool notFound)> TrazabilityPlan(Guid id);
 
 }
