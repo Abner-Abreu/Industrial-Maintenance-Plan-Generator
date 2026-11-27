@@ -2,34 +2,35 @@ using IndustrialPlanGenerator.Domain.Entities;
 using IndustrialPlanGenerator.Domain.Enums;
 namespace IndustrialPlanGenerator.Services.Contracts.Validations;
 
+//
+
+/// <summary>
+/// Saves the informations that says if user is a tech
+/// </summary>
+/// <param name="isTech"> Boolean that says if user is a tech</param>
+/// <param name="techId"> User tech Id</param>
+public sealed record ValidUserTechinfo(bool isTech, Guid techId);
 
 // Validation-1
 
 /// <summary>
-/// Datos para la creacion de validaciones
+/// Information to create a validation
 /// </summary>
-/// <param name="Result"> Resultado de la validacion (Approved, Rejected)</param>
-/// <param name="Comments"> Observaciones respecto al plan</param>
-/// <param name="NewPlanRequest"> solicita la creacion de un nuevo plan</param>
+/// <param name="Result"> Result of the validation (Approved, Rejected)</param>
+/// <param name="Comments"> Observations of the plan</param>
+/// <param name="NewPlanRequest"> Request of a new plan</param>
 public sealed record ValidCreateDto(ValidationResult Result, string? Comments, bool NewPlanRequest);
-
-/// <summary>
-/// Datos del jefe
-/// </summary>
-/// <param name="id"> id del jefe</param>
-/// <param name="name"> nombre del jefe</param>
-public sealed record PlanManager(Guid id, string name);
 
 /// <summary>
 /// Datos de una validacion
 /// </summary>
-/// <param name="id"> id de la validacion</param>
-/// <param name="planId"> id del plan</param>
-/// <param name="boss"> datos del jefe</param>
-/// <param name="validationDate"> fecha de la validacion</param>
-/// <param name="comments"> Observaciones</param>
-/// <param name="result"> Resultado de la validacion</param>
-public sealed record ValidationDto(Guid id, Guid planId, PlanManager boss, DateOnly validationDate, string comments, ValidationResult result);
+/// <param name="id"> validation's id</param>
+/// <param name="planId"> plan's id</param>
+/// <param name="planManagerId"> plan manager's Id</param>
+/// <param name="validationDate"> date of the validation</param>
+/// <param name="comments"> Observations</param>
+/// <param name="result"> Result of the validation</param>
+public sealed record ValidationDto(Guid id, Guid planId, Guid planManagerId, DateOnly validationDate, string comments, ValidationResult result);
 
 
 
@@ -37,9 +38,9 @@ public sealed record ValidationDto(Guid id, Guid planId, PlanManager boss, DateO
 // Validation-2
 
 /// <summary>
-/// Filtro para obtener validaciones de acuerdo a los parametros
+/// Filter to get a Validation
 /// </summary>
-/// <param name="ReviewerId"> Id del Revisor</param>
-/// <param name="Result"> Resultado de la validacion (Approved, Rejected)</param>
-/// <param name="Date"> Fecha de la validacion</param>
-public sealed record ValidFilterDto(Guid? ReviewerId, string? Result, DateTime? Date);
+/// <param name="ReviewerId"> Tech reviewer's Id</param>
+/// <param name="Result"> Validation result (Approved, Rejected)</param>
+/// <param name="Date"> Date of the validation</param>
+public sealed record ValidFilterDto(Guid? ReviewerId, ValidationResult? Result, DateOnly? Date);

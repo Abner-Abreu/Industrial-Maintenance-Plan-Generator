@@ -4,19 +4,19 @@ using IndustrialPlanGenerator.Services.Contracts.Validations;
 public interface IPlanValidationService
 {
     /// <summary>
-    /// Generar una validacion para un plan de mantenimiento
+    /// Create a Validation
     /// </summary>
-    /// <param name="id"> Id del pan a validar
-    /// <param name="user"> Usuario</param>
-    /// <param name="info"> Informacion de la validacion</param>
-    /// <returns>Retorna la informacion de la validacion, bool validateSelf: si uno valida su propio plan, bool noGeneratePlan: plan no generado, bool NonCriteria: criterios incumplidos, bool NonValidwithoutComments: rechazado sin comentarios</returns>
-    Task<(ValidationDto result, bool validateSelf, bool noGeneratePlan, bool NonCriteria, bool NonValidwithoutComments)> ValidatePlan(Guid id, ClaimsPrincipal user, ValidCreateDto info);
+    /// <param name="planId"> Plan's id</param>
+    /// <param name="userInfo"> Dates of user</param>
+    /// <param name="validationInfo"> Information abaut the validation</param>
+    /// <returns>return info of the validation, bool validateSelf: if user validate his plan, bool noGeneratePlan: is a non generate plan, bool NonCriteria: plan does not comply with criterias, bool NonValidwithoutComments: Not validate the plan without Observations, bool NotFound: if there is not a plan with this id, bool notValidPermiss: if dont have permission to validate plans in this line</returns>
+    Task<(ValidationDto? result, bool validateSelf, bool noGeneratePlan, bool NonCriteria, bool NonValidwithoutComments, bool NotFound, bool notValidPermiss)> ValidatePlan(Guid planId, ValidUserTechinfo userInfo, ValidCreateDto validationInfo);
 
     /// <summary>
-    /// Obtener validaciones por filtro
+    /// Get filtered validations
     /// </summary>
-    /// <param name="filter"> filtro con los parametros</param>
-    /// <returns> Lista de validaciones que cumplen con los filtros</returns>
-    Task<List<ValidationDto>> GetValidations(ValidFilterDto filter);
+    /// <param name="filter"> filter's parameters</param>
+    /// <returns> List with the informations of validations that comply with filters</returns>
+    Task<List<ValidationDto>> GetValidations(ValidUserTechinfo userInfo, ValidFilterDto filter);
 
 }
