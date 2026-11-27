@@ -1,4 +1,3 @@
-using IndustrialPlanGenerator.Domain.Entities;
 using IndustrialPlanGenerator.Domain.Enums;
 namespace IndustrialPlanGenerator.Services.Contracts.Reinspection;
 
@@ -6,37 +5,30 @@ namespace IndustrialPlanGenerator.Services.Contracts.Reinspection;
 // Reinspection-1
 
 /// <summary>
-/// Dto para guardar datos de una ejecucion para mostrar en la reinspeccion
+/// Saves dates of an execution
 /// </summary>
-/// <param name="executionId"></param>
-/// <param name="taskId"></param>
-/// <param name="comments"></param>
+/// <param name="executionId"> execution's Id</param>
+/// <param name="taskId"> task's Id</param>
+/// <param name="comments"> Observations</param>
 public sealed record ReinspectionExecDto(Guid executionId, Guid taskId, string comments);
-
-/// <summary>
-/// Dto para guardar la informacion de los tecnicos
-/// </summary>
-/// <param name="id"> id del tecnico</param>
-/// <param name="name"> nombre del tecnico</param>
-public sealed record ReinspectionTechDto(Guid id, string name);
 
 /// <summary>
 /// Creacion de Reinspecciones
 /// </summary>
-/// <param name="execution"> datos de la ejecucion a reinspeccionar</param>
-/// <param name="tech"> Tecnico que supervisa la reinspeccion (opcional)</param>
-public sealed record ReinspectionCreateDto(ReinspectionExecDto execution, ReinspectionTechDto? tech);
+/// <param name="execution"> Datesof an execution to make the reinspection</param>
+/// <param name="techId"> Reinspection Tech's support (optional)</param>
+public sealed record ReinspectionCreateDto(ReinspectionExecDto execution, Guid? techId);
 
 /// <summary>
-/// Dto de salida con los datos de una reinspeccion
+/// Get dates of the reinspection
 /// </summary>
-/// <param name="id"> id de la reinspeccion</param>
-/// <param name="exec"> datos de la ejecucion</param>
-/// <param name="tech"> datos del tecnico</param>
-/// <param name="date"> fecha de la reinspeccion</param>
-/// <param name="status"> estatus de la reinspeccion</param>
-/// <param name="manualResult"> resultado manual de la reinspeccion</param>
-public sealed record ReinspectionDto(Guid id, ReinspectionExecDto exec, ReinspectionTechDto? tech, DateOnly date, ReinspectionStatus status, string? manualResult);
+/// <param name="id"> Reinspection's Id</param>
+/// <param name="exec"> Reinspection's dates</param>
+/// <param name="techId"> Reinspection tech support's Id (can be null)</param>
+/// <param name="date"> Date of creation</param>
+/// <param name="status"> Reinspection's status</param>
+/// <param name="manualResult"> Manual result of the reinspection</param>
+public sealed record ReinspectionDto(Guid id, ReinspectionExecDto exec, Guid? techId, DateOnly date, ReinspectionStatus status, string? manualResult);
 
 
 
@@ -45,19 +37,21 @@ public sealed record ReinspectionDto(Guid id, ReinspectionExecDto exec, Reinspec
 // Reinspection-2
 
 /// <summary>
-/// Obtener Reinspecciones por filtros
+/// Save the user info
 /// </summary>
-/// <param name="Status"> Estado de la reinspeccion (Pending, InProgress, Completed)</param>
-/// <param name="LineId"> Identificador de la Linea de la reinspeccion</param>
-/// <param name="OperatorId"> Identificador del operador</param>
-/// <param name="TechId"> Identificador del tecnico</param>
-public sealed record ReinspectionFilterDto(ReinspectionStatus? Status, Guid? LineId, Guid? OperatorId, Guid? TechId);
+/// <param name="isTech"> If user is a tech is True</param>
+/// <param name="isOperator"> If user is an operator is True</param></param>
+/// <param name="userId"> user Id</param>
+public sealed record ReinspectionUserInfo(bool isTech, bool isOperator, Guid userId);
 
 /// <summary>
-/// Dto de salida para obtener una Lista de reinspecciones
+/// Filter to reinspections
 /// </summary>
-/// <param name="Reinspections"> Datos de las reinspecciones</param>
-public sealed record ReinspectionListDto(List<ReinspectionDto> Reinspections);
+/// <param name="Status"> Reinspection's status (Pending, InProgress, Completed)</param>
+/// <param name="LineId"> Line's id</param>
+/// <param name="OperatorId"> Operator's id</param>
+/// <param name="TechId"> tech support id</param>
+public sealed record ReinspectionFilterDto(ReinspectionStatus? Status, Guid? LineId, Guid? OperatorId, Guid? TechId);
 
 
 
@@ -66,7 +60,7 @@ public sealed record ReinspectionListDto(List<ReinspectionDto> Reinspections);
 // Reinspection-4
 
 /// <summary>
-/// Resultado de la reinspeccion
+/// Result of a Reinspection
 /// </summary>
-/// <param name="ManualResult"> Informacion del resultado</param>
+/// <param name="ManualResult"> Information of the result</param>
 public sealed record ReinspectionResultDto(string? ManualResult);

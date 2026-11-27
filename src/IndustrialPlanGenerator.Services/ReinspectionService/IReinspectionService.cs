@@ -4,39 +4,39 @@ using IndustrialPlanGenerator.Services.Contracts.Reinspection;
 public interface IReinspectionService
 {
     /// <summary>
-    /// Genera la reinspeccion
+    /// Make a Reinspection
     /// </summary>
-    /// <param name="data"> Informacion de la reinspeccion</param>
-    /// <param name="user"> usuario para verificar asignacion</param>
-    /// <returns> Arroja la reinspeccion y booleanos de verificacion: MyExec->Si la ejecucion pertenece al usuario, TechAuthorize->Si el tecnico posee autorizacion de reinspeccion</returns>
-    Task<(ReinspectionDto reinspection, bool MyExec, bool TechAuthorize)> GenerateReinspection(ReinspectionCreateDto data, ClaimsPrincipal user);
+    /// <param name="data"> Data of the reinspection</param>
+    /// <param name="userId"> user's Id</param>
+    /// <returns> Get the reinspection, MyExec: (if execution dont belong to the user), TechAuthorize: (if user dont have permission)</returns>
+    Task<(ReinspectionDto? reinspection, bool notBelongExec, bool TechUnauthorize, bool NotFound)> GenerateReinspection(ReinspectionCreateDto data, Guid userId);
 
 
     /// <summary>
-    /// Obtener Lista de Reinspecciones por filtro
+    /// Get a list of reinspection by filter
     /// </summary>
-    /// <param name="user"> usuario para obtener su rol</param>
-    /// <param name="filter"> datos de filtrado</param>
-    /// <returns> Lista de Reinspecciones</returns>
-    Task<ReinspectionListDto> GetReinspections(ClaimsPrincipal user, ReinspectionFilterDto filter);
+    /// <param name="userInfo"> user info</param>
+    /// <param name="filter"> filter parameters</param>
+    /// <returns> Get the list of reinspection Leakeds</returns>
+    Task<List<ReinspectionDto>> GetReinspections(ReinspectionUserInfo userInfo, ReinspectionFilterDto filter);
 
 
     /// <summary>
-    /// Obtener Reinspeccion por id
+    /// Get Reinspection by Id
     /// </summary>
-    /// <param name="id"> id de reinspeccion</param>
-    /// <param name="user"> usuario para obtener su rol</param>
-    /// <returns> Datos de la reinspeccion</returns>
-    Task<(ReinspectionDto reinspection, bool notFound)> GetReinspectionsbyId(Guid id, ClaimsPrincipal user);
+    /// <param name="id"> Reinspection's Id</param>
+    /// <param name="userInfo"> user info</param>
+    /// <returns> Dates of the reinspection, notFound (if there is not a reinspection with this is)</returns>
+    Task<(ReinspectionDto? reinspection, bool notFound, bool Unauthorized)> GetReinspectionsbyId(Guid id, ReinspectionUserInfo userInfo);
 
 
     /// <summary>
-    /// Insertar respuesta de Reinspeccion en la solicitud de reinspeccion
+    /// Insert a result of the reinspection in the reinspection request
     /// </summary>
-    /// <param name="id"> id de la reinspeccion</param>
-    /// <param name="user"> usuario, saber si es tecnico de apoyo, o en caso de no haber, autorizado en la linea</param>
-    /// <param name="result"> Resultado de la reinspeccion</param>
-    /// <returns> Boolean para saber si el usuario "NO" cumple con los criterios para la insercion del resultado</returns>
-    Task<bool> PutReinspectionResult(Guid id, ClaimsPrincipal user, ReinspectionResultDto result);
+    /// <param name="id"> reinspection's id</param>
+    /// <param name="user"> user info (know if is tech support or have auth in the line)</param>
+    /// <param name="result"> Reinspection result</param>
+    /// <returns> Booleans that says if reinspection wasn't found or user was not authorized</returns>
+    Task<(bool notFound, bool Unauthorized)> PutReinspectionResult(Guid id, ReinspectionUserInfo userInfo, ReinspectionResultDto result);
 
 }
