@@ -14,7 +14,7 @@ public class ReinspectionRequest : Entity
     public DateOnly? ResultDate { get; set; }
 
     // Navigation properties
-    public required TaskExecution TaskExecution { get; set; }
-    public required Operator Operator { get; set; }
-    public required Technician Technician { get; set; }
+    public TaskExecution TaskExecution { get; set; } = null!;
+    public Operator Operator { get; set; } = null!;
+    public Technician Technician { get; set; } = null!;
 }
