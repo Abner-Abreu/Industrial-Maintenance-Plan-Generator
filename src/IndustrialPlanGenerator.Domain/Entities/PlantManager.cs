@@ -7,5 +7,5 @@ public class PlantManager : Entity, ISoftDeletable
     public bool IsDeleted { get; set; }
 
     // Navigation properties
-    public required ICollection<PlanValidation> PlanValidations { get; set; } = new List<PlanValidation>();
+    public ICollection<PlanValidation> PlanValidations { get; set; } = new List<PlanValidation>();
 }

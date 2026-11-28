@@ -8,6 +8,6 @@ public class PlanTask
     public required int Order { get; set; }
 
     // Navigation properties
-    public required MaintenancePlan MaintenancePlan { get; set; }
-    public required MaintenanceTask MaintenanceTask { get; set; }
+    public MaintenancePlan MaintenancePlan { get; set; } = null!;
+    public MaintenanceTask MaintenanceTask { get; set; } = null!;
 }

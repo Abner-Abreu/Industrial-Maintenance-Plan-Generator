@@ -13,6 +13,6 @@ public class PlanValidation : Entity
     public required bool NewPlanRequired { get; set; }
 
     // Navigation properties
-    public required MaintenancePlan MaintenancePlan { get; set; }
-    public required PlantManager PlantManager { get; set; }
+    public MaintenancePlan MaintenancePlan { get; set; } = null!;
+    public PlantManager PlantManager { get; set; } = null!;
 }

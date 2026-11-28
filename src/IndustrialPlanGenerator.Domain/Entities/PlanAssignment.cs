@@ -9,7 +9,7 @@ public class PlanAssignment : Entity
     public required DateOnly AssignmentDate { get; set; }
 
     // Navigation properties
-    public required MaintenancePlan MaintenancePlan { get; set; }
-    public required Operator Operator { get; set; }
-    public required ICollection<TaskExecution> TaskExecutions { get; set; } = new List<TaskExecution>();
+    public MaintenancePlan MaintenancePlan { get; set; } = null!;
+    public Operator Operator { get; set; } = null!;
+    public ICollection<TaskExecution> TaskExecutions { get; set; } = new List<TaskExecution>();
 }

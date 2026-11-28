@@ -6,6 +6,6 @@ public class OperatorLine
     public required Guid LineId { get; set; }
 
     // Navigation properties
-    public required Operator Operator { get; set; }
-    public required ProductionLine Line { get; set; }
+    public Operator Operator { get; set; } = null!;
+    public ProductionLine Line { get; set; } = null!;
 }

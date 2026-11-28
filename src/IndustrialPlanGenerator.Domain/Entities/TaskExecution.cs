@@ -11,7 +11,7 @@ public class TaskExecution : Entity
     public required bool Completed { get; set; }
 
     // Navigation properties
-    public required PlanAssignment PlanAssignment { get; set; }
-    public required MaintenanceTask MaintenanceTask { get; set; }
-    public required ICollection<ReinspectionRequest> ReinspectionRequests { get; set; } = new List<ReinspectionRequest>();
+    public PlanAssignment PlanAssignment { get; set; } = null!;
+    public MaintenanceTask MaintenanceTask { get; set; } = null!;
+    public ICollection<ReinspectionRequest> ReinspectionRequests { get; set; } = new List<ReinspectionRequest>();
 }
