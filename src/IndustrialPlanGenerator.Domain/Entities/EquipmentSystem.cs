@@ -10,7 +10,7 @@ public class EquipmentSystem : Entity
     public required Guid LineId { get; set; }
 
     // Navigation properties
-    public required ProductionLine ProductionLine { get; set; }
-    public required ICollection<Sensor> Sensors { get; set; } = new List<Sensor>();
-    public required ICollection<MaintenanceTask> MaintenanceTasks { get; set; } = new List<MaintenanceTask>();
+    public ProductionLine ProductionLine { get; set; } = null!;
+    public ICollection<Sensor> Sensors { get; set; } = new List<Sensor>();
+    public ICollection<MaintenanceTask> MaintenanceTasks { get; set; } = new List<MaintenanceTask>();
 }
