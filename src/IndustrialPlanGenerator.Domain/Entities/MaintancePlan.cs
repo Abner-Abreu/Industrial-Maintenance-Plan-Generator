@@ -12,10 +12,10 @@ public class MaintenancePlan : Entity
     public required bool AllCriteriaMet { get; set; }
 
     // Navigation properties
-    public required ProductionLine Line { get; set; }
-    public required Technician Technician { get; set; }
-    public required PlanParameters? PlanParameters { get; set; }
-    public required ICollection<PlanTask> PlanTasks { get; set; } = new List<PlanTask>();
-    public required ICollection<PlanValidation> PlanValidations { get; set; } = new List<PlanValidation>();
-    public required ICollection<PlanAssignment> PlanAssignments { get; set; } = new List<PlanAssignment>();
+    public ProductionLine Line { get; set; } = null!;
+    public Technician Technician { get; set; } = null!;
+    public PlanParameters? PlanParameters { get; set; }
+    public ICollection<PlanTask> PlanTasks { get; set; } = new List<PlanTask>();
+    public ICollection<PlanValidation> PlanValidations { get; set; } = new List<PlanValidation>();
+    public ICollection<PlanAssignment> PlanAssignments { get; set; } = new List<PlanAssignment>();
 }
