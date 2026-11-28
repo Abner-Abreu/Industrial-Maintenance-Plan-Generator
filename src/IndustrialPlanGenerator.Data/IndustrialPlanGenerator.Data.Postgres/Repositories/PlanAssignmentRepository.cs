@@ -1,23 +1,33 @@
+namespace IndustrialPlanGenerator.Data.Postgres.Repositories;
+
 using IndustrialPlanGenerator.Domain.Entities;
 using IndustrialPlanGenerator.Domain.Repositories;
 using IndustrialPlanGenerator.Data.Postgres;
 using Microsoft.EntityFrameworkCore;
 
+/// <summary>
+/// PostgreSQL implementation of <see cref="IPlanAssignmentRepository"/>.
+/// </summary>
 public class PlanAssignmentRepository : IPlanAssignmentRepository
 {
     private readonly AppDbContext _context;
 
+    /// <summary>
+    /// Initializes a new instance.
+    /// </summary>
     public PlanAssignmentRepository(AppDbContext context)
     {
         _context = context;
     }
 
+    /// <inheritdoc />
     public async Task<PlanAssignment?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         return await _context.PlanAssignments
             .FirstOrDefaultAsync(a => a.Id == id, ct);
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<PlanAssignment>> GetByOperatorAsync(Guid operatorId, CancellationToken ct = default)
     {
         return await _context.PlanAssignments
@@ -25,6 +35,7 @@ public class PlanAssignmentRepository : IPlanAssignmentRepository
         .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<PlanAssignment>> GetByPlanAsync(Guid planId, CancellationToken ct = default)
     {
         return await  _context.PlanAssignments
@@ -32,23 +43,26 @@ public class PlanAssignmentRepository : IPlanAssignmentRepository
             .ToListAsync(ct);
     }
 
-    // RI-35
+    /// <inheritdoc />
     public async Task<bool> IsThereAssignmentAsync(Guid planId, Guid operatorId, CancellationToken ct = default)
     {
         return await _context.PlanAssignments
             .AnyAsync(a => a.PlanId == planId && a.OperatorId == operatorId, ct);
     }
 
+    /// <inheritdoc />
     public async Task AddAsync(PlanAssignment assignment, CancellationToken ct = default)
     {
-        await _context.PlanAssignments.AddAsync(assignment);
+        await _context.PlanAssignments.AddAsync(assignment, ct);
     }
 
+    /// <inheritdoc />
     public void Update(PlanAssignment assignment)
     {
         _context.PlanAssignments.Update(assignment);
     }
 
+    /// <inheritdoc />
     public void Remove(PlanAssignment assignment)
     {
         _context.PlanAssignments.Remove(assignment);
