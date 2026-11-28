@@ -14,8 +14,8 @@ public class MaintenanceTask : Entity
     public required MaintenanceType Type { get; set; }
 
     // Navigation properties
-    public required EquipmentSystem EquipmentSystem { get; set; }
-    public required Technician Technician { get; set; }
-    public required ICollection<PlanTask> PlanTasks { get; set; } = new List<PlanTask>();
-    public required ICollection<TaskExecution> TaskExecutions { get; set; } = new List<TaskExecution>();
+    public EquipmentSystem EquipmentSystem { get; set; } = null!;
+    public Technician Technician { get; set; } = null!;
+    public ICollection<PlanTask> PlanTasks { get; set; } = new List<PlanTask>();
+    public ICollection<TaskExecution> TaskExecutions { get; set; } = new List<TaskExecution>();
 }
