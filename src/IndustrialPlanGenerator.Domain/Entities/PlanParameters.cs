@@ -13,5 +13,5 @@ public class PlanParameters : Entity
     public required double SystemCoverage { get; set; }
 
     // Navigation properties
-    public required MaintenancePlan MaintenancePlan { get; set; }
+    public MaintenancePlan MaintenancePlan { get; set; } = null!;
 }
