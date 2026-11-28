@@ -9,5 +9,5 @@ public class Sensor : Entity
     public required SensorType Type { get; set; }
 
     // Navigation properties
-    public required EquipmentSystem Equipment { get; set; }
+    public EquipmentSystem Equipment { get; set; } = null!;
 }
