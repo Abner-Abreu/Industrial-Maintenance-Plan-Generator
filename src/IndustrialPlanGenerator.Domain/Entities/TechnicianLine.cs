@@ -9,6 +9,6 @@ public class TechnicianLine
     public required TechnicianPermission Permission { get; set; }
 
     // Navigation properties
-    public required Technician Technician { get; set; }
-    public required ProductionLine Line { get; set; }
+    public Technician Technician { get; set; } = null!;
+    public ProductionLine Line { get; set; } = null!;
 }
