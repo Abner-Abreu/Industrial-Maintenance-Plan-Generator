@@ -5,21 +5,29 @@ using IndustrialPlanGenerator.Domain.Repositories;
 using IndustrialPlanGenerator.Data.Postgres;
 using Microsoft.EntityFrameworkCore;
 
+/// <summary>
+/// PostgreSQL implementation of <see cref="IMaintenancePlanRepository"/>.
+/// </summary>
 public class MaintenancePlanRepository : IMaintenancePlanRepository
 {
-    private AppDbContext _context;
+    private readonly AppDbContext _context;
 
+    /// <summary>
+    /// Initializes a new instance.
+    /// </summary>
     public MaintenancePlanRepository(AppDbContext context)
     {
         _context = context;
     }
 
+    /// <inheritdoc />
     public async Task<MaintenancePlan?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         return await _context.Plans
             .FirstOrDefaultAsync(t => t.Id == id, ct);
     }
 
+    /// <inheritdoc />
     public async Task<MaintenancePlan?> GetWithParametersAndTasksAsync(Guid id, CancellationToken ct = default)
     {
         return await _context.Plans
@@ -28,6 +36,7 @@ public class MaintenancePlanRepository : IMaintenancePlanRepository
             .FirstOrDefaultAsync(t => t.Id == id, ct);
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<MaintenancePlan>> GetByLineAsync(Guid lineId, CancellationToken ct = default)
     {
         return await _context.Plans
@@ -35,6 +44,7 @@ public class MaintenancePlanRepository : IMaintenancePlanRepository
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<MaintenancePlan>> GetByTechnicianCreatorAsync(Guid technicianId, CancellationToken ct = default)
     {
         return await _context.Plans
@@ -42,16 +52,19 @@ public class MaintenancePlanRepository : IMaintenancePlanRepository
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task AddAsync(MaintenancePlan plan, CancellationToken ct = default)
     {
-        await _context.Plans.AddAsync(plan);
+        await _context.Plans.AddAsync(plan, ct);
     }
 
+    /// <inheritdoc />
     public void Update(MaintenancePlan plan)
     {
         _context.Plans.Update(plan);
     }
 
+    /// <inheritdoc />
     public void Remove(MaintenancePlan plan)
     {
         _context.Plans.Remove(plan);
