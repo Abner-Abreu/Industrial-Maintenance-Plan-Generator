@@ -49,7 +49,7 @@ public class UserService(HttpClient http) : ApiServiceBase
     /// <summary>
     /// Retrieves the full details of a specific user.
     /// </summary>
-    public async Task<ServiceResult<UserDetailDto>> GetUserByIdAsync(Guid id)
+    public virtual async Task<ServiceResult<UserDetailDto>> GetUserByIdAsync(Guid id)
     {
         try
         {

@@ -12,7 +12,7 @@ public class LineService(HttpClient http) : ApiServiceBase
     /// <summary>
     /// Retrieves the list of all production lines.
     /// </summary>
-    public async Task<ServiceResult<List<LineSummaryDto>>> GetLinesAsync()
+    public virtual async Task<ServiceResult<List<LineSummaryDto>>> GetLinesAsync()
     {
         try
         {
