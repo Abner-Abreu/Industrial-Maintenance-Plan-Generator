@@ -13,7 +13,7 @@ public class UserService(HttpClient http) : ApiServiceBase
     /// <summary>
     /// Retrieves a paginated list of users based on optional filters.
     /// </summary>
-    public async Task<ServiceResult<PagedResult<UserSummaryDto>>> GetUsersAsync(
+    public virtual async Task<ServiceResult<PagedResult<UserSummaryDto>>> GetUsersAsync(
         string? role = null, 
         Guid? lineId = null, 
         string? text = null, 
