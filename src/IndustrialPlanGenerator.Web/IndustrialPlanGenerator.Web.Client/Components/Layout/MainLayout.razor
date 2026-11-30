@@ -109,6 +109,7 @@
     private readonly List<NavItem> _navItems =
     [
         new("Main", "", typeof(HouseIcon), [], NavLinkMatch.All),
+        new("Admin", "admin", typeof(UserCogIcon), [ClientRolesManagement.Administrator]),
         new("Lines Management", "lines", typeof(FactoryIcon), [ClientRolesManagement.Administrator]),
         new("Catalogs", "catalogs", typeof(ListCheckIcon), [ClientRolesManagement.Administrator])
     ];
