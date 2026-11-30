@@ -5,7 +5,7 @@
     left: 0;
     width: 100vw;
     height: 100vh;
-    background-color: rgba(16, 28, 47, 0.7); /* Using primary color with transparency */
+    background-color: color-mix(in srgb, var(--color-primary) 70%, transparent);
     display: flex;
     justify-content: center;
     align-items: center;
@@ -17,7 +17,7 @@
     background-color: var(--color-surface);
     width: 90%;
     max-width: 600px;
-    border-radius: 8px;
+    border-radius: 0.5rem;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
     display: flex;
     flex-direction: column;
@@ -41,7 +41,7 @@
 .btn-close {
     background: none;
     border: none;
-    font-size: 1.2rem;
+    font-size: 1.25rem;
     color: var(--color-text-muted);
     cursor: pointer;
 }
@@ -81,14 +81,14 @@
     gap: 1rem;
     padding: 1rem 1.5rem;
     border-top: 1px solid var(--color-border);
-    background-color: #f8f9fa;
-    border-bottom-left-radius: 8px;
-    border-bottom-right-radius: 8px;
+    background-color: color-mix(in srgb, var(--color-border) 20%, var(--color-surface));
+    border-bottom-left-radius: 0.5rem;
+    border-bottom-right-radius: 0.5rem;
 }
 
 .error-state {
     color: #dc3545;
     padding: 0.75rem 1.5rem;
-    background-color: rgba(220, 53, 69, 0.1);
+    background-color: color-mix(in srgb, #dc3545 10%, transparent);
     margin: 0;
 }
