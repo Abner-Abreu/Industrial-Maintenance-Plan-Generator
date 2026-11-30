@@ -5,25 +5,34 @@ using IndustrialPlanGenerator.Domain.Enums;
 using IndustrialPlanGenerator.Domain.Repositories;
 using MongoDB.Driver;
 
+/// <summary>
+/// MongoDB implementation of <see cref="ISensorReadingRepository"/>.
+/// </summary>
 public class SensorReadingRepository : ISensorReadingRepository
 {
     private readonly IMongoCollection<SensorReading> _collection;
 
+    /// <summary>
+    /// Initializes a new instance.
+    /// </summary>
     public SensorReadingRepository(MongoDbContext context)
     {
         _collection = context.SensorReadings;
     }
 
+    /// <inheritdoc />
     public async Task AppendAsync(SensorReading reading, CancellationToken ct = default)
     {
         await _collection.InsertOneAsync(reading, cancellationToken: ct);
     }
 
+    /// <inheritdoc />
     public async Task AppendRangeAsync(IEnumerable<SensorReading> readings, CancellationToken ct = default)
     {
         await _collection.InsertManyAsync(readings, cancellationToken: ct);
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<SensorReading>> GetByEquipmentAsync(Guid equipmentId, DateTime from, DateTime till, CancellationToken ct = default)
     {
         var filter = Builders<SensorReading>.Filter.And(
@@ -37,6 +46,7 @@ public class SensorReadingRepository : ISensorReadingRepository
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<SensorReadingAggregate>> GetAggregateAsync(
         Guid? equipmentId, Guid? lineId, DateTime from, DateTime till,
         TimeSpan bucket, CancellationToken ct = default)
@@ -86,6 +96,7 @@ public class SensorReadingRepository : ISensorReadingRepository
             .ToList();
     }
 
+    /// <inheritdoc />
     public async Task<SensorReading?> GetLastBySensorAsync(Guid sensorId, CancellationToken ct = default)
     {
         var filter = Builders<SensorReading>.Filter.Eq(r => r.SensorId, sensorId);

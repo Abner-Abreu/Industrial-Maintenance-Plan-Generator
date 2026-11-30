@@ -5,23 +5,50 @@ using IndustrialPlanGenerator.Domain.Repositories;
 using IndustrialPlanGenerator.Data.Postgres.Repositories;
 using Microsoft.EntityFrameworkCore.Storage;
 
+/// <summary>
+/// PostgreSQL implementation of <see cref="IUnitOfWork"/>.
+/// </summary>
 public class UnitOfWork : IUnitOfWork
 {
+    /// <inheritdoc />
     public IEquipmentSystemRepository Equipments { get; }
+
+    /// <inheritdoc />
     public IMaintenancePlanRepository Plans { get; }
+
+    /// <inheritdoc />
     public IMaintenanceTaskRepository Tasks { get; }
+
+    /// <inheritdoc />
     public IOperatorRepository Operators { get; }
+
+    /// <inheritdoc />
     public IPlanAssignmentRepository PlanAssignments { get; }
+
+    /// <inheritdoc />
     public IProductionLineRepository Line { get; }
+
+    /// <inheritdoc />
     public IReinspectionRequestRepository ReinspectionRequests { get; }
+
+    /// <inheritdoc />
     public IShiftRepository Shifts { get; }
+
+    /// <inheritdoc />
     public ITaskExecutionRepository TaskExecutions { get; }
+
+    /// <inheritdoc />
     public ITechnicianRepository Technicians { get; }
+
+    /// <inheritdoc />
     public IUserRepository Users { get; }
 
     private readonly AppDbContext _db;
     private IDbContextTransaction? _transaction;
 
+    /// <summary>
+    /// Initializes a new instance with all repositories.
+    /// </summary>
     public UnitOfWork(AppDbContext db)
     {
         _db = db;
@@ -39,13 +66,15 @@ public class UnitOfWork : IUnitOfWork
         Users = new UserRepository(_db);
     }
 
+    /// <inheritdoc />
     public Task<int> SaveChangesAsync(CancellationToken ct = default) =>
         _db.SaveChangesAsync(ct);
 
-    // Transactions
+    /// <inheritdoc />
     public async Task BeginTransactionAsync(CancellationToken ct = default) =>
         _transaction = await _db.Database.BeginTransactionAsync(ct);
 
+    /// <inheritdoc />
     public async Task CommitAsync(CancellationToken ct = default)
     {
         if (_transaction is null) return;
@@ -54,6 +83,7 @@ public class UnitOfWork : IUnitOfWork
         _transaction = null;
     }
 
+    /// <inheritdoc />
     public async Task RollbackAsync(CancellationToken ct = default)
     {
         if (_transaction is null) return;

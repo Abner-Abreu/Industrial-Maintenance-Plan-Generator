@@ -5,21 +5,29 @@ using IndustrialPlanGenerator.Domain.Enums;
 using IndustrialPlanGenerator.Domain.Repositories;
 using Microsoft.EntityFrameworkCore;
 
+/// <summary>
+/// PostgreSQL implementation of <see cref="ITechnicianRepository"/>.
+/// </summary>
 public class TechnicianRepository : ITechnicianRepository
 {
     private readonly AppDbContext _context;
 
+    /// <summary>
+    /// Initializes a new instance.
+    /// </summary>
     public TechnicianRepository(AppDbContext context)
     {
         _context = context;
     }
 
+    /// <inheritdoc />
     public async Task<Technician?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         return await _context.Technicians
             .FirstOrDefaultAsync(t => t.Id == id, ct);
     }
 
+    /// <inheritdoc />
     public async Task<Technician?> GetWithLineAsync(Guid id, CancellationToken ct = default)
     {
         return await _context.Technicians
@@ -27,6 +35,7 @@ public class TechnicianRepository : ITechnicianRepository
             .FirstOrDefaultAsync(t => t.Id == id, ct);
     }
 
+    /// <inheritdoc />
     public async Task<bool> IsAuthorizedInLineAsync(Guid technicianId, Guid lineId, TechnicianPermission permission, CancellationToken ct = default)
     {
         var technician = await _context.Technicians
@@ -39,6 +48,7 @@ public class TechnicianRepository : ITechnicianRepository
         return technician.Lines.Any(l => l.LineId == lineId && l.Permission == permission);
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Technician>> GetByLineAsync(Guid lineId, CancellationToken ct = default)
     {
         return await _context.Technicians
@@ -47,17 +57,20 @@ public class TechnicianRepository : ITechnicianRepository
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task AddAsync(Technician technician, CancellationToken ct = default)
     {
         _context.Technicians.Add(technician);
         await _context.SaveChangesAsync(ct);
     }
 
+    /// <inheritdoc />
     public void Update(Technician technician)
     {
         _context.Technicians.Update(technician);
     }
 
+    /// <inheritdoc />
     public void Remove(Technician technician)
     {
         technician.IsDeleted = true;

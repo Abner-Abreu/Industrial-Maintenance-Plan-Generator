@@ -5,25 +5,34 @@ using IndustrialPlanGenerator.Domain.Repositories;
 using IndustrialPlanGenerator.Data.Postgres;
 using Microsoft.EntityFrameworkCore;
 
+/// <summary>
+/// PostgreSQL implementation of <see cref="IEquipmentSystemRepository"/>.
+/// </summary>
 public class EquipmentSystemRepository : IEquipmentSystemRepository
 {
-    private AppDbContext _db;
+    private readonly AppDbContext _db;
 
+    /// <summary>
+    /// Initializes a new instance.
+    /// </summary>
     public EquipmentSystemRepository(AppDbContext dbContext)
     {
         _db = dbContext;
     }
 
+    /// <inheritdoc />
     public async Task AddAsync(EquipmentSystem equipment, CancellationToken ct = default)
     {
-        await _db.EquipmentSystems.AddAsync(equipment);
+        await _db.EquipmentSystems.AddAsync(equipment, ct);
     }
 
+    /// <inheritdoc />
     public async Task<EquipmentSystem?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         return await _db.EquipmentSystems.FirstOrDefaultAsync(e => e.Id == id, ct);
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<EquipmentSystem>> GetByLineaAsync(Guid lineId, CancellationToken ct = default)
     {
         return await _db.EquipmentSystems
@@ -31,11 +40,13 @@ public class EquipmentSystemRepository : IEquipmentSystemRepository
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public void Remove(EquipmentSystem equipment)
     {
         _db.EquipmentSystems.Remove(equipment);
     }
 
+    /// <inheritdoc />
     public void Update(EquipmentSystem equipment)
     {
         _db.EquipmentSystems.Update(equipment);

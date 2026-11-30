@@ -3,15 +3,51 @@ namespace IndustrialPlanGenerator.Domain.ValueObjects;
 using IndustrialPlanGenerator.Domain.Enums;
 using IndustrialPlanGenerator.Domain.Exceptions;
 
+/// <summary>
+/// Parameters for generating a maintenance plan (RF-09).
+/// </summary>
 public sealed record PlanGenerationParameters
 {
-    public double PreventiveProportion {get;}
-    public double CorrectiveProportion {get;}
-    public double PredictiveProportion {get;}
-    public double SystemCoverage {get;}
-    public int TotalTasks {get;}
-    public Criticality MinCriticality{get;}
+    /// <summary>
+    /// Gets the proportion of preventive tasks (0-1).
+    /// </summary>
+    public double PreventiveProportion { get; }
 
+    /// <summary>
+    /// Gets the proportion of corrective tasks (0-1).
+    /// </summary>
+    public double CorrectiveProportion { get; }
+
+    /// <summary>
+    /// Gets the proportion of predictive tasks (0-1).
+    /// </summary>
+    public double PredictiveProportion { get; }
+
+    /// <summary>
+    /// Gets the target system coverage ratio (0-1).
+    /// </summary>
+    public double SystemCoverage { get; }
+
+    /// <summary>
+    /// Gets the total number of tasks in the plan (>0).
+    /// </summary>
+    public int TotalTasks { get; }
+
+    /// <summary>
+    /// Gets the minimum criticality level for included tasks.
+    /// </summary>
+    public Criticality MinCriticality { get; }
+
+    /// <summary>
+    /// Initializes a new instance with validation.
+    /// </summary>
+    /// <param name="preventiveProportion">Proportion of preventive tasks (0-1).</param>
+    /// <param name="correctiveProportion">Proportion of corrective tasks (0-1).</param>
+    /// <param name="predictiveProportion">Proportion of predictive tasks (0-1).</param>
+    /// <param name="systemCoverage">Target system coverage ratio (0-1).</param>
+    /// <param name="totalTasks">Total number of tasks in the plan (>0).</param>
+    /// <param name="minCriticality">Minimum criticality level for included tasks.</param>
+    /// <exception cref="DomainException">Thrown when validation fails.</exception>
     public PlanGenerationParameters(
         double preventiveProportion,
         double correctiveProportion,

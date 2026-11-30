@@ -10,8 +10,18 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using MongoDB.Driver;
 
+/// <summary>
+/// Extension methods for registering MongoDB data layer services.
+/// </summary>
 public static class DependencyInjection
 {
+    /// <summary>
+    /// Adds MongoDB data layer services (MongoClient, repositories, index initializer).
+    /// </summary>
+    /// <param name="services">Service collection.</param>
+    /// <param name="configuration">Application configuration with 'Mongo' connection string and 'Mongo:Database'.</param>
+    /// <returns>The service collection for chaining.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when connection string or database name is missing.</exception>
     public static IServiceCollection AddMongoData(this IServiceCollection services, IConfiguration configuration)
     {
         var connectionString = configuration.GetConnectionString("Mongo") 
@@ -34,13 +44,18 @@ public static class DependencyInjection
     }
 }
 
-// Hosted service to create MongoDB indexes on application startup.
+/// <summary>
+/// Hosted service to create MongoDB indexes on application startup.
+/// </summary>
 internal sealed class MongoIndexInitializer : IHostedService
 {
     private readonly IMongoClient _client;
     private readonly string _databaseName;
     private readonly ILogger<MongoIndexInitializer> _logger;
 
+    /// <summary>
+    /// Initializes a new instance.
+    /// </summary>
     public MongoIndexInitializer(IMongoClient client, IConfiguration configuration, ILogger<MongoIndexInitializer> logger)
     {
         _client = client;
@@ -49,6 +64,7 @@ internal sealed class MongoIndexInitializer : IHostedService
         _logger = logger;
     }
 
+    /// <inheritdoc />
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         var database = _client.GetDatabase(_databaseName);
@@ -117,5 +133,6 @@ internal sealed class MongoIndexInitializer : IHostedService
         _logger.LogInformation("Created indexes for equipment_statuses collection");
     }
 
+    /// <inheritdoc />
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }
