@@ -4,6 +4,7 @@ using IndustrialPlanGenerator.Web.Server.Seeding;
 using IndustrialPlanGenerator.Services;
 using IndustrialPlanGenerator.Data.Postgres;
 using IndustrialPlanGenerator.Data.Mongo;
+using IndustrialPlanGenerator.Web.Client.Components.Table;
 using IndustrialPlanGenerator.Web.Server.Errors;
 using IndustrialPlanGenerator.Web.Server.Auth;
 using IndustrialPlanGenerator.Web.Server.Endpoints;
@@ -66,5 +67,12 @@ app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveWebAssemblyRenderMode()
     .AddAdditionalAssemblies(typeof(IndustrialPlanGenerator.Web.Client._Imports).Assembly);
+
+// special endpoint used for exporting PDF files
+app.MapPost("/api/table/pdf", (TableSnapshot snapshot, string? title) =>
+{
+    var pdf = TablePdfExporter.Export(snapshot, title);
+    return Results.File(pdf, "application/pdf", "table.pdf");
+});
 
 app.Run();
