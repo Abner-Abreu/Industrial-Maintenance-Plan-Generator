@@ -1,4 +1,4 @@
-@inject UserService UserService
+@inject IUserAdminService UserAdminService
 
 <div class="user-list-container">
     @if (_isLoading)
@@ -75,7 +75,7 @@
         _isLoading = true;
         _errorMessage = null;
 
-        var result = await UserService.GetUsersAsync();
+        var result = await UserAdminService.GetUsersAsync();
         
         if (result.IsSuccess && result.Data != null)
         {

@@ -1,6 +1,5 @@
 @page "/admin"
-@inject UserService UserService
-@inject LineService LineService
+@inject IUserAdminService UserAdminService
 
 <PageTitle>Administration</PageTitle>
 
@@ -129,7 +128,7 @@
         {
             if (_allLines == null)
             {
-                var linesResult = await LineService.GetLinesAsync();
+                var linesResult = await UserAdminService.GetLinesAsync();
                 if (linesResult.IsSuccess)
                 {
                     _allLines = linesResult.Data;

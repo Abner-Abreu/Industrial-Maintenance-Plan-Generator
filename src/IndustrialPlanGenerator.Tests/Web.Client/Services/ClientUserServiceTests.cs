@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using IndustrialPlanGenerator.Services.Contracts.Common;
 using IndustrialPlanGenerator.Services.Contracts.Users;
-using IndustrialPlanGenerator.Web.Client.Services;
+using IndustrialPlanGenerator.Web.Client.Services.UserAdminService;
 using Moq;
 using Moq.Protected;
 using Xunit;
@@ -33,10 +33,10 @@ public class ClientUserServiceTests
             BaseAddress = new Uri("http://localhost/")
         };
 
-        var userService = new UserService(httpClient);
+        var userAdminService = new UserAdminService(httpClient);
 
         // Act
-        await userService.GetUsersAsync(role: "Operator", page: 2, size: 10);
+        await userAdminService.GetUsersAsync(role: "Operator", page: 2, size: 10);
 
         // Assert
         mockHttpHandler.Protected().Verify(

@@ -2,17 +2,17 @@ using System.Net.Http.Json;
 using IndustrialPlanGenerator.Services.Contracts.Lines;
 using IndustrialPlanGenerator.Web.Client.Models;
 
-namespace IndustrialPlanGenerator.Web.Client.Services;
+namespace IndustrialPlanGenerator.Web.Client.Services.UserAdminService;
 
 /// <summary>
-/// Service responsible for retrieving production lines from the backend API.
+/// Partial of <see cref="UserAdminService"/> with the production line queries used by the page.
 /// </summary>
-public class LineService(HttpClient http) : ApiServiceBase
+public sealed partial class UserAdminService
 {
     /// <summary>
     /// Retrieves the list of all production lines.
     /// </summary>
-    public virtual async Task<ServiceResult<List<LineSummaryDto>>> GetLinesAsync()
+    public async Task<ServiceResult<List<LineSummaryDto>>> GetLinesAsync()
     {
         try
         {

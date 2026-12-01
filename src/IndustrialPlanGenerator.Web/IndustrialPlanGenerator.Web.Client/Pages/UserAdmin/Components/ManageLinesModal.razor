@@ -1,4 +1,4 @@
-@inject UserService UserService
+@inject IUserAdminService UserAdminService
 
 @* Modal Overlay *@
 <div class="modal-overlay">
@@ -183,7 +183,7 @@
         {
             var lineIds = _selectedOperatorLines.ToList();
             var request = new SetOperatorLinesRequest(lineIds);
-            var result = await UserService.SetOperatorLinesAsync(User.Id, request);
+            var result = await UserAdminService.SetOperatorLinesAsync(User.Id, request);
             
             if (!result.IsSuccess)
             {
@@ -200,7 +200,7 @@
                 .ToList();
             
             var request = new SetTechnicianLinesRequest(lines);
-            var result = await UserService.SetTechnicianLinesAsync(User.Id, request);
+            var result = await UserAdminService.SetTechnicianLinesAsync(User.Id, request);
 
             if (!result.IsSuccess)
             {

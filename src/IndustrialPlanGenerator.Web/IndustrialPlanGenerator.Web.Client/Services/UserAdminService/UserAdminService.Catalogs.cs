@@ -2,12 +2,12 @@ using System.Net.Http.Json;
 using IndustrialPlanGenerator.Services.Contracts.Catalogs;
 using IndustrialPlanGenerator.Web.Client.Models;
 
-namespace IndustrialPlanGenerator.Web.Client.Services;
+namespace IndustrialPlanGenerator.Web.Client.Services.UserAdminService;
 
 /// <summary>
-/// Service responsible for retrieving catalogs from the backend API.
+/// Partial of <see cref="UserAdminService"/> with the catalog queries used by the page (work shifts).
 /// </summary>
-public class CatalogService(HttpClient http) : ApiServiceBase
+public sealed partial class UserAdminService
 {
     /// <summary>
     /// Retrieves the list of available work shifts.

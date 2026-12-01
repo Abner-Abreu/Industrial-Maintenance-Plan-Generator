@@ -1,6 +1,4 @@
-@inject UserService UserService
-@inject CatalogService CatalogService
-@inject LineService LineService
+@inject IUserAdminService UserAdminService
 
 <div class="user-detail-container">
     @if (_isLoading)
@@ -229,7 +227,7 @@
         _errorMessage = null;
         _isEditing = false;
 
-        var result = await UserService.GetUserByIdAsync(id);
+        var result = await UserAdminService.GetUserByIdAsync(id);
         
         if (result.IsSuccess && result.Data != null)
         {
@@ -250,7 +248,7 @@
         // Load shifts FIRST if it's an operator and we haven't loaded them yet
         if (_user.Role == "Operator" && _shifts == null)
         {
-            var shiftResult = await CatalogService.GetShiftsAsync();
+            var shiftResult = await UserAdminService.GetShiftsAsync();
             if (shiftResult.IsSuccess)
             {
                 _shifts = shiftResult.Data;
@@ -305,7 +303,7 @@
             _editModel.ShiftId
         );
 
-        var result = await UserService.UpdateUserAsync(_user.Id, request);
+        var result = await UserAdminService.UpdateUserAsync(_user.Id, request);
         
         if (result.IsSuccess && result.Data != null)
         {
@@ -323,7 +321,7 @@
     {
         if (_user == null) return;
 
-        var result = await UserService.DeactivateUserAsync(_user.Id);
+        var result = await UserAdminService.DeactivateUserAsync(_user.Id);
         
         if (result.IsSuccess)
         {
@@ -389,7 +387,7 @@
     {
         if (_allLines != null) return;
         
-        var result = await LineService.GetLinesAsync();
+        var result = await UserAdminService.GetLinesAsync();
         if (result.IsSuccess)
         {
             _allLines = result.Data;

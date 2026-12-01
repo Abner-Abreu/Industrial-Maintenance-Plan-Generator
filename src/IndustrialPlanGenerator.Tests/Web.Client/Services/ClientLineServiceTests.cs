@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using IndustrialPlanGenerator.Services.Contracts.Lines;
-using IndustrialPlanGenerator.Web.Client.Services;
+using IndustrialPlanGenerator.Web.Client.Services.UserAdminService;
 using Moq;
 using Moq.Protected;
 using Xunit;
@@ -38,10 +38,10 @@ public class ClientLineServiceTests
             BaseAddress = new Uri("http://localhost/")
         };
 
-        var lineService = new LineService(httpClient);
+        var userAdminService = new UserAdminService(httpClient);
 
         // Act
-        var result = await lineService.GetLinesAsync();
+        var result = await userAdminService.GetLinesAsync();
 
         // Assert
         Assert.True(result.IsSuccess);

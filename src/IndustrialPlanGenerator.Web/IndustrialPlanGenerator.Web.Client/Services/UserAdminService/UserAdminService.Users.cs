@@ -3,23 +3,24 @@ using IndustrialPlanGenerator.Services.Contracts.Common;
 using IndustrialPlanGenerator.Services.Contracts.Users;
 using IndustrialPlanGenerator.Web.Client.Models;
 
-namespace IndustrialPlanGenerator.Web.Client.Services;
+namespace IndustrialPlanGenerator.Web.Client.Services.UserAdminService;
 
 /// <summary>
-/// Service responsible for managing users (Administrator role) by communicating with the backend API.
+/// Partial of <see cref="UserAdminService"/> with the user operations: list, detail,
+/// create, update, deactivate and line assignments.
 /// </summary>
-public class UserService(HttpClient http) : ApiServiceBase
+public sealed partial class UserAdminService
 {
     /// <summary>
     /// Retrieves a paginated list of users based on optional filters.
     /// </summary>
-    public virtual async Task<ServiceResult<PagedResult<UserSummaryDto>>> GetUsersAsync(
-        string? role = null, 
-        Guid? lineId = null, 
-        string? text = null, 
-        int page = 1, 
-        int size = 20, 
-        string? order = null, 
+    public async Task<ServiceResult<PagedResult<UserSummaryDto>>> GetUsersAsync(
+        string? role = null,
+        Guid? lineId = null,
+        string? text = null,
+        int page = 1,
+        int size = 20,
+        string? order = null,
         string? direction = null)
     {
         try
@@ -29,7 +30,7 @@ public class UserService(HttpClient http) : ApiServiceBase
             if (lineId.HasValue) requestUrl += $"&lineId={lineId}";
             if (!string.IsNullOrWhiteSpace(text)) requestUrl += $"&text={text}";
             if (!string.IsNullOrWhiteSpace(order)) requestUrl += $"&sortBy={order}&sortDirection={direction}";
-            
+
             var response = await http.GetAsync(requestUrl);
 
             if (response.IsSuccessStatusCode)
@@ -49,7 +50,7 @@ public class UserService(HttpClient http) : ApiServiceBase
     /// <summary>
     /// Retrieves the full details of a specific user.
     /// </summary>
-    public virtual async Task<ServiceResult<UserDetailDto>> GetUserByIdAsync(Guid id)
+    public async Task<ServiceResult<UserDetailDto>> GetUserByIdAsync(Guid id)
     {
         try
         {
@@ -143,8 +144,8 @@ public class UserService(HttpClient http) : ApiServiceBase
         try
         {
             var response = await http.PutAsJsonAsync($"/api/users/{id}/technician-lines", request);
-            return response.IsSuccessStatusCode 
-                ? ServiceResult<bool>.Success(true) 
+            return response.IsSuccessStatusCode
+                ? ServiceResult<bool>.Success(true)
                 : await HandleErrorAsync<bool>(response);
         }
         catch (Exception ex)
@@ -161,8 +162,8 @@ public class UserService(HttpClient http) : ApiServiceBase
         try
         {
             var response = await http.PutAsJsonAsync($"/api/users/{id}/operator-lines", request);
-            return response.IsSuccessStatusCode 
-                ? ServiceResult<bool>.Success(true) 
+            return response.IsSuccessStatusCode
+                ? ServiceResult<bool>.Success(true)
                 : await HandleErrorAsync<bool>(response);
         }
         catch (Exception ex)

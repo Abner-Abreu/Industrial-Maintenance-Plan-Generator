@@ -2,6 +2,7 @@ using Blazored.LocalStorage;
 using IndustrialPlanGenerator.Web.Client.Services;
 using IndustrialPlanGenerator.Web.Client.Services.CatalogsService;
 using IndustrialPlanGenerator.Web.Client.Services.LinesManagementService;
+using IndustrialPlanGenerator.Web.Client.Services.UserAdminService;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 
@@ -33,8 +34,6 @@ builder.Services.AddScoped<ICatalogsService, CatalogsService>();
 
 builder.Services.AddScoped<AuthService>();
 
-builder.Services.AddScoped<UserService>();
-builder.Services.AddScoped<CatalogService>();
-builder.Services.AddScoped<LineService>();
+builder.Services.AddScoped<IUserAdminService, UserAdminService>();
 
 await builder.Build().RunAsync();

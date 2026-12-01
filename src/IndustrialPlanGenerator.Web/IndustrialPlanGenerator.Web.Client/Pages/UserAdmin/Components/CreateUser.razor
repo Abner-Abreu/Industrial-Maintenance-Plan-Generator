@@ -1,5 +1,4 @@
-@inject UserService UserService
-@inject CatalogService CatalogService
+@inject IUserAdminService UserAdminService
 
 <div class="create-user-container">
     <div class="detail-header">
@@ -102,7 +101,7 @@
     /// </summary>
     private async Task LoadShiftsAsync()
     {
-        var result = await CatalogService.GetShiftsAsync();
+        var result = await UserAdminService.GetShiftsAsync();
         if (result.IsSuccess)
         {
             _shifts = result.Data;
@@ -145,7 +144,7 @@
             _createModel.Role == "Operator" ? _createModel.ShiftId : null
         );
         
-        var result = await UserService.CreateUserAsync(finalRequest);
+        var result = await UserAdminService.CreateUserAsync(finalRequest);
         
         if (result.IsSuccess && result.Data != null)
         {
