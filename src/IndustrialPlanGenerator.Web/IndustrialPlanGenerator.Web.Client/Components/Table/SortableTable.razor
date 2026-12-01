@@ -1,0 +1,213 @@
+@* Read-only table whose rows can be reordered by any column.
+   Data contract:
+     Rows   -> a list of rows; in each row, position 0 is the name and the rest are values.
+     Titles -> titles for columns 1..N (the name column is not included), so Titles.Count == row.Count - 1.
+   The data is never modified: only the display order is recomputed. *@
+
+@if (_error is not null)
+{
+    <div class="st-error" role="alert">@_error</div>
+}
+else
+{
+    <div class="st-scroll"
+         style="--st-max-height:@MaxHeight; --st-max-width:@MaxWidth;"
+         role="region"
+         aria-label="@AriaLabel"
+         tabindex="0">
+        <table class="st-table">
+            <thead>
+                <tr>
+                    @for (var c = 0; c < ColumnCount; c++)
+                    {
+                        var col = c;
+                        <th scope="col" class="@(col == 0 ? "st-corner" : null)" aria-sort="@AriaSort(col)">
+                            <button type="button" class="st-sort" @onclick="() => ToggleSort(col)">
+                                <span>@HeaderText(col)</span>
+                                <span class="st-sort-icon" aria-hidden="true"></span>
+                            </button>
+                        </th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in _order)
+                {
+                    var row = Rows[r];
+                    <tr @key="r">
+                        <th scope="row" class="st-rowhead">@row[0]</th>
+                        @for (var c = 1; c < ColumnCount; c++)
+                        {
+                            <td>@row[c]</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    /// <summary>Rows: [name, value1, value2, ...]. Every row must have Titles.Count + 1 cells.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<IReadOnlyList<string?>> Rows { get; set; } = [];
+
+    /// <summary>Titles of the value columns (the name column is not included).</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<string> Titles { get; set; } = [];
+
+    /// <summary>Title of the first column (the name column).</summary>
+    [Parameter] public string NameTitle { get; set; } = "Name";
+
+    /// <summary>Maximum height of the scrollable area (any CSS value).</summary>
+    [Parameter] public string MaxHeight { get; set; } = "24rem";
+
+    /// <summary>Maximum width of the scrollable area (any CSS value).</summary>
+    [Parameter] public string MaxWidth { get; set; } = "100%";
+
+    /// <summary>Accessible name of the table for screen readers.</summary>
+    [Parameter] public string? AriaLabel { get; set; }
+
+    /// <summary>Optional comparer. Defaults to natural ordering using the current culture.</summary>
+    [Parameter] public IComparer<string?>? Comparer { get; set; }
+
+    private IReadOnlyList<IReadOnlyList<string?>>? _lastRows;
+    private IReadOnlyList<string>? _lastTitles;
+    private int[] _order = Array.Empty<int>();
+    private int _sortColumn = -1;      // -1 = original order; 0 = name column
+    private bool _descending;
+    private string? _error;
+
+    private int ColumnCount => Titles.Count + 1;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_lastRows, Rows) && ReferenceEquals(_lastTitles, Titles))
+            return;
+
+        // If the page rebuilds the arrays on every render but the content is the same,
+        // keep the sort the user picked.
+        var sameContent = _lastRows is not null && _lastTitles is not null
+                          && Titles.SequenceEqual(_lastTitles)
+                          && SameRows(Rows, _lastRows);
+
+        _lastRows = Rows;
+        _lastTitles = Titles;
+
+        if (sameContent)
+            return;
+
+        _sortColumn = -1;
+        _descending = false;
+        _error = Validate();
+        _order = _error is null ? Identity(Rows.Count) : Array.Empty<int>();
+    }
+
+    private string? Validate()
+    {
+        for (var i = 0; i < Rows.Count; i++)
+        {
+            var row = Rows[i];
+            if (row is null)
+                return $"Row {i} is null.";
+            if (row.Count != ColumnCount)
+                return $"Row {i} has {row.Count} cells, but {ColumnCount} were expected (1 name + {Titles.Count} titles).";
+        }
+        return null;
+    }
+
+    private void ToggleSort(int col)
+    {
+        if (_sortColumn != col)
+        {
+            _sortColumn = col;
+            _descending = false;
+        }
+        else if (!_descending)
+        {
+            _descending = true;
+        }
+        else
+        {
+            _sortColumn = -1;
+            _descending = false;
+        }
+        ApplySort();
+    }
+
+    private void ApplySort()
+    {
+        var order = Identity(Rows.Count);
+
+        if (_sortColumn >= 0)
+        {
+            var cmp = Comparer ?? NaturalStringComparer.ForCurrentCulture();
+            var col = _sortColumn;
+            var desc = _descending;
+            Array.Sort(order, (a, b) => CompareRows(a, b, col, desc, cmp));
+        }
+
+        _order = order;
+    }
+
+    // Empty cells always go last, and ties keep the original order in both directions.
+    private int CompareRows(int a, int b, int col, bool desc, IComparer<string?> cmp)
+    {
+        var va = Rows[a][col];
+        var vb = Rows[b][col];
+        var emptyA = string.IsNullOrWhiteSpace(va);
+        var emptyB = string.IsNullOrWhiteSpace(vb);
+
+        if (emptyA && emptyB) return a.CompareTo(b);
+        if (emptyA) return 1;
+        if (emptyB) return -1;
+
+        var c = cmp.Compare(va, vb);
+        if (desc) c = -c;
+        return c != 0 ? c : a.CompareTo(b);
+    }
+
+    /// <summary>
+    /// A copy of what the table shows right now (headers and rows in the current order).
+    /// Meant for the PDF exporter: get it with @ref from the page.
+    /// </summary>
+    public TableSnapshot GetSnapshot()
+    {
+        var headers = new string[ColumnCount];
+        for (var c = 0; c < ColumnCount; c++)
+            headers[c] = HeaderText(c);
+
+        var rows = _order
+            .Select(i => (IReadOnlyList<string>)Rows[i].Select(cell => cell ?? string.Empty).ToArray())
+            .ToArray();
+
+        return new TableSnapshot(headers, rows, _sortColumn >= 0 ? _sortColumn : null, _descending);
+    }
+
+    private string HeaderText(int col) => col == 0 ? NameTitle : Titles[col - 1];
+
+    private string? AriaSort(int col) =>
+        col != _sortColumn ? null : _descending ? "descending" : "ascending";
+
+    private static int[] Identity(int count)
+    {
+        var order = new int[count];
+        for (var i = 0; i < count; i++) order[i] = i;
+        return order;
+    }
+
+    private static bool SameRows(IReadOnlyList<IReadOnlyList<string?>> a, IReadOnlyList<IReadOnlyList<string?>> b)
+    {
+        if (a.Count != b.Count) return false;
+        for (var i = 0; i < a.Count; i++)
+        {
+            if (a[i] is null || b[i] is null)
+            {
+                if (!ReferenceEquals(a[i], b[i])) return false;
+                continue;
+            }
+            if (!a[i].SequenceEqual(b[i])) return false;
+        }
+        return true;
+    }
+}
