@@ -5,73 +5,74 @@ namespace IndustrialPlanGenerator.Services.Contracts.Reports;
 public interface IReportService
 {
     /// <summary>
-    /// Reporte de los planes y parametros de una linea
+    /// Report withplans and parameters in a line
     /// </summary>
-    /// <param name="lineId"> id de la linea (opcional)</param>
-    /// <param name="user"> usuario (Tecnico (sus lineas))</param>
-    /// <returns> planes y parametros de la linea, junto a booleanos de verificacion: lineNotFound->No existe Lineaid == lineid, techNoAuth->(tecnico)usuario no responde a la linea=lineId</returns>
-    Task<(List<ReportPlanParametersDto> report, bool lineidNotFound, bool techNoAuth)> GetGeneratedPlans(Guid lineId, ClaimsPrincipal user);
+    /// <param name="lineId"> line id (optional)</param>
+    /// <param name="user"> user Info </param>
+    /// <returns> a list of Maintenance Plan and his parameters, techNoAuth (tech was not auth in this line)</returns>
+    Task<(List<ReportPlanParametersDto> report, bool techNoAuth)> GetGeneratedPlans(Guid lineId, ReportUserInfoDto user);
 
     
     /// <summary>
-    /// Reporte de las tareas mas ejecutadas en una linea
+    /// Information of More executed tasks in this line
     /// </summary>
-    /// <param name="lineId"> id de la linea (opcional)</param>
-    /// <param name="user"> usuario (Tecnico (sus lineas))</param>
-    /// <returns> tareas mas ejecutadas en una linea, junto a booleanos de verificacion: lineNotFound->No existe Lineaid == lineid, techNoAuth->(tecnico)usuario no responde a la linea=lineId</returns>
-    Task<(List<ReportTasksDto> report, bool lineidNotFound, bool techNoAuth)> GetMoreExecTasks(Guid lineId, ClaimsPrincipal user);
+    /// <param name="lineId"> line Id (optional)</param>
+    /// <param name="user"> user Info</param>
+    /// <returns> More executed tasks, techNoAuth (tech was not auth in this line)</returns>
+    Task<(List<ReportTasksDto> report, bool techNoAuth)> GetMoreExecTasks(Guid lineId, int top, ReportUserInfoDto user);
 
 
     /// <summary>
-    /// Conseguir los planes validados por un revisor
+    /// Get validated plans by Plan Manager Id
     /// </summary>
-    /// <param name="reviewerid"> id del revisor</param>
-    /// <returns></returns>
-    Task<(List<ReportPlanValidationDto> report, bool revieweridNotFound)> GetValidPlans(Guid reviewerid);
+    /// <param name="reviewerid"> plan manager id</param>
+    /// <param name="user"> user Info</param>
+    /// <returns> A list of validates plans</returns>
+    Task<List<ReportPlanValidationDto>> GetValidPlans(Guid reviewerid, ReportUserInfoDto user);
 
 
     /// <summary>
-    /// Conseguir reporte de rendimiento de los trabajadores en un plan determinado
+    /// Get performance of employees in a plan
     /// </summary>
-    /// <param name="planId"> id del plan</param>
-    /// <param name="user"> usuario (Tecnico solo puede ver los de su linea)</param>
-    /// <returns> Reporte de Rendimiento</returns>
-    Task<(List<ReportOperatorPerformanceDto> report, bool lineidNotFound, bool techNoAuth )> GetPerformance(Guid planId, ClaimsPrincipal user);
+    /// <param name="planId"> plan id</param>
+    /// <param name="user"> user Info</param>
+    /// <returns> Performance Report,    ............................  </returns>
+    Task<(List<ReportOperatorPerformanceDto> report, bool techNoAuth)> GetPerformance(Guid planId, ReportUserInfoDto user);
 
 
     /// <summary>
-    /// Conseguir comparativa de planes de varias lineas
+    /// Compare plans in diferents lines
     /// </summary>
-    /// <param name="lineIds"> identificadores de las lineas a comparar</param>
-    /// <param name="user"> usuario (Tecnico solo puede ver las de su lineas)</param>
-    /// <returns> Reporte de la Comparacion entre planes</returns>
-    Task<(List<ReportComparativaPlanDto> report, bool lineidNotFound, bool techNoAuth )> GetPlansinLines(List<Guid>lineIds, ClaimsPrincipal user);
+    /// <param name="lineIds"> line Ids to compare</param>
+    /// <param name="user"> user Info</param>
+    /// <returns> Report that compare plans in diferent line, lineNotFound: (line was not found), techNoAuth (tech was not auth in this line)</returns>
+    Task<(List<ReportComparativaPlanDto> report, bool techNoAuth)> GetPlansinLines(List<Guid>lineIds, ReportUserInfoDto user);
 
 
     /// <summary>
-    /// Conseguir correlacion de entre el rendimiento promedio de los operadores y la criticidad
+    /// Get correlation between average performance of employees and criticality
     /// </summary>
-    /// <param name="lineId"> identificadores de las lineas a comparar</param>
-    /// <param name="user"> usuario (Tecnico solo puede ver las de su lineas)</param>
-    /// <returns> Reporte de Correlacion</returns>
-    Task<(List<ReportLineAvgPerfDto> report, bool lineidNotFound, bool techNoAuth )> GetCorrelation(Guid lineId, ClaimsPrincipal user);
+    /// <param name="lineId"> line id</param>
+    /// <param name="user"> user Info </param>
+    /// <returns> Correlation Report, lineNotFound: (line was not found), techNoAuth (tech was not auth in this line)</returns>
+    Task<(List<ReportLineAvgPerfDto> report, bool techNoAuth )> GetCorrelation(Guid lineId, ReportUserInfoDto user);
 
 
     /// <summary>
-    /// Obtener las tareas con mayor tasa de incumplimiento
+    /// Get tasks with more incompliance rate
     /// </summary>
-    /// <param name="lineId"> identificadores de las lineas a comparar</param>
-    /// <param name="user"> usuario (Tecnico solo puede ver las de su lineas)</param>
-    /// <returns> Reporte de tareas con mayor tasa de incumplimiento</returns>
-    Task<(List<ReportNonComplianceTasksDto> report, bool lineidNotFound, bool techNoAuth )> GetNonComplianceTasks(Guid lineId, ClaimsPrincipal user);
+    /// <param name="lineId"> line id</param>
+    /// <param name="user"> user Info</param>
+    /// <returns> More incompliance tasks, lineNotFound: (line was not found), techNoAuth (tech was not auth in this line)</returns>
+    Task<(List<ReportNonComplianceTasksDto> report, bool techNoAuth )> GetNonComplianceTasks(Guid lineId, ReportUserInfoDto user);
 
     /// <summary>
-    /// Obtener Reporte de reinspeccion contra operadores del turno
+    /// Reinspection vs Operator in a turn
     /// </summary>
-    /// <param name="lineId"> identificadores de las lineas a comparar</param>
-    /// <param name="user"> usuario (Tecnico solo puede ver las de su lineas)</param>
-    /// <returns> Reporte de reinspeccion contra operadores del turno</returns>
-    Task<(ReportReinspectionVsTurnDto report, bool lineidNotFound, bool techNoAuth )> GetReinspVsTurn(Guid lineId, ClaimsPrincipal user);
+    /// <param name="lineId"> line id</param>
+    /// <param name="user"> user Info</param>
+    /// <returns>Report of comparative, lineNotFound: (line was not found), techNoAuth (tech was not auth in this line)</returns>
+    Task<(List<ReportReinspection> report, bool techNoAuth )> GetReinspVsTurn(Guid lineId, ReportUserInfoDto user);
 
 
 }

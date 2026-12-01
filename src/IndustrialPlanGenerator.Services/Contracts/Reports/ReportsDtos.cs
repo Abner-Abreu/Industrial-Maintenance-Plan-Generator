@@ -7,27 +7,33 @@ namespace IndustrialPlanGenerator.Services.Contracts.Reports;
 // Endpont Report-1
 
 /// <summary>
-/// Dto para guardar la informacion del plan que se desea mostrar en el reporte
+/// Saves the user information
 /// </summary>
-/// <param name="planId"></param>
-/// <param name="creatorId"></param>
-/// <param name="creatorName"></param>
-/// <param name="creationDate"></param>
-public sealed record ReportPlanDto(Guid planId, Guid creatorId, string creatorName, DateOnly creationDate);
+/// <param name="isTech"> says if user is a tech</param>
+/// <param name="userId"> user Id</param>
+public sealed record ReportUserInfoDto(bool isTech, Guid userId);
 
 /// <summary>
-/// Dto para guardar la informacion de los parametros que se desea mostrar en el reporte
+/// Information of the plan report
 /// </summary>
-/// <param name="preventiveProportion"> parametro PreventiveProportion</param>
-/// <param name="correctiveProportion"> parametro CorrectiveProportion</param>
-/// <param name="predictiveProportion"> parametro PredictiveProportion</param>
+/// <param name="planId"> Plan Id</param>
+/// <param name="creatorId"> Plan creator id</param>
+/// <param name="creationDate"> Creation Date</param>
+public sealed record ReportPlanDto(Guid planId, Guid creatorId, DateOnly creationDate);
+
+/// <summary>
+/// Save the parameters of a plan
+/// </summary>
+/// <param name="preventiveProportion"> PreventiveProportion Parameter</param>
+/// <param name="correctiveProportion"> CorrectiveProportion Parameter</param>
+/// <param name="predictiveProportion"> PredictiveProportion Parameter</param>
 public sealed record ReportParametersDto(double preventiveProportion, double correctiveProportion, double predictiveProportion);
 
 /// <summary>
-/// Dto de salida para obtener planes de mantenimiento y sus parametros generados
+/// Get a Maintenance Plan and its parameters
 /// </summary>
-/// <param name="Plan"> Datos del Plan de Mantenimiento</param>
-/// <param name="Parameter"> Datos de los Parametros</param>
+/// <param name="Plan"> Maintenance Plan</param>
+/// <param name="Parameter"> Plan parameters</param>
 public sealed record ReportPlanParametersDto( ReportPlanDto Plan, ReportParametersDto Parameter);
 
 
@@ -37,12 +43,12 @@ public sealed record ReportPlanParametersDto( ReportPlanDto Plan, ReportParamete
 // Endpont Report-2
 
 /// <summary>
-/// Dto de salida para obtener informacion de una tarea que se desea mostrar en el reporte
+/// Get task information
 /// </summary>
-/// <param name="id"> id de la tarea</param>
-/// <param name="description"> descripcion de la tarea</param>
-/// <param name="criticality"> criticidad de la tarea</param>
-/// <param name="systemId"> id del sistema o equipo al que responde la tarea</param>
+/// <param name="id"> task id</param>
+/// <param name="description"> description</param>
+/// <param name="criticality"> criticality</param>
+/// <param name="systemId"> task system id</param>
 public sealed record ReportTasksDto(Guid id, string description, Criticality criticality, Guid systemId);
 
 
@@ -52,19 +58,19 @@ public sealed record ReportTasksDto(Guid id, string description, Criticality cri
 // Endpont Report-3
 
 /// <summary>
-/// Dto para guardar la informacion de las validaciones que se desea mostrar en el reporte
+/// Save information of validations
 /// </summary>
-/// <param name="validationId"> id de la validacion</param>
-/// <param name="result"> resultado de la validacion</param>
-/// <param name="date"> fecha de creacion de la validacion</param>
-/// <param name="comments"> observaciones de la validacion</param>
+/// <param name="validationId"> validation id</param>
+/// <param name="result"> result of the validation</param>
+/// <param name="date"> date of the validation</param>
+/// <param name="comments"> observations</param>
 public sealed record ReportValidationDto(Guid validationId, ValidationResult result, DateOnly date, string comments);
 
 /// <summary>
-/// Dto de salida para obtener planes de mantenimiento generados y su validacion
+/// Get maintenance plans and his validations
 /// </summary>
-/// <param name="Plan"> Plane validado</param>
-/// <param name="Validation"> Validacion del plan</param>
+/// <param name="Plan"> validate Plan</param>
+/// <param name="Validation"> Validation</param>
 public sealed record ReportPlanValidationDto(ReportPlanDto Plan, ReportValidationDto Validation);
 
 
@@ -74,26 +80,19 @@ public sealed record ReportPlanValidationDto(ReportPlanDto Plan, ReportValidatio
 // Endpont Report-4
 
 /// <summary>
-/// Dto para guardar la informacion de los operadores que se desea mostrar en el reporte
+/// Get performance of a operator in a plan
 /// </summary>
-/// <param name="id"> id del operador</param>
-/// <param name="name"> nombre del operador</param>
-public sealed record ReportOperatorDto(Guid id, string name);
-
-/// <summary>
-/// Obtener el rendimiento de un operador en una tarea que pertenece al plan
-/// </summary>
-/// <param name="taskId"> id de la tarea</param>
-/// <param name="criticality"> criticidad de la tarea</param>
-/// <param name="compliance"> cumplimiento de la tarea</param>
+/// <param name="taskId"> Task id</param>
+/// <param name="criticality"> criticality</param>
+/// <param name="compliance"> compliment of task</param>
 public sealed record ReportPerformanceDto(Guid taskId, Criticality criticality, bool compliance);
 
 /// <summary>
-/// Rendimiento de los operadores en un plan determinado
+/// Performance of Operators in a plan
 /// </summary>
-/// <param name="op"> Operador </param>
-/// <param name="performance"> Desempeno total sobre un plan</param>
-public sealed record ReportOperatorPerformanceDto(ReportOperatorDto op, List<ReportPerformanceDto> performance);
+/// <param name="operatorId"> Operador Id</param>
+/// <param name="performance"> Dates of the performance</param>
+public sealed record ReportOperatorPerformanceDto(Guid operatorId, List<ReportPerformanceDto> performance);
 
 
 
@@ -102,25 +101,25 @@ public sealed record ReportOperatorPerformanceDto(ReportOperatorDto op, List<Rep
 // Endpont Report-5
 
 /// <summary>
-/// Distribucion de los sistemas y equipo de una tarea de un plan
+/// System distribution of a task
 /// </summary>
-/// <param name="systemId"> id del sistema</param>
-/// <param name="systemName"> nombre del sistema</param>
-/// <param name="criticality"> criticidad de la tarea</param>
+/// <param name="systemId"> system id</param>
+/// <param name="systemName"> name of the system</param>
+/// <param name="criticality"> criticality of the task</param>
 public sealed record ReportDistribDto(Guid systemId, string systemName, Criticality criticality);
 
 /// <summary>
-/// Datos de comparacion de un plan de mantenimiento
+/// Comparative of a maintenance plan
 /// </summary>
-/// <param name="distribution"> distribucion por sistemas y criterios</param>
-/// <param name="criteriaMet"></param>
+/// <param name="distribution"> system distribution and criterias</param>
+/// <param name="criteriaMet"> criterias mets</param>
 public sealed record ReportPlanCompDto(List<ReportDistribDto> distribution, bool criteriaMet);
 
 /// <summary>
-/// Valores de comparacion de todos los planes que pertenecen a una linea
+/// Comparative of plans that belong in a line
 /// </summary>
-/// <param name="LineasId"> Identificadores de las lineas</param>
-/// <param name="Planes"> Lista de resultados de los planes de Mantenimientos (cada plan con sus criterios y distribuciones)</param>
+/// <param name="LineasId"> Line id</param>
+/// <param name="Planes"> List of result od Maintenance plans (wich one with his criterias and distributions)</param>
 public sealed record ReportComparativaPlanDto(Guid lineId, List<ReportPlanCompDto> comparativeValues);
 
 
@@ -130,18 +129,18 @@ public sealed record ReportComparativaPlanDto(Guid lineId, List<ReportPlanCompDt
 // Endpont Report-6
 
 /// <summary>
-/// Obtener el rendimiento de una tarea perteneciente a un plan de mantenimiento
+/// Get the performance of a task in a plan
 /// </summary>
-/// <param name="task"> Datos de la tarea</param>
-/// <param name="compliance"> booleano del cumplimiento de la tarea</param>
-/// <param name="comments"> Observaciones sobre el cumplimiento de la tarea</param>
+/// <param name="task"> Task dates</param>
+/// <param name="compliance"> compliance value</param>
+/// <param name="comments"> Observations</param>
 public sealed record ReportAveragePerformanceDto(ReportTasksDto task, bool compliance, string comments);
 
 /// <summary>
-/// Obtener la correlacion entre criticidad y el rendimiento promedio en una linea
+/// Get correlation of performance and criticality
 /// </summary>
-/// <param name="criticality"> criticidad objetiva</param>
-/// <param name="Performance"> Lista de rendimiento de las tareas que pertenecen a los planes de la linea objetivo</param>
+/// <param name="criticality"> objetive criticality</param>
+/// <param name="Performance"> List of performance of a tasks</param>
 public sealed record ReportLineAvgPerfDto(Criticality criticality, List<ReportAveragePerformanceDto> Performance);
 
 
@@ -151,19 +150,12 @@ public sealed record ReportLineAvgPerfDto(Criticality criticality, List<ReportAv
 // Endpont Report-7
 
 /// <summary>
-/// Dto para guardar la informacion de los tecnicos que se desea mostrar en el reporte
+/// Save tasks with more uncompliance rate
 /// </summary>
-/// <param name="id"> id del tecnico</param>
-/// <param name="Name"> nombre del tecnico</param>
-public sealed record ReportTechDto(Guid id, string Name);
-
-/// <summary>
-/// Dto para guardar tareas con mayor tasa de incumplimiento
-/// </summary>
-///<param name="lineId"> id de la linea</param>
-/// <param name="task"> informacion de la tarea</param>
-/// <param name="tech"> tecnico que creo la tarea</param>
-public sealed record ReportNonComplianceTasksDto(Guid lineId, ReportTasksDto task, ReportTechDto tech);
+///<param name="lineId"> line id</param>
+/// <param name="task"> task information</param>
+/// <param name="techId"> tech id</param>
+public sealed record ReportNonComplianceTasksDto(Guid lineId, ReportTasksDto task, Guid techId);
 
 
 
@@ -172,9 +164,16 @@ public sealed record ReportNonComplianceTasksDto(Guid lineId, ReportTasksDto tas
 // Endpont Report-8
 
 /// <summary>
-/// Obtener comparacion entre los operadores que hicieron una solicitud de reinspeccion contra el total de operadores que trabajan en ese mismo turno y linea
+/// Get comparative between operator that make a reinspection request and operator that dont in the same turn
 /// </summary>
-/// <param name="reinspectionOperators"> Operadores que pidieron reinspeccion</param>
-/// <param name="otherOperators"> los operadores del mismo turno que ___NO___ lo hicieron</param>
-/// <param name="percentage"> Proporcion de los que pidieron reinspeccion sobre el total</param>
-public sealed record ReportReinspectionVsTurnDto(List<ReportOperatorDto> reinspectionOperators, List<ReportOperatorDto> otherOperators, double percentage);
+/// <param name="reinspectionOperators"> Operators that make reinspections</param>
+/// <param name="otherOperators"> operators that dont</param>
+/// <param name="percentage"> percentage</param>
+public sealed record ReinspectionVsTurnDto(List<Guid> reinspectionOperators, List<Guid> otherOperators, double percentage);
+
+/// <summary>
+/// Comparative per turn
+/// </summary>
+/// <param name="shiftId"> shift id</param>
+/// <param name="comparative"> comparative values</param>
+public sealed record ReportReinspection(Guid shiftId, ReinspectionVsTurnDto comparative);
