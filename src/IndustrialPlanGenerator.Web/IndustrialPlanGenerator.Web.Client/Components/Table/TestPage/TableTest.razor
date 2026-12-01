@@ -1,0 +1,234 @@
+@* @page "/table-test" *@
+@*Uncomment the line above for trying the table, then navigate to the route pecified*@
+@* prerender: false, so the page is never instantiated on the server (where HttpClient would need extra registration). *@
+@rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
+@inject IJSRuntime Js
+@inject HttpClient Http
+@implements IAsyncDisposable
+
+@*
+    ============================================================================================
+    SortableTable - IMPLEMENTATION EXAMPLE
+    ============================================================================================
+
+    What it is
+      A read-only table. Its only behavior is reordering its rows by the values of a column.
+      Header click cycle: ascending -> descending -> original order. Empty cells always go last.
+      Text is compared in "natural" alphanumeric order ("Lote 2" before "Lote 10").
+
+    Data contract
+      Rows   : list of rows. In each row, position 0 is the NAME and the rest are the VALUES.
+                 [ ["Lote 2", "9", "Zebra"], ["Lote 10", "10", "Oso"] ]
+      Titles : titles of the VALUE columns only (the name column has no entry), so
+                 Titles.Count == row.Count - 1, and the order matches the values in every row.
+                 [ "Quantity", "Category" ]
+      If a row does not match, the table shows a red message instead of throwing.
+
+    Minimal usage
+      <SortableTable Rows="_rows" Titles="_titles" NameTitle="Name" MaxHeight="20rem" MaxWidth="48rem" />
+
+      Build the arrays once (field initializer or OnInitialized). Rebuilding equal arrays on every
+      render is tolerated (the user's sort is kept), but it is wasted work.
+
+    Parameters
+      Rows, Titles   required. See the data contract.
+      NameTitle      title of the first column. Default "Name".
+      MaxHeight      max height of the scrollable area (any CSS value). Default "24rem".
+      MaxWidth       max width of the scrollable area (any CSS value). Default "100%".
+      AriaLabel      accessible name of the table.
+      Comparer       optional IComparer<string?>; replaces the natural ordering.
+
+    PDF export (what this page does)
+      1. Keep a reference to the table:   <SortableTable @ref="_table" ... />
+      2. _table.GetSnapshot() returns the headers and the rows in the order currently visible.
+      3. QuestPDF cannot run in WebAssembly, so the snapshot is POSTed to the server
+         (api/table/pdf), which calls TablePdfExporter and returns the PDF bytes.
+      4. The browser cannot save bytes to disk from .NET, so wwwroot/js/download.js turns them
+         into a download.
+
+    Project setup (Web = server project, Web.Client = WebAssembly project)
+      Web.Client : SortableTable.razor(.css), NaturalStringComparer.cs, TableSorter.cs,
+                   TableContract.cs, TableSnapshot.cs and this page.
+                   Program.cs must register an HttpClient:
+                     builder.Services.AddScoped(sp =>
+                         new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
+      Web        : TablePdfExporter.cs, the QuestPDF package, wwwroot/js/download.js and, in Program.cs:
+                     app.MapPost("/api/table/pdf", (TableSnapshot snapshot, string? title) =>
+                         Results.File(TablePdfExporter.Export(snapshot, title), "application/pdf", "table.pdf"));
+                   Add .RequireAuthorization() if the app has authentication.
+
+    Known limitation
+      Values are plain strings, so they are ordered as text. Formatted decimals ("1,25" vs "1,5"),
+      dates in dd/MM/yyyy and currencies do not order by their real value. Pass values in an
+      orderable format (e.g. ISO dates "2026-11-30") or supply a custom Comparer.
+
+    ============================================================================================
+*@
+
+@* The whole page lives in its own full-viewport scroll area, so every table is reachable no matter how
+   the layout sizes or clips its content. It covers the layout (menus included) while this page is open.
+   To keep the layout visible instead, replace "position: fixed; inset: 0;" with
+   "max-height: calc(100dvh - 4rem);" (adjust 4rem to the height of whatever sits above the page). *@
+<div style="position: fixed; inset: 0; z-index: 2000; overflow-y: auto; padding-bottom: 2rem; background-color: var(--color-surface);">
+    <h1 class="page-title">SortableTable test page</h1>
+
+    <div class="split-panel" style="margin: 1rem;">
+        <h2 class="h5">1. Edge cases</h2>
+        <p>
+            Click a header to sort ascending, again for descending, a third time to restore the original order.
+            Things to look at: natural order (<code>Lote 2</code> before <code>Lote 10</code>), leading zeros,
+            accents and <code>ñ</code>, mixed case, empty cells (always last), ties (keep original order),
+            and the decimal column (known limitation: <code>"1,25"</code> vs <code>"1,5"</code>).
+        </p>
+
+        <SortableTable @ref="_edgeTable"
+                       Rows="_edgeRows"
+                       Titles="_edgeTitles"
+                       NameTitle="Name"
+                       MaxHeight="20rem"
+                       MaxWidth="48rem"
+                       AriaLabel="Edge cases table" />
+
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.75rem;">
+            <button type="button" class="action-button" @onclick="ExportAsync">Export PDF (current order)</button>
+            @if (_exportError is not null)
+            {
+                <span style="color: var(--color-danger);">@_exportError</span>
+            }
+        </div>
+    </div>
+
+    <div class="split-panel" style="margin: 1rem;">
+        <h2 class="h5">2. Scrolling (@_largeRows.Length rows x @(_largeTitles.Length + 1) columns)</h2>
+        <p>Both scrollbars should appear. The header and the first column must stay pinned while scrolling.</p>
+
+        <SortableTable Rows="_largeRows"
+                       Titles="_largeTitles"
+                       NameTitle="Item"
+                       MaxHeight="18rem"
+                       MaxWidth="40rem"
+                       AriaLabel="Large table" />
+    </div>
+
+    <div class="split-panel" style="margin: 1rem;">
+        <h2 class="h5">3. Broken data contract</h2>
+        <p>One row has fewer cells than expected: the table should show a red message instead of crashing.</p>
+
+        <button type="button" class="action-button secondary" @onclick="() => _showBroken = !_showBroken">
+            @(_showBroken ? "Hide" : "Show") broken table
+        </button>
+
+        @if (_showBroken)
+        {
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.75rem;">
+                <SortableTable Rows="_brokenRows" Titles="_brokenTitles" />
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    // Data is built once, so the table never sees a "new" dataset on each parent render.
+
+    // Titles of the value columns only; the name column (position 0 of each row) has no title.
+    private readonly string[] _edgeTitles = ["Quantity", "Category", "Decimal (limitation)", "Notes"];
+
+    // Each row: [name, Quantity, Category, Decimal, Notes].
+    private readonly string[][] _edgeRows =
+    [
+        ["Lote 2",  "9",   "Zebra",  "1,5",  "natural order"],
+        ["Lote 10", "10",  "árbol",  "1,25", ""],
+        ["lote 1",  "100", "Arbol",  "10,0", "lowercase name"],
+        ["Lote 02", "009", "Ñandú",  "2,75", "leading zeros"],
+        ["Ángel",   "2",   "Oso",    "",     "empty decimal"],
+        ["Angel",   "",    "Nutria", "0,5",  "empty quantity"],
+        ["Zorro",   "1",   "ñu",     "3",    ""],
+        ["A-3",     "30",  "Nutria", "4,0",  "tie in Category"],
+        ["A-12",    "5",   "nutria", "4,0",  "tie, different case"],
+        ["A-2",     "5",   "Gato",   "7",    "tie in Quantity"],
+        ["",        "7",   "Perro",  "8",    "empty name"],
+        ["Zeta 1",  "12",  "Perro",  "9,5",  ""]
+    ];
+
+    private readonly string[] _largeTitles =
+        Enumerable.Range(1, 9).Select(i => $"Column {i}").ToArray();
+
+    private readonly string[][] _largeRows = BuildLargeRows(rows: 40, valueColumns: 9);
+
+    private readonly string[] _brokenTitles = ["A", "B"];
+
+    private readonly string[][] _brokenRows =
+    [
+        ["Row 1", "x", "y"],
+        ["Row 2", "x"] // missing one cell
+    ];
+
+    private SortableTable? _edgeTable;
+    private IJSObjectReference? _downloadModule;
+    private string? _exportError;
+    private bool _showBroken;
+
+    private async Task ExportAsync()
+    {
+        _exportError = null;
+        if (_edgeTable is null)
+            return;
+
+        try
+        {
+            // The PDF is generated on the server (QuestPDF cannot run in WebAssembly):
+            // send the current snapshot and receive the PDF bytes back.
+            var title = Uri.EscapeDataString("SortableTable - edge cases");
+            using var response = await Http.PostAsJsonAsync($"api/table/pdf?title={title}", _edgeTable.GetSnapshot());
+            response.EnsureSuccessStatusCode();
+
+            // DotNetStreamReference disposes the stream when it is disposed.
+            using var reference = new DotNetStreamReference(await response.Content.ReadAsStreamAsync());
+            _downloadModule ??= await Js.InvokeAsync<IJSObjectReference>("import", "./js/download.js");
+            await _downloadModule.InvokeVoidAsync("downloadFile", "sortable-table.pdf", reference);
+        }
+        catch (Exception ex)
+        {
+            _exportError = $"Export failed: {ex.Message}";
+        }
+    }
+
+    private static string[][] BuildLargeRows(int rows, int valueColumns)
+    {
+        var random = new Random(42); // fixed seed: same data on every run
+        string[] words = ["alpha", "Bravo", "charlie", "Delta", "echo", "Foxtrot", "ñandú", "Ángel"];
+
+        // Shuffled numbers so the original order is clearly not sorted.
+        var numbers = Enumerable.Range(1, rows).OrderBy(_ => random.Next()).ToArray();
+
+        return numbers
+            .Select(n =>
+            {
+                var row = new string[valueColumns + 1];
+                row[0] = $"Item {n}";
+                for (var c = 1; c <= valueColumns; c++)
+                {
+                    row[c] = c % 3 == 0
+                        ? words[random.Next(words.Length)]
+                        : random.Next(1, 1000).ToString();
+                }
+                return row;
+            })
+            .ToArray();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_downloadModule is null)
+            return;
+
+        try
+        {
+            await _downloadModule.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // The circuit/connection is already gone; nothing to dispose.
+        }
+    }
+}
