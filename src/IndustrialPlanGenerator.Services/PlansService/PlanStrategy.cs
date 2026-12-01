@@ -1,0 +1,165 @@
+using IndustrialPlanGenerator.Domain.Entities;
+using IndustrialPlanGenerator.Domain.Enums;
+using IndustrialPlanGenerator.Services.Contracts.Plans;
+
+public class SelectFactory : ISelectFactory
+{
+    private readonly IReadOnlyDictionary<Strategy, ISelectionTask> _strategies;
+
+    public SelectFactory(IEnumerable<ISelectionTask> strategies)
+    {
+        _strategies = strategies.ToDictionary(e => e.strategy);
+    }
+
+    public ISelectionTask MakeFactory(Strategy strategy)
+    {
+        if (!_strategies.TryGetValue(strategy, out var Implementation))
+        {
+            throw new PlansRulerExceptions($"Non suported Strategy", 400);
+        }
+
+        return Implementation;
+    }
+}
+
+
+public sealed class SelectionbyTypeAndCoverage : ISelectionTask
+{
+    public Strategy strategy => Strategy.TypeAndCoverage;
+
+    public List<MaintenanceTask> SelectTasks(IReadOnlyList<MaintenanceTask> candidates, IReadOnlyList<MaintenanceTask>? selectedTasks, PlanPrevParametersDto parameters)
+    {
+        List<MaintenanceTask> selected = new List<MaintenanceTask>();
+        List<MaintenanceTask> remainingTasks = candidates.ToList();
+
+        HashSet<Guid> systemCoverage = new HashSet<Guid>();
+
+        Dictionary<MaintenanceType, int> typeCounter = new Dictionary<MaintenanceType, int>
+        {
+            [MaintenanceType.Corrective] = 0,
+            [MaintenanceType.Predictive] = 0,
+            [MaintenanceType.Preventive] = 0
+        };
+
+        while(selected.Count < parameters.TotalTasks && remainingTasks.Count > 0)
+        {
+            MaintenanceTask First = remainingTasks
+            .OrderByDescending(t => CalculateType(t.Type, typeCounter, parameters, selected.Count))
+            .ThenByDescending(t => !systemCoverage.Contains(t.SystemId)? 1 : 0)
+            .ThenByDescending(t => t.Criticality)
+            .ThenBy(t => t.Id)
+            .First();
+            
+            remainingTasks.Remove(First);
+
+            if (selectedTasks == null || selectedTasks.Count == 0 || selectedTasks.Contains(First))
+            {
+                selected.Add(First);
+                systemCoverage.Add(First.SystemId);
+                typeCounter[First.Type] ++;
+            }
+        }
+        return selected;
+    }
+
+    private static double CalculateType(MaintenanceType type, Dictionary<MaintenanceType, int> count, PlanPrevParametersDto desiredParameters, int totalTasks){
+        double desiredValue = type switch
+        {
+            MaintenanceType.Corrective => desiredParameters.CorrectiveProportion,
+            MaintenanceType.Predictive => desiredParameters.PredictiveProportion,
+            MaintenanceType.Preventive => desiredParameters.PreventiveProportion,
+            _ => 0
+        } / 100;
+
+        if (totalTasks == 0){
+            return desiredValue;
+        }
+
+        double actualProp = count[type] / totalTasks;
+
+        return desiredValue - actualProp;
+    }
+}
+
+public class SelectbyCriticality : ISelectionTask
+{
+    public Strategy strategy => Strategy.CriticalityPriority;
+
+    public List<MaintenanceTask> SelectTasks(IReadOnlyList<MaintenanceTask> candidates, IReadOnlyList<MaintenanceTask>? selectionedTaks, PlanPrevParametersDto parameters)
+    {
+        List<MaintenanceTask> selected = new List<MaintenanceTask>();
+
+        List<MaintenanceTask> sortedTasks = candidates
+        .OrderByDescending(t => t.Criticality)
+        .ThenBy(t => t.Id)
+        .ToList();
+
+        while(selected.Count < parameters.TotalTasks && sortedTasks.Count > 0)
+        {
+            MaintenanceTask First = sortedTasks.First();
+            if(selectionedTaks == null || selectionedTaks.Count == 0 || selectionedTaks.Contains(First))
+            {
+                selected.Add(First);
+            }
+            sortedTasks.Remove(First);
+        }
+        return selected;
+    }
+}
+
+
+public sealed class CriteriaCheck
+{
+    public bool insuficientTasks {get; private set; }       // If there are less task than expected
+    public bool minCriticality {get; private set; }         // If there are a task with criticality less than expected
+    public bool minSysCoverage {get; private set; }         // If there are a less systems coverage than expected
+    public Dictionary<MaintenanceType, int> typeCounter {get; private set;}
+    public int totalTasks {get; private set;}
+    public double systemCoverage {get; private set;}
+
+    public CriteriaCheck(){
+        insuficientTasks = false;
+        minCriticality = false;
+        minSysCoverage = false;
+        typeCounter = new Dictionary<MaintenanceType, int>
+        {
+            [MaintenanceType.Corrective] = 0,
+            [MaintenanceType.Predictive] = 0,
+            [MaintenanceType.Preventive] = 0
+        };
+        totalTasks = 0;
+        systemCoverage = 0;
+    }
+
+    public void Analize(List<MaintenanceTask> tasks, PlanPrevParametersDto parameters)
+    {
+        totalTasks = tasks.Count;
+        if(totalTasks > parameters.TotalTasks)
+        {
+            insuficientTasks = true;
+        }
+        
+        if(!tasks.Any(t => t.Criticality < parameters.MinCrit))
+        {
+            minCriticality = true;
+        }
+
+        HashSet<Guid> systemIds = new HashSet<Guid>();
+
+        foreach (MaintenanceTask task in tasks)
+        {
+            if (!systemIds.Contains(task.SystemId))
+            {
+                systemIds.Add(task.SystemId);
+            }
+            typeCounter[task.Type]++;
+        }
+
+        systemCoverage = systemIds.Count;
+
+        if(systemCoverage > parameters.SystemCoverage)
+        {
+            minSysCoverage = true;
+        }
+    }
+}

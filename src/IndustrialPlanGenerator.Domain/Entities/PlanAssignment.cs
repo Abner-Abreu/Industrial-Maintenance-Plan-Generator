@@ -21,6 +21,7 @@ public class PlanAssignment : Entity
     /// Gets or sets the assignment date.
     /// </summary>
     public required DateOnly AssignmentDate { get; set; }
+    public required bool IsActive { get; set; }
 
     // Navigation properties
     /// <summary>

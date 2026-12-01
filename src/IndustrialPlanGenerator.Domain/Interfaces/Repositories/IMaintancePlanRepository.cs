@@ -26,6 +26,10 @@ public interface IMaintenancePlanRepository
     /// Gets all maintenance plans created by a technician.
     /// </summary>
     Task<IReadOnlyList<MaintenancePlan>> GetByTechnicianCreatorAsync(Guid technicianId, CancellationToken ct = default);
+    Task<IReadOnlyList<MaintenancePlan>> FindAsync(
+    Guid? lineId, PlanStatus? status,
+    Guid? techCreatorId, DateOnly? creationDate,
+    CancellationToken ct = default);
 
     /// <summary>
     /// Adds a new maintenance plan.
