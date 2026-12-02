@@ -7,7 +7,7 @@
         <!-- Header Section -->
         <div class="modal-header">
             <h3>Manage Lines for @User.Name</h3>
-            <button class="btn-close" @onclick="CloseModal">✕</button>
+            <button class="icon-button" @onclick="CloseModal" title="Close" aria-label="Close">✕</button>
         </div>
 
         @if (_errorMessage != null)
@@ -83,8 +83,8 @@
 
         <!-- Footer Section: Actions -->
         <div class="modal-footer">
-            <button class="btn btn-secondary" @onclick="CloseModal">Cancel</button>
-            <button class="btn btn-primary" @onclick="SaveLines" disabled="@(_isSaving)">
+            <button class="action-button secondary" @onclick="CloseModal">Cancel</button>
+            <button class="action-button" @onclick="SaveLines" disabled="@(_isSaving)">
                 @(_isSaving ? "Saving..." : "Save Changes")
             </button>
         </div>

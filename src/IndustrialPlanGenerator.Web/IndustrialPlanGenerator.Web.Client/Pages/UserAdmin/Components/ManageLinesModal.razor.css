@@ -28,26 +28,15 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 1rem 1.5rem;
+    padding: 0.5rem 1rem;
     border-bottom: 1px solid var(--color-border);
 }
 
 .modal-header h3 {
+    font-size: 1rem;
     margin: 0;
     color: var(--color-text);
     font-family: var(--font-heading);
-}
-
-.btn-close {
-    background: none;
-    border: none;
-    font-size: 1.25rem;
-    color: var(--color-text-muted);
-    cursor: pointer;
-}
-
-.btn-close:hover {
-    color: var(--color-accent);
 }
 
 .modal-body {

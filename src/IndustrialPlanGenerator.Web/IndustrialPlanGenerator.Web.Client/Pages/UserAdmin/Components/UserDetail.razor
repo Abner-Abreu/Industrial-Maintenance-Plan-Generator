@@ -71,11 +71,11 @@
                     <!-- Button to open the modal -->
                     @if (_user.Role == "Technician" || _user.Role == "Operator")
                     {
-                        <button class="btn btn-secondary" @onclick="OpenLinesModal">Manage Lines</button>
+                        <button class="action-button secondary" @onclick="OpenLinesModal">Manage Lines</button>
                     }
                     
-                    <button class="btn btn-primary" @onclick="SaveChanges">Accept</button>
-                    <button class="btn btn-secondary" @onclick="CancelEdit">Cancel</button>
+                    <button class="action-button" @onclick="SaveChanges">Accept</button>
+                    <button class="action-button secondary" @onclick="CancelEdit">Cancel</button>
                 </div>
             }
             else
@@ -165,10 +165,10 @@
                 }
                 
                 <div class="form-actions">
-                    <button class="btn btn-primary" @onclick="StartEdit">Edit</button>
+                    <button class="action-button" @onclick="StartEdit">Edit</button>
                     @if (_user.Role != "Administrator")
                     {
-                        <button class="btn btn-danger" @onclick="DeleteUser">Deactivate</button>
+                        <button class="action-button danger" @onclick="DeleteUser">Deactivate</button>
                     }
                 </div>
             }
