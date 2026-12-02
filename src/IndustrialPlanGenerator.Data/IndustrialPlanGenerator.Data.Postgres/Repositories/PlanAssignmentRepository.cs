@@ -24,14 +24,14 @@ public class PlanAssignmentRepository : IPlanAssignmentRepository
     public async Task<PlanAssignment?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         return await _context.PlanAssignments
-            .FirstOrDefaultAsync(a => a.Id == id && a.IsActive, ct);
+            .FirstOrDefaultAsync(a => a.Id == id, ct);
     }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<PlanAssignment>> GetByOperatorAsync(Guid operatorId, CancellationToken ct = default)
     {
         return await _context.PlanAssignments
-        .Where(a => a.OperatorId == operatorId && a.IsActive)
+        .Where(a => a.OperatorId == operatorId)
         .ToListAsync(ct);
     }
 
@@ -39,7 +39,7 @@ public class PlanAssignmentRepository : IPlanAssignmentRepository
     public async Task<IReadOnlyList<PlanAssignment>> GetByPlanAsync(Guid planId, CancellationToken ct = default)
     {
         return await  _context.PlanAssignments
-            .Where(a => a.PlanId == planId && a.IsActive)
+            .Where(a => a.PlanId == planId)
             .ToListAsync(ct);
     }
 
@@ -79,7 +79,7 @@ public class PlanAssignmentRepository : IPlanAssignmentRepository
     public async Task<bool> IsThereAssignmentAsync(Guid planId, Guid operatorId, CancellationToken ct = default)
     {
         return await _context.PlanAssignments
-            .AnyAsync(a => a.PlanId == planId && a.OperatorId == operatorId && a.IsActive, ct);
+            .AnyAsync(a => a.PlanId == planId && a.OperatorId == operatorId, ct);
     }
 
     /// <inheritdoc />

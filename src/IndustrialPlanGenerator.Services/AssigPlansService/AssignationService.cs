@@ -51,7 +51,7 @@ public class AssignationServiceStub : IAssigPlans
             PlanId = plan.Id,
             OperatorId = op.Id,
             AssignmentDate = DateOnly.FromDateTime(DateTime.UtcNow),
-            IsActive = true,
+            IsDeleted = false,
             MaintenancePlan = plan,
             Operator = op,
             TaskExecutions = new List<TaskExecution>()
@@ -71,7 +71,7 @@ public class AssignationServiceStub : IAssigPlans
         {
             return false;
         }
-        assignment.IsActive = false;
+        assignment.IsDeleted = true;
         assignmentRepository.Update(assignment);
         return true;
     }
