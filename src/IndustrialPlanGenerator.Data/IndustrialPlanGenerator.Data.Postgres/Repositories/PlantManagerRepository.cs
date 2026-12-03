@@ -7,14 +7,14 @@ using Microsoft.EntityFrameworkCore;
 /// <summary>
 /// PostgreSQL implementation of <see cref="IPlantManagerRepository"/>.
 /// </summary>
-public class PlanManagerRepository : IPlantManagerRepository
+public class PlantManagerRepository : IPlantManagerRepository
 {
     private readonly AppDbContext _context;
 
     /// <summary>
     /// Initializes a new instance.
     /// </summary>
-    public PlanManagerRepository(AppDbContext context)
+    public PlantManagerRepository(AppDbContext context)
     {
         _context = context;
     }
