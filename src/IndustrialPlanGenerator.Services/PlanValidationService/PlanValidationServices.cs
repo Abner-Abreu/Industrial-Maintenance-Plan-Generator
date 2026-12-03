@@ -7,13 +7,13 @@ public class PlanValidationServicesStub : IPlanValidationService
 {
     IMaintenancePlanRepository planRepository;
     ITechnicianRepository technicianRepository;
-    IPlanManagerRepository planManagerRepository;
+    IPlantManagerRepository plantManagerRepository;
 
-    public PlanValidationServicesStub(IMaintenancePlanRepository planRepository, ITechnicianRepository technicianRepository, IPlanManagerRepository planManagerRepository)
+    public PlanValidationServicesStub(IMaintenancePlanRepository planRepository, ITechnicianRepository technicianRepository, IPlantManagerRepository plantManagerRepository)
     {
         this.planRepository = planRepository;
         this.technicianRepository = technicianRepository;
-        this.planManagerRepository = planManagerRepository;
+        this.plantManagerRepository = plantManagerRepository;
     }
 
     public async Task<(ValidationDto? result, bool validateSelf, bool noGeneratePlan, bool NonCriteria, bool NonValidwithoutComments, bool NotFound, bool notValidPermiss)> ValidatePlan(Guid planId, ValidUserTechinfo userInfo, ValidCreateDto validationInfo)
@@ -60,7 +60,7 @@ public class PlanValidationServicesStub : IPlanValidationService
             Result = validationInfo.Result,
             NewPlanRequired = validationInfo.NewPlanRequest,
             MaintenancePlan = plan,
-            PlantManager = (await planManagerRepository.GetByIdAsync(userInfo.techId))!,
+            PlantManager = (await plantManagerRepository.GetByIdAsync(userInfo.techId))!,
         };
 
         plan.PlanValidations.Add(validation);
