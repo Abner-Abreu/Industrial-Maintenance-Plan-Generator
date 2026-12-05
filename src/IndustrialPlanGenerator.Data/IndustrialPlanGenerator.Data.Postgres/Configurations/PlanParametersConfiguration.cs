@@ -11,13 +11,13 @@ public class PlanParametersConfiguration : IEntityTypeConfiguration<PlanParamete
         builder.ToTable("plan_parameters", t =>
         {
             t.HasCheckConstraint("ck_plan_parameters_preventive_proportion",
-                "preventive_proportion >= 0 AND preventive_proportion <= 100");
+                "preventive_proportion >= 0 AND preventive_proportion <= 1");
             t.HasCheckConstraint("ck_plan_parameters_corrective_proportion",
-                "corrective_proportion >= 0 AND corrective_proportion <= 100");
+                "corrective_proportion >= 0 AND corrective_proportion <= 1");
             t.HasCheckConstraint("ck_plan_parameters_predictive_proportion",
-                "predictive_proportion >= 0 AND predictive_proportion <= 100");
+                "predictive_proportion >= 0 AND predictive_proportion <= 1");
             t.HasCheckConstraint("ck_plan_parameters_system_coverage",
-                "system_coverage >= 0 AND system_coverage <= 100");
+                "system_coverage >= 0 AND system_coverage <= 1");
         });
 
         builder.HasKey(pp => pp.Id);
@@ -29,17 +29,17 @@ public class PlanParametersConfiguration : IEntityTypeConfiguration<PlanParamete
         builder.Property(pp => pp.PreventiveProportion)
             .HasColumnName("preventive_proportion")
             .IsRequired()
-            .HasColumnType("numeric(5,2)");
+            .HasColumnType("numeric(5,4)");
 
         builder.Property(pp => pp.CorrectiveProportion)
             .HasColumnName("corrective_proportion")
             .IsRequired()
-            .HasColumnType("numeric(5,2)");
+            .HasColumnType("numeric(5,4)");
 
         builder.Property(pp => pp.PredictiveProportion)
             .HasColumnName("predictive_proportion")
             .IsRequired()
-            .HasColumnType("numeric(5,2)");
+            .HasColumnType("numeric(5,4)");
 
         builder.Property(pp => pp.TotalTasks)
             .HasColumnName("total_tasks")
@@ -48,7 +48,7 @@ public class PlanParametersConfiguration : IEntityTypeConfiguration<PlanParamete
         builder.Property(pp => pp.SystemCoverage)
             .HasColumnName("system_coverage")
             .IsRequired()
-            .HasColumnType("numeric(5,2)");
+            .HasColumnType("numeric(5,4)");
 
         // RI-12: FK plan_parameters.plan_id -> maintenance_plans.id (1:1)
         builder.HasOne(pp => pp.MaintenancePlan)
