@@ -24,6 +24,8 @@ public class UserServiceManagementTests
     private readonly Mock<IPasswordHasher> _hasher = new();
     private readonly Mock<ICurrentUser> _current = new();
     private readonly Mock<ILineAccessPolicy> _access = new();
+    private readonly Mock<IAdministratorRepository> _administrators = new();
+    private readonly Mock<IPlantManagerRepository> _plantManagers = new();
     private readonly UserService _service;
 
     public UserServiceManagementTests()
@@ -33,6 +35,8 @@ public class UserServiceManagementTests
         _uow.Setup(u => u.Operators).Returns(_operators.Object);
         _uow.Setup(u => u.Shifts).Returns(_shifts.Object);
         _uow.Setup(u => u.Line).Returns(_lines.Object);
+        _uow.Setup(u => u.Administrators).Returns(_administrators.Object);
+        _uow.Setup(u => u.PlantManagers).Returns(_plantManagers.Object);
         _current.SetupGet(c => c.Id).Returns(Guid.CreateVersion7());
         _current.SetupGet(c => c.Role).Returns(UserRole.Administrator);
         _service = new UserService(_uow.Object, _hasher.Object, _current.Object, _access.Object);
@@ -120,7 +124,7 @@ public class UserServiceManagementTests
     {
         var user = Usuario("root", UserRole.Administrator);
         Existe(user);
-        _users.Setup(u => u.GetByUserNameAsync("root", It.IsAny<CancellationToken>())).ReturnsAsync(user);
+        _users.Setup(u => u.GetByNameAsync("root", It.IsAny<CancellationToken>())).ReturnsAsync(user);
 
         var dto = await _service.UpdateAsync(user.Id, new UpdateUserRequest("root"));
 
@@ -134,7 +138,7 @@ public class UserServiceManagementTests
         var user = Usuario("ana", UserRole.Administrator);
         var otro = Usuario("luis", UserRole.Administrator);
         Existe(user);
-        _users.Setup(u => u.GetByUserNameAsync("luis", It.IsAny<CancellationToken>())).ReturnsAsync(otro);
+        _users.Setup(u => u.GetByNameAsync("luis", It.IsAny<CancellationToken>())).ReturnsAsync(otro);
 
         await Assert.ThrowsAsync<ConflictException>(() => _service.UpdateAsync(user.Id, new UpdateUserRequest("luis")));
 

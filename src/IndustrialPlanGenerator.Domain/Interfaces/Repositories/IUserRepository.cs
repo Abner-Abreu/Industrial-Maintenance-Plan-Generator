@@ -16,7 +16,7 @@ public interface IUserRepository
     /// <summary>
     /// Gets a user by username.
     /// </summary>
-    Task<User?> GetByUserNameAsync(string userName, CancellationToken ct = default);
+    Task<User?> GetByNameAsync(string userName, CancellationToken ct = default);
 
     /// <summary>
     /// Gets all users.
@@ -54,33 +54,6 @@ public interface IUserRepository
     /// <returns>The page of users and the total count.</returns>
     Task<(IReadOnlyList<User> Items, int TotalCount)> SearchAsync(
         UserRole? role, Guid? lineId, string? text, int page, int pageSize, CancellationToken ct = default);
-
-    // PlantManager
-    /// <summary>
-    /// Gets a plant manager by identifier.
-    /// </summary>
-    Task<PlantManager?> GetPlantManagerAsync(Guid id, CancellationToken ct = default);
-
-    /// <summary>
-    /// Adds a plant manager.
-    /// </summary>
-    Task AddPlantManagerAsync(PlantManager manager, CancellationToken ct = default);
-
-    /// <summary>
-    /// Removes a plant manager.
-    /// </summary>
-    void RemovePlantManager(PlantManager manager);
-
-    // Administrator
-    /// <summary>
-    /// Gets an administrator by identifier.
-    /// </summary>
-    Task<Administrator?> GetAdministratorAsync(Guid id, CancellationToken ct = default);
-
-    /// <summary>
-    /// Adds an administrator.
-    /// </summary>
-    Task AddAdministratorAsync(Administrator admin, CancellationToken ct = default);
 
     /// <summary>
     /// Updates a user.

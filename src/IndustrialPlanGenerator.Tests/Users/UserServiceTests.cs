@@ -22,6 +22,8 @@ public class UserServiceTests
     private readonly Mock<IPasswordHasher> _hasher = new();
     private readonly Mock<ICurrentUser> _current = new();
     private readonly Mock<ILineAccessPolicy> _access = new();
+    private readonly Mock<IAdministratorRepository> _administrator = new();
+    private readonly Mock<IPlantManagerRepository> _plantManager = new();
     private readonly UserService _service;
 
     private static readonly Guid AdminId = Guid.CreateVersion7();
@@ -32,6 +34,8 @@ public class UserServiceTests
         _uow.Setup(u => u.Technicians).Returns(_technicians.Object);
         _uow.Setup(u => u.Operators).Returns(_operators.Object);
         _uow.Setup(u => u.Shifts).Returns(_shifts.Object);
+        _uow.Setup(u => u.Administrators).Returns(_administrator.Object);
+        _uow.Setup(u => u.PlantManagers).Returns(_plantManager.Object);
         _hasher.Setup(h => h.Hash(It.IsAny<string>())).Returns("hash-generado");
         ComoAdministrador();
         _service = new UserService(_uow.Object, _hasher.Object, _current.Object, _access.Object);
@@ -208,7 +212,7 @@ public class UserServiceTests
     {
         CapturarAltas(out var usuarios);
         Administrator? admin = null;
-        _users.Setup(u => u.AddAdministratorAsync(It.IsAny<Administrator>(), It.IsAny<CancellationToken>()))
+        _administrator.Setup(u => u.AddAsync(It.IsAny<Administrator>(), It.IsAny<CancellationToken>()))
             .Callback<Administrator, CancellationToken>((a, _) => admin = a).Returns(Task.CompletedTask);
 
         var dto = await _service.CreateAsync(new CreateUserRequest(" root ", "clave-1234", "administrator"));
@@ -263,10 +267,12 @@ public class UserServiceTests
     public async Task Crear_jefe_de_planta_usa_su_propio_registro_de_rol()
     {
         CapturarAltas(out _);
+        _plantManager.Setup(u => u.AddAsync(It.IsAny<PlantManager>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
 
         await _service.CreateAsync(new CreateUserRequest("jefa", "clave-1234", "PlantManager"));
 
-        _users.Verify(u => u.AddPlantManagerAsync(It.IsAny<PlantManager>(), It.IsAny<CancellationToken>()), Times.Once);
+        _plantManager.Verify(u => u.AddAsync(It.IsAny<PlantManager>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

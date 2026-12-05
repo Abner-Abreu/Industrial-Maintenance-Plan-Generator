@@ -24,6 +24,12 @@ public class PlanAssignmentConfiguration : IEntityTypeConfiguration<PlanAssignme
             .HasColumnName("assignment_date")
             .IsRequired();
 
+        builder.Property(pa => pa.IsDeleted)
+            .HasColumnName("is_deleted")
+            .HasDefaultValue(false);
+
+        builder.HasQueryFilter(pa => !pa.IsDeleted);
+
         // RI-15: FK plan_assignments.plan_id -> maintenance_plans.id
         builder.HasOne(pa => pa.MaintenancePlan)
             .WithMany(p => p.PlanAssignments)

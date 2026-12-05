@@ -43,6 +43,12 @@ public class UnitOfWork : IUnitOfWork
     /// <inheritdoc />
     public IUserRepository Users { get; }
 
+    /// <inheritdoc />
+    public IAdministratorRepository Administrators {get; }
+
+    /// <inheritdoc />
+    public IPlantManagerRepository PlantManagers {get; }
+
     private readonly AppDbContext _db;
     private IDbContextTransaction? _transaction;
 
@@ -64,6 +70,9 @@ public class UnitOfWork : IUnitOfWork
         TaskExecutions = new TaskExecutionRepository(_db);
         Technicians = new TechnicianRepository(_db);
         Users = new UserRepository(_db);
+        Administrators = new AdministratorRepository(_db);
+        PlantManagers = new PlantManagerRepository(_db);
+
     }
 
     /// <inheritdoc />

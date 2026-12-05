@@ -26,7 +26,7 @@ public class UserRepository : IUserRepository
     }
 
     /// <inheritdoc />
-    public Task<User?> GetByUserNameAsync(string userName, CancellationToken ct = default)
+    public Task<User?> GetByNameAsync(string userName, CancellationToken ct = default)
     {
         return _context.Users.FirstOrDefaultAsync(u => u.Name == userName, ct);
     }
@@ -73,39 +73,6 @@ public class UserRepository : IUserRepository
             .FirstOrDefaultAsync(ct);
     }
 
-    // PlantManager
-    /// <inheritdoc />
-    public Task<PlantManager?> GetPlantManagerAsync(Guid id, CancellationToken ct = default)
-    {
-        return _context.PlantManagers.FirstOrDefaultAsync(pm => pm.Id == id, ct);
-    }
-
-    /// <inheritdoc />
-    public async Task AddPlantManagerAsync(PlantManager manager, CancellationToken ct = default)
-    {
-        await _context.PlantManagers.AddAsync(manager, ct);
-    }
-
-    /// <inheritdoc />
-    public void RemovePlantManager(PlantManager manager)
-    {
-        manager.IsDeleted = true;
-        _context.PlantManagers.Update(manager);
-    }
-    
-    // Administrator
-    /// <inheritdoc />
-    public Task<Administrator?> GetAdministratorAsync(Guid id, CancellationToken ct = default)
-    {
-        return _context.Administrators.FirstOrDefaultAsync(a => a.Id == id, ct);
-    }
-
-    /// <inheritdoc />
-    public async Task AddAdministratorAsync(Administrator admin, CancellationToken ct = default)
-    {
-        await _context.Administrators.AddAsync(admin, ct);
-    }
-
     /// <inheritdoc />
     public async Task<IReadOnlyList<User>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default)
     {
@@ -136,7 +103,6 @@ public class UserRepository : IUserRepository
         if (lineId is not null)
         {
             var wantedLine = lineId.Value;
-            // Usuario y registro de rol comparten Id: técnicos por TechnicianLines, operarios por OperatorLines.
             query = query.Where(u =>
                 _context.TechnicianLines.Any(tl => tl.TechnicianId == u.Id && tl.LineId == wantedLine) ||
                 _context.OperatorLines.Any(ol => ol.OperatorId == u.Id && ol.LineId == wantedLine));

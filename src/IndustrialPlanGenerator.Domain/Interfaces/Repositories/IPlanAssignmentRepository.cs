@@ -21,6 +21,7 @@ public interface IPlanAssignmentRepository
     /// Gets all assignments for a maintenance plan.
     /// </summary>
     Task<IReadOnlyList<PlanAssignment>> GetByPlanAsync(Guid planId, CancellationToken ct = default);
+    Task<IReadOnlyList<PlanAssignment>> FindAsync(Guid? id, Guid? planId, Guid? operatorId, Guid? lineId, DateOnly?  date, CancellationToken ct = default);
 
     /// <summary>
     /// Checks if an assignment exists for a plan and operator (RI-35).
