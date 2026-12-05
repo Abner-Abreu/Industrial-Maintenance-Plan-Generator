@@ -20,6 +20,8 @@ public class UserServiceDeleteTests
     private readonly Mock<IPasswordHasher> _hasher = new();
     private readonly Mock<ICurrentUser> _current = new();
     private readonly Mock<ILineAccessPolicy> _access = new();
+    private readonly Mock<IAdministratorRepository> _administrators = new();
+    private readonly Mock<IPlantManagerRepository> _plantManagers = new();
     private readonly Guid _currentId = Guid.CreateVersion7();
     private readonly UserService _service;
 
@@ -28,6 +30,8 @@ public class UserServiceDeleteTests
         _uow.Setup(u => u.Users).Returns(_users.Object);
         _uow.Setup(u => u.Technicians).Returns(_technicians.Object);
         _uow.Setup(u => u.Operators).Returns(_operators.Object);
+        _uow.Setup(u => u.Administrators).Returns(_administrators.Object);
+        _uow.Setup(u => u.PlantManagers).Returns(_plantManagers.Object);
         _current.SetupGet(c => c.Id).Returns(_currentId);
         _current.SetupGet(c => c.Role).Returns(UserRole.Administrator);
         _service = new UserService(_uow.Object, _hasher.Object, _current.Object, _access.Object);
@@ -92,11 +96,12 @@ public class UserServiceDeleteTests
     {
         var user = HayUsuario(UserRole.PlantManager);
         var jefe = new PlantManager { Id = user.Id, PlanValidations = [] };
-        _users.Setup(u => u.GetPlantManagerAsync(user.Id, It.IsAny<CancellationToken>())).ReturnsAsync(jefe);
+        _plantManagers.Setup(u => u.GetByIdAsync(user.Id, It.IsAny<CancellationToken>())).ReturnsAsync(jefe);
+        _plantManagers.Setup(u => u.Remove(jefe)).Verifiable();
 
         await _service.DeleteAsync(user.Id);
 
-        _users.Verify(u => u.RemovePlantManager(jefe), Times.Once);
+        _plantManagers.Verify(u => u.Remove(jefe), Times.Once);
         _users.Verify(u => u.Remove(user), Times.Once);
         _uow.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -106,12 +111,13 @@ public class UserServiceDeleteTests
     {
         var user = HayUsuario(UserRole.Administrator);
         var admin = new Administrator { Id = user.Id };
-        _users.Setup(u => u.GetAdministratorAsync(user.Id, It.IsAny<CancellationToken>())).ReturnsAsync(admin);
+        _administrators.Setup(u => u.GetByIdAsync(user.Id, It.IsAny<CancellationToken>())).ReturnsAsync(admin);
+        _administrators.Setup(u => u.Remove(It.Is<Administrator>(a => a.Id == user.Id)));
         HayAdministradoresActivos(2);
 
         await _service.DeleteAsync(user.Id);
 
-        Assert.True(admin.IsDeleted);
+        _administrators.Verify(u => u.Remove(It.Is<Administrator>(a => a.Id == user.Id)), Times.Once);
         _users.Verify(u => u.Remove(user), Times.Once);
         _uow.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -132,7 +138,7 @@ public class UserServiceDeleteTests
     {
         var user = HayUsuario(UserRole.Administrator);
         var admin = new Administrator { Id = user.Id };
-        _users.Setup(u => u.GetAdministratorAsync(user.Id, It.IsAny<CancellationToken>())).ReturnsAsync(admin);
+        _administrators.Setup(u => u.GetByIdAsync(user.Id, It.IsAny<CancellationToken>())).ReturnsAsync(admin);
         HayAdministradoresActivos(1);
 
         await Assert.ThrowsAsync<DomainException>(() => _service.DeleteAsync(user.Id));
