@@ -1,6 +1,7 @@
 using Blazored.LocalStorage;
 using IndustrialPlanGenerator.Web.Client.Services;
 using IndustrialPlanGenerator.Web.Client.Services.CatalogsService;
+using IndustrialPlanGenerator.Web.Client.Services.EquipmentMonitoringService;
 using IndustrialPlanGenerator.Web.Client.Services.LinesManagementService;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
@@ -24,6 +25,9 @@ builder.Services.AddScoped<ILinesManagementService, LinesManagementService>();
 
 builder.Services.AddScoped<ICatalogsService, CatalogsService>();
 // builder.Services.AddScoped<ICatalogsService, MockCatalogsService>();
+
+// builder.Services.AddScoped<IEquipmentMonitoringService, EquipmentMonitoringService>();
+builder.Services.AddScoped<IEquipmentMonitoringService, FakeEquipmentMonitoringService>();
 
 builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 
