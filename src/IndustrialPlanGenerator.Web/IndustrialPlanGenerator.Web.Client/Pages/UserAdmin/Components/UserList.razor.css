@@ -39,10 +39,18 @@
     padding: 0.5rem 1rem 0.5rem 0.5rem;
 }
 
+/* The selection indicator is an inset box-shadow instead of a border-left:
+   with border-collapse: collapse, a (even transparent) border on the rows
+   widens the table's left grid line and pushes every cell — including the
+   blue role headers — away from the panel's left border. A box-shadow is
+   purely decorative and does not affect the table layout. */
 .user-row {
     cursor: pointer;
-    transition: background-color 0.2s ease, border-left 0.2s ease;
-    border-left: 3px solid transparent;
+    transition: background-color 0.2s ease;
+}
+
+.user-row td {
+    transition: box-shadow 0.2s ease;
 }
 
 .user-row:hover {
@@ -52,7 +60,10 @@
 /* Selected State */
 .user-row.selected {
     background-color: color-mix(in srgb, var(--color-accent) 15%, transparent);
-    border-left: 3px solid var(--color-accent);
+}
+
+.user-row.selected td {
+    box-shadow: inset 3px 0 0 0 var(--color-accent);
 }
 
 .user-row.selected .user-name {
