@@ -30,4 +30,8 @@
     <_ContentIncludedByDefault Remove="wwwroot\images\login-bg.jpg" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Pages\EquipmentStatusAndTelemetry\" />
+  </ItemGroup>
+
 </Project>
