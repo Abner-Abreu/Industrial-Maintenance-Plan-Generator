@@ -1,8 +1,4 @@
 @page "/monitoring"
-@using System.Net
-@using IndustrialPlanGenerator.Services.Contracts.Lines
-@using IndustrialPlanGenerator.Services.Contracts.Sensors
-@using IndustrialPlanGenerator.Web.Client.Pages.EquipmentStatusAndTelemetry.Components
 @attribute [Authorize(Roles = "Operator,Technician")]
 @implements IDisposable
 @inject IEquipmentMonitoringService MonitoringService
