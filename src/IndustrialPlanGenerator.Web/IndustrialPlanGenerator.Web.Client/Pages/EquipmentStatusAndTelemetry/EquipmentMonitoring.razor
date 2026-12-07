@@ -113,6 +113,13 @@
             Sensors@(_selectedEquipment is null ? null : $" · {_selectedEquipment.Name}")
         </h2>
 
+        @if (_selectedEquipment is not null)
+        {
+            <p class="operative-status">
+                Operative Status: <strong>@_selectedEquipment.OperativeState</strong>
+            </p>
+        }
+
         @if (_selectedEquipment is null)
         {
             <div class="state-message">

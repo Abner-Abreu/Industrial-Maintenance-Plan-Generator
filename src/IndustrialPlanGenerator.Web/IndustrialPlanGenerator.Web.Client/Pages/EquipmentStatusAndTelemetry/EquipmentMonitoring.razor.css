@@ -25,6 +25,17 @@
     font-size: 1rem;
 }
 
+/* Operative status label under the details heading */
+.operative-status {
+    margin: -0.25rem 0 0.75rem;
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+}
+
+.operative-status strong {
+    color: var(--color-text);
+}
+
 /* Loading, empty and error messages */
 .state-message {
     display: flex;
