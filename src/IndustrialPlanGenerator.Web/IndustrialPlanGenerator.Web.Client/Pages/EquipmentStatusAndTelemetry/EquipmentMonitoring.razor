@@ -1,10 +1,8 @@
 @page "/monitoring"
-@using Microsoft.AspNetCore.Authorization
 @using System.Net
 @using IndustrialPlanGenerator.Services.Contracts.Lines
 @using IndustrialPlanGenerator.Services.Contracts.Sensors
 @using IndustrialPlanGenerator.Web.Client.Pages.EquipmentStatusAndTelemetry.Components
-@using IndustrialPlanGenerator.Web.Client.Services.EquipmentMonitoringService
 @attribute [Authorize(Roles = "Operator,Technician")]
 @implements IDisposable
 @inject IEquipmentMonitoringService MonitoringService
@@ -117,7 +115,20 @@
         @if (_selectedEquipment is not null)
         {
             <p class="operative-status">
-                Operative Status: <strong>@_selectedEquipment.OperativeState</strong>
+                <span>Operative Status: <strong>@_liveStatus</strong></span>
+
+                @* The ring fills during the whole interval; a new @key restarts the animation each cycle. *@
+                <span class="refresh-ring @(_refreshFailed ? "failed" : null)"
+                      title="@(_refreshFailed ? "The last refresh failed. Retrying automatically." : $"Refreshes every {RefreshIntervalSeconds} s")"
+                      aria-hidden="true">
+                    <svg viewBox="0 0 20 20">
+                        <circle class="ring-track" cx="10" cy="10" r="8" />
+                        <circle @key="_refreshCycle"
+                                class="ring-progress"
+                                cx="10" cy="10" r="8"
+                                style="animation-duration: @(RefreshIntervalSeconds)s" />
+                    </svg>
+                </span>
             </p>
         }
 
@@ -192,6 +203,9 @@
 }
 
 @code {
+    /// <summary>Seconds between status refreshes. It also drives the duration of the ring animation.</summary>
+    private const int RefreshIntervalSeconds = 10;
+
     // Lines (filter)
     private IReadOnlyList<LineSummaryDto> _lines = [];
     private Guid? _selectedLineId;
@@ -203,6 +217,11 @@
     private EquipmentSystemDto? _selectedEquipment;
     private bool _isLoadingEquipment;
     private string? _equipmentError;
+
+    // Live operative status of the selected equipment
+    private string _liveStatus = string.Empty;
+    private bool _refreshFailed;
+    private int _refreshCycle;
 
     // Sensors of the selected equipment
     private IReadOnlyList<SensorDto> _sensors = [];
@@ -217,6 +236,7 @@
     private CancellationTokenSource? _linesCts;
     private CancellationTokenSource? _equipmentCts;
     private CancellationTokenSource? _sensorsCts;
+    private CancellationTokenSource? _statusCts;
 
     protected override async Task OnInitializedAsync() => await LoadLinesAsync();
 
@@ -306,7 +326,66 @@
 
         _selectedSensor = null;
         _selectedEquipment = item;
+
+        // Show the value that came with the line right away; the first refresh corrects it.
+        _liveStatus = item.OperativeState;
+        _refreshFailed = false;
+
+        var statusToken = Renew(ref _statusCts);
+        _ = RunStatusRefreshLoopAsync(item.Id, statusToken);
+
         await LoadSensorsAsync(item.Id);
+    }
+
+    /// <summary>
+    /// Refreshes the operative status of an equipment (EST-1) every <see cref="RefreshIntervalSeconds"/>.
+    /// Calls are sequential, so two requests are never in flight at the same time.
+    /// The loop ends when the token is cancelled (equipment or line changed, page left).
+    /// </summary>
+    private async Task RunStatusRefreshLoopAsync(Guid systemId, CancellationToken ct)
+    {
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                var keepGoing = await RefreshStatusAsync(systemId, ct);
+                if (ct.IsCancellationRequested || !keepGoing) return;
+
+                // New key = new ring element = animation restarts for the next interval.
+                _refreshCycle++;
+                await InvokeAsync(StateHasChanged);
+
+                await Task.Delay(TimeSpan.FromSeconds(RefreshIntervalSeconds), ct);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Normal way out of the loop.
+        }
+    }
+
+    /// <summary>Performs one refresh. Returns false when polling should stop (expired session).</summary>
+    private async Task<bool> RefreshStatusAsync(Guid systemId, CancellationToken ct)
+    {
+        try
+        {
+            var status = await MonitoringService.LoadEquipmentStatusAsync(systemId, ct);
+            if (ct.IsCancellationRequested) return false;
+
+            _liveStatus = status.Status;
+            _refreshFailed = false;
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            if (ct.IsCancellationRequested) return false;
+
+            // Keep the last known value and try again on the next cycle.
+            _refreshFailed = true;
+            await InvokeAsync(StateHasChanged);
+
+            return !(ex is HttpRequestException { StatusCode: HttpStatusCode.Unauthorized });
+        }
     }
 
     /// <summary>Loads the sensors of an equipment (SEN-1). Operators receive 403.</summary>
@@ -348,15 +427,18 @@
 
     private void CloseSensor() => _selectedSensor = null;
 
-    /// <summary>Clears equipment, sensors and the open popup, cancelling any load that is still running.</summary>
+    /// <summary>Clears equipment, status, sensors and the open popup, cancelling any load that is still running.</summary>
     private void ResetEquipment()
     {
+        CancelAndClear(ref _statusCts);
         CancelAndClear(ref _sensorsCts);
         _selectedSensor = null;
         _equipment = [];
         _equipmentError = null;
         _isLoadingEquipment = false;
         _selectedEquipment = null;
+        _liveStatus = string.Empty;
+        _refreshFailed = false;
         _sensors = [];
         _sensorsError = null;
         _isLoadingSensors = false;
@@ -395,5 +477,6 @@
         CancelAndClear(ref _linesCts);
         CancelAndClear(ref _equipmentCts);
         CancelAndClear(ref _sensorsCts);
+        CancelAndClear(ref _statusCts);
     }
 }

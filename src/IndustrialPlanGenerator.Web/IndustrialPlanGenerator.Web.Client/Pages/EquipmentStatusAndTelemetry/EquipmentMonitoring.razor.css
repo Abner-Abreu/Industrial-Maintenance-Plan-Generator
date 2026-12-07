@@ -27,6 +27,9 @@
 
 /* Operative status label under the details heading */
 .operative-status {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
     margin: -0.25rem 0 0.75rem;
     font-size: 0.875rem;
     color: var(--color-text-muted);
@@ -34,6 +37,60 @@
 
 .operative-status strong {
     color: var(--color-text);
+}
+
+/* Refresh countdown ring: fills during the whole refresh interval */
+.refresh-ring {
+    display: inline-flex;
+    width: 1.125rem;
+    height: 1.125rem;
+}
+
+.refresh-ring svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.refresh-ring circle {
+    fill: none;
+    stroke-width: 2.5;
+}
+
+.ring-track {
+    stroke: var(--color-border);
+}
+
+.ring-progress {
+    stroke: var(--color-accent);
+    stroke-linecap: round;
+    /* Circumference of r = 8 is 2 * PI * 8 ≈ 50.27 */
+    stroke-dasharray: 50.27;
+    stroke-dashoffset: 50.27;
+    /* Start filling from the top */
+    transform: rotate(-90deg);
+    transform-box: fill-box;
+    transform-origin: center;
+    animation-name: ring-fill;
+    animation-timing-function: linear;
+    animation-fill-mode: forwards;
+}
+
+.refresh-ring.failed .ring-progress {
+    stroke: var(--color-danger);
+}
+
+@keyframes ring-fill {
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ring-progress {
+        animation: none;
+        stroke-dashoffset: 0;
+    }
 }
 
 /* Loading, empty and error messages */
@@ -100,4 +157,18 @@
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 0.8125rem;
     color: var(--color-text-muted);
+}
+
+.action-button.compact {
+    padding: 0.25rem 0.75rem;
+    font-size: 0.8125rem;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
 }
