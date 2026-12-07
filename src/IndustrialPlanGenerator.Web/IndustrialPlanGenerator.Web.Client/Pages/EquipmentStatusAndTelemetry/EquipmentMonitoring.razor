@@ -3,6 +3,7 @@
 @using System.Net
 @using IndustrialPlanGenerator.Services.Contracts.Lines
 @using IndustrialPlanGenerator.Services.Contracts.Sensors
+@using IndustrialPlanGenerator.Web.Client.Pages.EquipmentStatusAndTelemetry.Components
 @using IndustrialPlanGenerator.Web.Client.Services.EquipmentMonitoringService
 @attribute [Authorize(Roles = "Operator,Technician")]
 @implements IDisposable
@@ -158,6 +159,7 @@
                         <tr>
                             <th scope="col">Type</th>
                             <th scope="col">Sensor ID</th>
+                            <th scope="col"><span class="visually-hidden">Telemetry</span></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -166,6 +168,10 @@
                             <tr>
                                 <td>@sensor.Type</td>
                                 <td class="mono">@sensor.Id</td>
+                                <td>
+                                    <button type="button" class="action-button secondary compact"
+                                            @onclick="() => SelectSensor(sensor)">Analyze</button>
+                                </td>
                             </tr>
                         }
                     </tbody>
@@ -174,6 +180,16 @@
         }
     </section>
 </div>
+
+@* ---------------------------- Telemetry popup ---------------------------- *@
+@if (_selectedSensor is not null && _selectedEquipment is not null && _selectedLineId is { } selectedLineId)
+{
+    <SensorTelemetryChart @key="_selectedSensor.Id"
+                          Sensor="_selectedSensor"
+                          EquipmentName="@_selectedEquipment.Name"
+                          LineId="selectedLineId"
+                          OnClose="CloseSensor" />
+}
 
 @code {
     // Lines (filter)
@@ -193,6 +209,9 @@
     private bool _isLoadingSensors;
     private string? _sensorsError;
     private bool _canRetrySensors;
+
+    // Sensor whose telemetry popup is open
+    private SensorDto? _selectedSensor;
 
     // One token source per level so a newer selection cancels the older in-flight load.
     private CancellationTokenSource? _linesCts;
@@ -285,6 +304,7 @@
     {
         if (_selectedEquipment?.Id == item.Id) return;
 
+        _selectedSensor = null;
         _selectedEquipment = item;
         await LoadSensorsAsync(item.Id);
     }
@@ -324,10 +344,15 @@
         _isLoadingSensors = false;
     }
 
-    /// <summary>Clears equipment and sensors, cancelling any load that is still running.</summary>
+    private void SelectSensor(SensorDto sensor) => _selectedSensor = sensor;
+
+    private void CloseSensor() => _selectedSensor = null;
+
+    /// <summary>Clears equipment, sensors and the open popup, cancelling any load that is still running.</summary>
     private void ResetEquipment()
     {
         CancelAndClear(ref _sensorsCts);
+        _selectedSensor = null;
         _equipment = [];
         _equipmentError = null;
         _isLoadingEquipment = false;
