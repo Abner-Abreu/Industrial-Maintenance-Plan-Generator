@@ -5,7 +5,7 @@ using IndustrialPlanGenerator.Domain.Common;
 /// <summary>
 /// Represents the assignment of a maintenance plan to an operator.
 /// </summary>
-public class PlanAssignment : Entity
+public class PlanAssignment : Entity, ISoftDeletable
 {
     /// <summary>
     /// Gets or sets the maintenance plan identifier.
@@ -21,6 +21,9 @@ public class PlanAssignment : Entity
     /// Gets or sets the assignment date.
     /// </summary>
     public required DateOnly AssignmentDate { get; set; }
+
+    /// <inheritdoc />
+    public required bool IsDeleted { get; set; }
 
     // Navigation properties
     /// <summary>

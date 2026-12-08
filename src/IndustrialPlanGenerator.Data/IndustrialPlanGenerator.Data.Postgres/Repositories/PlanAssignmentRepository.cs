@@ -43,7 +43,39 @@ public class PlanAssignmentRepository : IPlanAssignmentRepository
             .ToListAsync(ct);
     }
 
-    /// <inheritdoc />
+    public async Task<IReadOnlyList<PlanAssignment>> FindAsync(Guid? id, Guid? planId, Guid? operatorId, Guid? lineId, DateOnly?  date, CancellationToken ct = default)
+    {
+        var query = _context.PlanAssignments.AsQueryable();
+
+        if (id.HasValue)
+        {
+            query = query.Where(pa => pa.Id == id);
+        }
+
+        if (planId.HasValue)
+        {
+            query = query.Where(pa => pa.PlanId == planId);
+        }
+
+        if (operatorId.HasValue)
+        {
+            query = query.Where(pa => pa.OperatorId == operatorId);
+        }
+
+        if (lineId.HasValue)
+        {
+            query = query.Where(pa => pa.MaintenancePlan.LineId == lineId);
+        }
+
+        if (date.HasValue)
+        {
+            query = query.Where(pa => pa.AssignmentDate == date);
+        }
+
+        return await query.ToListAsync(ct);
+    }
+
+    // RI-35
     public async Task<bool> IsThereAssignmentAsync(Guid planId, Guid operatorId, CancellationToken ct = default)
     {
         return await _context.PlanAssignments

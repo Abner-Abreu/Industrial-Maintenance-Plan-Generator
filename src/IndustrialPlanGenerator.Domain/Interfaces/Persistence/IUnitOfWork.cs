@@ -40,6 +40,12 @@ public interface IUnitOfWork
     /// <summary>User repository.</summary>
     IUserRepository Users { get; }
 
+    /// <summary>Administrator repository.</summary>
+    IAdministratorRepository Administrators {get;}
+    
+    /// <summary>Plant Manager repository repository.</summary>
+    IPlantManagerRepository PlantManagers {get;}
+
     /// <summary>
     /// Saves all pending changes.
     /// </summary>

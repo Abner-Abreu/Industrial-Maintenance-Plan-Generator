@@ -110,7 +110,6 @@ public sealed class UserService(
                     Id = user.Id,
                     Age = request.Age!.Value,
                     ShiftId = shift!.Id,
-                    Shift = shift,
                     Lines = new List<OperatorLine>(),
                     Plans = new List<PlanAssignment>(),
                     ReinspectionRequests = new List<ReinspectionRequest>()
@@ -118,7 +117,7 @@ public sealed class UserService(
                 break;
 
             case UserRole.PlantManager:
-                await uow.Users.AddPlantManagerAsync(new PlantManager
+                await uow.PlantManagers.AddAsync(new PlantManager
                 {
                     Id = user.Id,
                     PlanValidations = new List<PlanValidation>()
@@ -126,7 +125,7 @@ public sealed class UserService(
                 break;
 
             case UserRole.Administrator:
-                await uow.Users.AddAdministratorAsync(new Administrator { Id = user.Id }, ct);
+                await uow.Administrators.AddAsync(new Administrator { Id = user.Id }, ct);
                 break;
         }
 
@@ -151,7 +150,7 @@ public sealed class UserService(
         var specialty = ValidateRoleData(user.Role, request.Specialty, request.Age, request.ShiftId);
 
         // El nombre debe ser único, pero el propio usuario puede conservar el suyo.
-        var sameName = await uow.Users.GetByUserNameAsync(name, ct);
+        var sameName = await uow.Users.GetByNameAsync(name, ct);
         if (sameName is not null && sameName.Id != id)
             throw new ConflictException($"Ya existe un usuario con el nombre '{name}'.");
 
@@ -169,7 +168,6 @@ public sealed class UserService(
                     ?? throw new EntityNotFoundException(typeof(Operator), id);
                 op.Age = request.Age!.Value;
                 op.ShiftId = shift.Id;
-                op.Shift = shift;
                 break;
         }
 
@@ -216,16 +214,15 @@ public sealed class UserService(
                 break;
 
             case UserRole.PlantManager:
-                var manager = await uow.Users.GetPlantManagerAsync(id, ct)
+                var manager = await uow.PlantManagers.GetByIdAsync(id, ct)
                     ?? throw new EntityNotFoundException(typeof(PlantManager), id);
-                uow.Users.RemovePlantManager(manager);
+                uow.PlantManagers.Remove(manager);
                 break;
 
             case UserRole.Administrator:
-                // IUserRepository no tiene RemoveAdministrator: la entidad ya está rastreada, basta marcarla.
-                var admin = await uow.Users.GetAdministratorAsync(id, ct)
+                var admin = await uow.Administrators.GetByIdAsync(id, ct)
                     ?? throw new EntityNotFoundException(typeof(Administrator), id);
-                admin.IsDeleted = true;
+                uow.Administrators.Remove(admin);
                 break;
         }
 
@@ -274,9 +271,7 @@ public sealed class UserService(
             {
                 TechnicianId = technician.Id,
                 LineId = lineId,
-                Permission = permission,
-                Technician = technician,
-                Line = lines[lineId]
+                Permission = permission
             });
         }
 
@@ -320,9 +315,7 @@ public sealed class UserService(
             op.Lines.Add(new OperatorLine
             {
                 OperatorId = op.Id,
-                LineId = lineId,
-                Operator = op,
-                Line = lines[lineId]
+                LineId = lineId
             });
         }
 

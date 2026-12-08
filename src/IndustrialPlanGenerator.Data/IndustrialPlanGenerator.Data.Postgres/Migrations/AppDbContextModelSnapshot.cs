@@ -236,6 +236,12 @@ namespace IndustrialPlanGenerator.Data.Postgres.Migrations
                         .HasColumnType("date")
                         .HasColumnName("assignment_date");
 
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
                     b.Property<Guid>("OperatorId")
                         .HasColumnType("uuid")
                         .HasColumnName("operator_id");
@@ -266,7 +272,7 @@ namespace IndustrialPlanGenerator.Data.Postgres.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<double>("CorrectiveProportion")
-                        .HasColumnType("numeric(5,2)")
+                        .HasColumnType("numeric(5,4)")
                         .HasColumnName("corrective_proportion");
 
                     b.Property<Guid>("PlanId")
@@ -274,15 +280,15 @@ namespace IndustrialPlanGenerator.Data.Postgres.Migrations
                         .HasColumnName("plan_id");
 
                     b.Property<double>("PredictiveProportion")
-                        .HasColumnType("numeric(5,2)")
+                        .HasColumnType("numeric(5,4)")
                         .HasColumnName("predictive_proportion");
 
                     b.Property<double>("PreventiveProportion")
-                        .HasColumnType("numeric(5,2)")
+                        .HasColumnType("numeric(5,4)")
                         .HasColumnName("preventive_proportion");
 
                     b.Property<double>("SystemCoverage")
-                        .HasColumnType("numeric(5,2)")
+                        .HasColumnType("numeric(5,4)")
                         .HasColumnName("system_coverage");
 
                     b.Property<int>("TotalTasks")
@@ -297,13 +303,13 @@ namespace IndustrialPlanGenerator.Data.Postgres.Migrations
 
                     b.ToTable("plan_parameters", null, t =>
                         {
-                            t.HasCheckConstraint("ck_plan_parameters_corrective_proportion", "corrective_proportion >= 0 AND corrective_proportion <= 100");
+                            t.HasCheckConstraint("ck_plan_parameters_corrective_proportion", "corrective_proportion >= 0 AND corrective_proportion <= 1");
 
-                            t.HasCheckConstraint("ck_plan_parameters_predictive_proportion", "predictive_proportion >= 0 AND predictive_proportion <= 100");
+                            t.HasCheckConstraint("ck_plan_parameters_predictive_proportion", "predictive_proportion >= 0 AND predictive_proportion <= 1");
 
-                            t.HasCheckConstraint("ck_plan_parameters_preventive_proportion", "preventive_proportion >= 0 AND preventive_proportion <= 100");
+                            t.HasCheckConstraint("ck_plan_parameters_preventive_proportion", "preventive_proportion >= 0 AND preventive_proportion <= 1");
 
-                            t.HasCheckConstraint("ck_plan_parameters_system_coverage", "system_coverage >= 0 AND system_coverage <= 100");
+                            t.HasCheckConstraint("ck_plan_parameters_system_coverage", "system_coverage >= 0 AND system_coverage <= 1");
                         });
                 });
 

@@ -52,7 +52,36 @@ public class MaintenancePlanRepository : IMaintenancePlanRepository
             .ToListAsync(ct);
     }
 
-    /// <inheritdoc />
+    public async Task<IReadOnlyList<MaintenancePlan>> FindAsync(
+        Guid? lineId, PlanStatus? status,
+        Guid? techCreatorId, DateOnly? creationDate,
+        CancellationToken ct = default)
+    {
+        var query = _context.Plans.AsQueryable();
+
+        if (lineId.HasValue)
+        {
+            query = query.Where(p => p.LineId == lineId);
+        }
+
+        if (status.HasValue)
+        {
+            query = query.Where(p => p.Status == status);
+        }
+
+        if (techCreatorId.HasValue)
+        {
+            query = query.Where(p => p.TechnicianCreatorId == techCreatorId);
+        }
+
+        if (creationDate.HasValue)
+        {
+            query = query.Where(p => p.CreationDate == creationDate);
+        }
+
+        return await query.ToListAsync(ct);
+    }
+
     public async Task AddAsync(MaintenancePlan plan, CancellationToken ct = default)
     {
         await _context.Plans.AddAsync(plan, ct);

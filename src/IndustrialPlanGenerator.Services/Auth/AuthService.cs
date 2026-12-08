@@ -1,6 +1,5 @@
 using IndustrialPlanGenerator.Domain.Persistence;
 using IndustrialPlanGenerator.Services.Contracts.Auth;
-using IndustrialPlanGenerator.Domain.Persistence;
 using IndustrialPlanGenerator.Services.Exceptions;
 using IndustrialPlanGenerator.Domain.Exceptions;
 namespace IndustrialPlanGenerator.Services.Auth;
@@ -18,7 +17,7 @@ public sealed class AuthService(
         if (string.IsNullOrWhiteSpace(request.UserName) || string.IsNullOrEmpty(request.Password))
             throw new AuthenticationFailedException();
 
-        var user = await uow.Users.GetByUserNameAsync(request.UserName.Trim(), ct);
+        var user = await uow.Users.GetByNameAsync(request.UserName.Trim(), ct);
 
         // Se verifica siempre, aunque el usuario no exista (hash nulo), para que el tiempo de
         // respuesta no permita averiguar qué usuarios están registrados.
