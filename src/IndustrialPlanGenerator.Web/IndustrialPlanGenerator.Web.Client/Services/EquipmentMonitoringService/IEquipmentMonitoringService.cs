@@ -35,14 +35,6 @@ public interface IEquipmentMonitoringService
     Task<EquipmentStatusDto> LoadEquipmentStatusAsync(Guid systemId, CancellationToken ct = default);
 
     /// <summary>
-    /// Changes the operational state of an equipment (EST-3). Administrator and technician only.
-    /// <paramref name="status"/> must be one of <see cref="EquipmentStates.All"/>;
-    /// otherwise the API answers 400.
-    /// </summary>
-    /// <returns>The updated state.</returns>
-    Task<EquipmentStatusDto> UpdateEquipmentStatusAsync(Guid systemId, string status, CancellationToken ct = default);
-
-    /// <summary>
     /// Loads the sensors of an equipment (SEN-1). Operators receive 403.
     /// </summary>
     Task<IReadOnlyList<SensorDto>> LoadSensorsAsync(Guid systemId, CancellationToken ct = default);

@@ -106,27 +106,7 @@ public sealed class FakeEquipmentMonitoringService : IEquipmentMonitoringService
             return ToStatusDto(FindEquipment(systemId));
         }
     }
-
-    /// <inheritdoc />
-    public async Task<EquipmentStatusDto> UpdateEquipmentStatusAsync(
-        Guid systemId, string status, CancellationToken ct = default)
-    {
-        await SimulateLatencyAsync(ct);
-
-        if (!EquipmentStates.All.Contains(status))
-        {
-            throw new HttpRequestException("Invalid equipment state.", inner: null, HttpStatusCode.BadRequest);
-        }
-
-        lock (_gate)
-        {
-            var equipment = FindEquipment(systemId);
-            equipment.Status = status;
-            equipment.LastUpdated = DateTime.UtcNow;
-            return ToStatusDto(equipment);
-        }
-    }
-
+    
     /// <inheritdoc />
     public async Task<IReadOnlyList<SensorDto>> LoadSensorsAsync(Guid systemId, CancellationToken ct = default)
     {

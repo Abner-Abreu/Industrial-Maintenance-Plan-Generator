@@ -55,17 +55,6 @@ public sealed class EquipmentMonitoringService(HttpClient http, ILocalStorageSer
     }
 
     /// <inheritdoc />
-    public async Task<EquipmentStatusDto> UpdateEquipmentStatusAsync(
-        Guid systemId, string status, CancellationToken ct = default)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(status);
-
-        var request = new UpdateEquipmentStatusRequest(status);
-        return await SendAsync<EquipmentStatusDto>(HttpMethod.Put, $"{SystemsUrl}/{systemId}/status", request, ct)
-               ?? throw new InvalidOperationException($"Status update of equipment {systemId} returned an empty response.");
-    }
-
-    /// <inheritdoc />
     public async Task<IReadOnlyList<SensorDto>> LoadSensorsAsync(Guid systemId, CancellationToken ct = default)
     {
         return await SendAsync<List<SensorDto>>(HttpMethod.Get, $"{SystemsUrl}/{systemId}/sensors", body: null, ct) ?? [];
