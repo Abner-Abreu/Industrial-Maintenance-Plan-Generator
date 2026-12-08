@@ -66,7 +66,7 @@ public sealed class LineService(
 
         var line = new ProductionLine
         {
-            Id = Guid.CreateVersion7(),
+            Id = Guid.Empty,
             Name = name,
             ProductiveProcess = process,
             EquipmentSystems = [],
