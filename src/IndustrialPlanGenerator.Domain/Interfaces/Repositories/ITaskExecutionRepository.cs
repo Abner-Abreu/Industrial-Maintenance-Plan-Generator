@@ -25,7 +25,7 @@ public interface ITaskExecutionRepository
     /// <summary>
     /// Get all task executions in a specific line
     /// </summary>
-    Task<IReadOnlyList<TaskExecution>> GetbyLine(Guid lineId, CancellationToken ct = default);
+    Task<IReadOnlyList<TaskExecution>> GetByLineAsync(Guid lineId, CancellationToken ct = default);
 
     /// <summary>
     /// Adds a new task execution.
