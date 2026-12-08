@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using IndustrialPlanGenerator.Services.Contracts.Auth;
 using IndustrialPlanGenerator.Services.Access;
 using IndustrialPlanGenerator.Services.Auth;
@@ -9,6 +8,18 @@ using IndustrialPlanGenerator.Services.Lines;
 using IndustrialPlanGenerator.Services.Sensors;
 using IndustrialPlanGenerator.Services.Systems;
 using IndustrialPlanGenerator.Services.Users;
+using IndustrialPlanGenerator.Services.AssigPlansService;
+using IndustrialPlanGenerator.Services.PlanExecService;
+using IndustrialPlanGenerator.Services.Contracts.Plans;
+using IndustrialPlanGenerator.Services.Contracts.Reports;
+using IndustrialPlanGenerator.Services.Contracts.TaskBank;
+using IndustrialPlanGenerator.Services.Contracts.Telemetry;
+using IndustrialPlanGenerator.Services.Plans;
+using IndustrialPlanGenerator.Services.PlanValidations;
+using IndustrialPlanGenerator.Services.Reinspection;
+using IndustrialPlanGenerator.Services.Report;
+using IndustrialPlanGenerator.Services.TaskBank;
+using IndustrialPlanGenerator.Services.Telemetry;
 
 namespace IndustrialPlanGenerator.Services;
 
@@ -29,7 +40,14 @@ public static class DependencyInjection
         services.AddScoped<ISensorService, SensorService>();
         services.AddScoped<ICatalogService, CatalogService>();
         services.AddScoped<IEquipmentStatusService, EquipmentStatusService>();
-
+        services.AddScoped<IPlansService, PlansService>();
+        services.AddScoped<IAssigPlans, AssignationService>();
+        services.AddScoped<IPlanExecutionService, PlanExecutionService>();
+        services.AddScoped<IPlanValidationService, PlanValidationService>();
+        services.AddScoped<IReinspectionService, ReinspectionService>();
+        services.AddScoped<IReportService, ReportService>();
+        services.AddScoped<ITaskBankService, TaskBankService>();
+        services.AddScoped<ITelemetryService, TelemetryService>();
 
         return services;
     }
