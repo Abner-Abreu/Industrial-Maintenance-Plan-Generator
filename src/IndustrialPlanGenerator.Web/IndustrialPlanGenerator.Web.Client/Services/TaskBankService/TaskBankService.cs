@@ -37,22 +37,6 @@ public sealed class TaskBankService(HttpClient http, ILocalStorageService storag
         await SendAsync<List<TaskDto>>(HttpMethod.Get, BuildFilterUrl(filter), ct: ct) ?? [];
 
     /// <inheritdoc />
-    public async Task<GetTaskResult> GetTaskAsync(Guid id, CancellationToken ct = default)
-    {
-        try
-        {
-            var task = await SendAsync<TaskDto>(HttpMethod.Get, $"{TasksUrl}/{id}", ct: ct)
-                ?? throw new InvalidOperationException("The API returned an empty task.");
-
-            return new GetTaskResult(GetTaskStatus.Found, task);
-        }
-        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
-        {
-            return new GetTaskResult(GetTaskStatus.NotFound, null);
-        }
-    }
-
-    /// <inheritdoc />
     public async Task<CreateTaskResult> CreateTaskAsync(TaskCreateDto request, CancellationToken ct = default)
     {
         // A 409 is an expected outcome and its body holds the existing task.
@@ -68,31 +52,7 @@ public sealed class TaskBankService(HttpClient http, ILocalStorageService storag
 
         return new CreateTaskResult(status, task);
     }
-
-    /// <inheritdoc />
-    public async Task<ReclassifyTaskStatus> ReclassifyTaskAsync(Guid id, TaskUpdateDto request, CancellationToken ct = default)
-    {
-        try
-        {
-            using var response = await SendCoreAsync(
-                HttpMethod.Put, $"{TasksUrl}/{id}", JsonContent.Create(request), ct: ct);
-
-            return ReclassifyTaskStatus.Reclassified;
-        }
-        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
-        {
-            return ReclassifyTaskStatus.NotFound;
-        }
-        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.UnprocessableEntity)
-        {
-            return ReclassifyTaskStatus.InValidPlan;
-        }
-    }
-
-    /// <inheritdoc />
-    public async Task<IReadOnlyList<TaskDto>> GetDuplicateTasksAsync(CancellationToken ct = default) =>
-        await SendAsync<List<TaskDto>>(HttpMethod.Get, $"{TasksUrl}/duplicados", ct: ct) ?? [];
-
+    
     /// <inheritdoc />
     public async Task<MarkDuplicateStatus> MarkAsDuplicateAsync(Guid id, CancellationToken ct = default)
     {

@@ -41,9 +41,6 @@ public sealed class FakeTaskBankService : ITaskBankService
     // Tasks hidden from the listings after being marked with TAR-6.
     private readonly HashSet<Guid> _markedAsDuplicate = [];
 
-    // Tasks that belong to a valid plan and therefore cannot be reclassified.
-    private readonly HashSet<Guid> _tasksInValidPlan = [Id(203)];
-
     /// <inheritdoc />
     public async Task<IReadOnlyList<LineSummaryDto>> GetLinesAsync(CancellationToken ct = default)
     {
@@ -82,18 +79,6 @@ public sealed class FakeTaskBankService : ITaskBankService
     }
 
     /// <inheritdoc />
-    public async Task<GetTaskResult> GetTaskAsync(Guid id, CancellationToken ct = default)
-    {
-        await DelayAsync(ct);
-
-        var task = _tasks.Find(t => t.id == id);
-
-        return task is null
-            ? new GetTaskResult(GetTaskStatus.NotFound, null)
-            : new GetTaskResult(GetTaskStatus.Found, task);
-    }
-
-    /// <inheritdoc />
     public async Task<CreateTaskResult> CreateTaskAsync(TaskCreateDto request, CancellationToken ct = default)
     {
         await DelayAsync(ct);
@@ -120,49 +105,6 @@ public sealed class FakeTaskBankService : ITaskBankService
         _tasks.Add(created);
 
         return new CreateTaskResult(CreateTaskStatus.Created, created);
-    }
-
-    /// <inheritdoc />
-    public async Task<ReclassifyTaskStatus> ReclassifyTaskAsync(Guid id, TaskUpdateDto request, CancellationToken ct = default)
-    {
-        await DelayAsync(ct);
-
-        // Same precedence as the API: valid plan, then not found, then unauthorized.
-        if (_tasksInValidPlan.Contains(id))
-        {
-            return ReclassifyTaskStatus.InValidPlan;
-        }
-
-        var index = _tasks.FindIndex(t => t.id == id);
-        if (index < 0)
-        {
-            return ReclassifyTaskStatus.NotFound;
-        }
-
-        if (LineOf(request.SystemId) is null)
-        {
-            throw Error(HttpStatusCode.Unauthorized, "No access to the target system.");
-        }
-
-        _tasks[index] = _tasks[index] with
-        {
-            systemId = request.SystemId,
-            type = request.Type,
-            criticality = request.Criticality
-        };
-
-        return ReclassifyTaskStatus.Reclassified;
-    }
-
-    /// <inheritdoc />
-    public async Task<IReadOnlyList<TaskDto>> GetDuplicateTasksAsync(CancellationToken ct = default)
-    {
-        await DelayAsync(ct);
-
-        return TaskDuplicates.Group(ActiveTasks())
-            .Where(group => group.Count > 1)
-            .SelectMany(group => group)
-            .ToList();
     }
 
     /// <inheritdoc />

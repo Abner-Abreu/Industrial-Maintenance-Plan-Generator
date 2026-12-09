@@ -37,14 +37,6 @@ public interface ITaskBankService
     /// <exception cref="HttpRequestException">401 Unauthorized, 403 Forbidden.</exception>
     Task<IReadOnlyList<TaskDto>> GetTasksAsync(TaskFilterDto filter, CancellationToken ct = default);
 
-    /// <summary>Gets a single task.</summary>
-    /// <remarks>Endpoint: TAR-2. Roles: Technician, PlantManager, Administrator.</remarks>
-    /// <param name="id">Task ID.</param>
-    /// <param name="ct">Cancellation token.</param>
-    /// <returns>The task, or a <see cref="GetTaskStatus.NotFound"/> result.</returns>
-    /// <exception cref="HttpRequestException">401 Unauthorized, 403 Forbidden.</exception>
-    Task<GetTaskResult> GetTaskAsync(Guid id, CancellationToken ct = default);
-
     /// <summary>Adds a task to the bank, unless an equal one already exists.</summary>
     /// <remarks>Endpoint: TAR-3. Role: Technician.</remarks>
     /// <param name="request">Description, system, maintenance type and criticality.</param>
@@ -52,25 +44,6 @@ public interface ITaskBankService
     /// <returns>The created task, or the existing one when it is a duplicate (409).</returns>
     /// <exception cref="HttpRequestException">400 Bad Request, 401 Unauthorized, 403 Forbidden.</exception>
     Task<CreateTaskResult> CreateTaskAsync(TaskCreateDto request, CancellationToken ct = default);
-
-    /// <summary>Changes the system, maintenance type and criticality of a task.</summary>
-    /// <remarks>Endpoint: TAR-4. Role: Technician. The description cannot be changed.</remarks>
-    /// <param name="id">Task ID.</param>
-    /// <param name="request">New classification.</param>
-    /// <param name="ct">Cancellation token.</param>
-    /// <returns>The outcome, including not found (404) and task in a valid plan (422).</returns>
-    /// <exception cref="HttpRequestException">401 Unauthorized, 403 Forbidden.</exception>
-    Task<ReclassifyTaskStatus> ReclassifyTaskAsync(Guid id, TaskUpdateDto request, CancellationToken ct = default);
-
-    /// <summary>Lists the duplicated tasks as a flat list.</summary>
-    /// <remarks>
-    /// Endpoint: TAR-5. Role: Administrator.
-    /// Use <see cref="TaskDuplicates.Group"/> to group the result.
-    /// </remarks>
-    /// <param name="ct">Cancellation token.</param>
-    /// <returns>The duplicated tasks, or an empty list.</returns>
-    /// <exception cref="HttpRequestException">401 Unauthorized, 403 Forbidden.</exception>
-    Task<IReadOnlyList<TaskDto>> GetDuplicateTasksAsync(CancellationToken ct = default);
 
     /// <summary>Marks a task as duplicated.</summary>
     /// <remarks>Endpoint: TAR-6. Role: Administrator.</remarks>
@@ -80,21 +53,6 @@ public interface ITaskBankService
     /// <exception cref="HttpRequestException">401 Unauthorized, 403 Forbidden.</exception>
     Task<MarkDuplicateStatus> MarkAsDuplicateAsync(Guid id, CancellationToken ct = default);
 }
-
-/// <summary>Outcome of getting a task.</summary>
-public enum GetTaskStatus
-{
-    /// <summary>The task was found.</summary>
-    Found,
-
-    /// <summary>There is no task with that ID.</summary>
-    NotFound
-}
-
-/// <summary>Result of getting a task.</summary>
-/// <param name="Status">Outcome.</param>
-/// <param name="Task">The task; null when not found.</param>
-public sealed record GetTaskResult(GetTaskStatus Status, TaskDto? Task);
 
 /// <summary>Outcome of creating a task.</summary>
 public enum CreateTaskStatus
@@ -110,19 +68,6 @@ public enum CreateTaskStatus
 /// <param name="Status">Outcome.</param>
 /// <param name="Task">The new task, or the existing one when duplicated.</param>
 public sealed record CreateTaskResult(CreateTaskStatus Status, TaskDto Task);
-
-/// <summary>Outcome of reclassifying a task.</summary>
-public enum ReclassifyTaskStatus
-{
-    /// <summary>The task was reclassified.</summary>
-    Reclassified,
-
-    /// <summary>There is no task with that ID.</summary>
-    NotFound,
-
-    /// <summary>The task belongs to a valid plan and cannot be changed.</summary>
-    InValidPlan
-}
 
 /// <summary>Outcome of marking a task as duplicated.</summary>
 public enum MarkDuplicateStatus
