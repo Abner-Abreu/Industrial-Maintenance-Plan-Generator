@@ -75,7 +75,7 @@ public static class PlanValidationEndpoints
     /// <param name="filter">Filter parameters</param>
     /// <param name="service"> Interface that implement the logic of Validation</param>
     /// <returns> Http results: Ok (with a list of validations), Unauthorized (if user id wasm't found)</returns>
-    private static async Task<Results<Ok<List<ValidationDto>>, UnauthorizedHttpResult>> GetValidations(ClaimsPrincipal user, ValidFilterDto filter, IPlanValidationService service)
+    private static async Task<Results<Ok<List<ValidationDto>>, UnauthorizedHttpResult>> GetValidations(ClaimsPrincipal user, [AsParameters] ValidFilterDto filter, IPlanValidationService service)
     {
         var userIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value
         ?? user.FindFirst("sub")?.Value;
