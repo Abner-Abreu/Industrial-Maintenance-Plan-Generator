@@ -11,6 +11,55 @@
 <h2 class="page-title">Task bank</h2>
 
 <section class="split-panel task-panel">
+    <div class="task-filters">
+        <div>
+            <select id="filter-line" class="form-select" disabled="@_loadingOptions"
+                    @bind="_lineId" @bind:after="OnLineChangedAsync">
+                <option value="">All lines</option>
+                @foreach (var line in _lines)
+                {
+                    <option value="@line.Id">@line.Name</option>
+                }
+            </select>
+        </div>
+        <div>
+            <select id="filter-system" class="form-select" disabled="@_loadingOptions"
+                    @bind="_systemId" @bind:after="LoadTasksAsync">
+                <option value="">All systems</option>
+                @foreach (var (id, system) in GetSystemOptions())
+                {
+                    <option value="@id" @key="id">
+                        @(_lineId is null ? $"{system.SystemName} · {system.LineName}" : system.SystemName)
+                    </option>
+                }
+            </select>
+        </div>
+        <div>
+            <select id="filter-type" class="form-select" disabled="@_loadingOptions"
+                    @bind="_type" @bind:after="LoadTasksAsync">
+                <option value="">All types</option>
+                @foreach (var type in Enum.GetValues<MaintenanceType>())
+                {
+                    <option value="@type">@type</option>
+                }
+            </select>
+        </div>
+        <div>
+            <select id="filter-criticality" class="form-select" disabled="@_loadingOptions"
+                    @bind="_criticality" @bind:after="LoadTasksAsync">
+                <option value="">All levels</option>
+                @foreach (var criticality in Enum.GetValues<Criticality>())
+                {
+                    <option value="@criticality">@criticality</option>
+                }
+            </select>
+        </div>
+        <button type="button" class="action-button secondary" disabled="@(!HasFilters)"
+                @onclick="ClearFiltersAsync">
+            Clear filters
+        </button>
+    </div>
+
     @if (_errorMessage is not null)
     {
         <p class="task-message error" role="alert">@_errorMessage</p>
@@ -21,7 +70,7 @@
     }
     else if (_tasks.Count == 0)
     {
-        <p class="task-message">There are no tasks in the bank.</p>
+        <p class="task-message">@(HasFilters ? "No tasks match the filters." : "There are no tasks in the bank.")</p>
     }
     else
     {
@@ -51,23 +100,50 @@
     // System ID -> names to show. TaskDto only carries the system ID.
     private readonly Dictionary<Guid, SystemLocation> _systems = new();
 
+    private IReadOnlyList<LineSummaryDto> _lines = [];
     private IReadOnlyList<TaskDto>? _tasks;
     private string? _errorMessage;
+    private bool _loadingOptions = true;
+
+    private Guid? _lineId;
+    private Guid? _systemId;
+    private MaintenanceType? _type;
+    private Criticality? _criticality;
+
+    // Cancels the previous task request when the filters change.
+    private CancellationTokenSource? _tasksCts;
+
+    private bool HasFilters =>
+        _lineId is not null || _systemId is not null || _type is not null || _criticality is not null;
 
     protected override async Task OnInitializedAsync()
     {
+        await Task.WhenAll(LoadTasksAsync(), LoadSystemsAsync(_cts.Token));
+        _loadingOptions = false;
+    }
+
+    private async Task LoadTasksAsync()
+    {
+        _tasksCts?.Cancel();
+        var request = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+        _tasksCts = request;
+
+        _tasks = null;
+        _errorMessage = null;
+
         try
         {
-            var tasksRequest = TaskBankService.GetTasksAsync(new TaskFilterDto(null, null, null, null), _cts.Token);
+            var filter = new TaskFilterDto(_lineId, _systemId, _type, _criticality);
+            var tasks = await TaskBankService.GetTasksAsync(filter, request.Token);
 
-            // Both requests run in parallel; the list is shown once the names are ready too.
-            await Task.WhenAll(tasksRequest, LoadSystemsAsync(_cts.Token));
-
-            _tasks = await tasksRequest;
+            if (!request.IsCancellationRequested)
+            {
+                _tasks = tasks;
+            }
         }
-        catch (OperationCanceledException) when (_cts.IsCancellationRequested)
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
-            // The user left the page.
+            // A newer request replaced this one, or the user left the page.
         }
         catch (OperationCanceledException)
         {
@@ -75,28 +151,65 @@
         }
         catch (HttpRequestException ex)
         {
-            _errorMessage = ex.StatusCode switch
+            if (!request.IsCancellationRequested)
             {
-                null => "Could not connect to the server.",
-                System.Net.HttpStatusCode.Unauthorized => "You do not have access or your session is not valid.",
-                System.Net.HttpStatusCode.Forbidden => "You do not have permission to view the tasks.",
-                _ => "The tasks could not be loaded."
-            };
+                _errorMessage = ex.StatusCode switch
+                {
+                    null => "Could not connect to the server.",
+                    System.Net.HttpStatusCode.Unauthorized => "You do not have access or your session is not valid.",
+                    System.Net.HttpStatusCode.Forbidden => "You do not have permission to view the tasks.",
+                    _ => "The tasks could not be loaded."
+                };
+            }
+        }
+        finally
+        {
+            if (_tasksCts == request)
+            {
+                _tasksCts = null;
+            }
+
+            request.Dispose();
         }
     }
 
-    // Names are secondary information: a failure here must not hide the task list.
+    private Task OnLineChangedAsync()
+    {
+        // The selected system may not belong to the new line.
+        _systemId = null;
+        return LoadTasksAsync();
+    }
+
+    private Task ClearFiltersAsync()
+    {
+        _lineId = null;
+        _systemId = null;
+        _type = null;
+        _criticality = null;
+        return LoadTasksAsync();
+    }
+
+    private IEnumerable<KeyValuePair<Guid, SystemLocation>> GetSystemOptions() =>
+        _systems
+            .Where(system => _lineId is null || system.Value.LineId == _lineId)
+            .OrderBy(system => system.Value.SystemName)
+            .ThenBy(system => system.Value.LineName);
+
+    // Lines and systems are secondary information: a failure here must not hide the task list.
     private async Task LoadSystemsAsync(CancellationToken ct)
     {
         try
         {
-            var lines = await TaskBankService.GetLinesAsync(ct);
+            _lines = await TaskBankService.GetLinesAsync(ct);
 
-            await Task.WhenAll(lines
+            await Task.WhenAll(_lines
                 .Where(line => line.SystemCount > 0)
                 .Select(line => LoadLineSystemsAsync(line, ct)));
         }
         catch (HttpRequestException)
+        {
+        }
+        catch (OperationCanceledException)
         {
         }
     }
@@ -107,7 +220,7 @@
         {
             foreach (var system in await TaskBankService.GetSystemsAsync(line.Id, ct))
             {
-                _systems[system.Id] = new SystemLocation(system.Name, line.Name);
+                _systems[system.Id] = new SystemLocation(system.Name, line.Id, line.Name);
             }
         }
         catch (HttpRequestException)
@@ -134,5 +247,5 @@
         _cts.Dispose();
     }
 
-    private sealed record SystemLocation(string SystemName, string LineName);
+    private sealed record SystemLocation(string SystemName, Guid LineId, string LineName);
 }

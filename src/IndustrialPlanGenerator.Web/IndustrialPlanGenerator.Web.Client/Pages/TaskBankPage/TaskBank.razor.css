@@ -2,6 +2,36 @@
     margin: 1rem;
 }
 
+.task-filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    align-items: end;
+    gap: 0.75rem;
+    padding-bottom: 1rem;
+    margin-bottom: 0.5rem;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.form-select {
+    padding-top: 0.625rem;
+    padding-bottom: 0.625rem;
+    font: var(--font-body);
+    font-size: 0.9375rem;
+    color: var(--color-text);
+    background-color: transparent;
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+}
+
+/* Bootstrap paints a gray background on disabled selects; keep it transparent. */
+.form-select:disabled {
+    background-color: transparent;
+}
+
+.form-select:hover:not(:focus):not(:disabled) {
+    border-color: var(--color-accent);
+}
+
 .task-row {
     display: flex;
     flex-wrap: wrap;
