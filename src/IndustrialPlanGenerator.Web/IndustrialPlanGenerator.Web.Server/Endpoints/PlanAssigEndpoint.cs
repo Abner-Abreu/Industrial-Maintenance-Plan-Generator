@@ -91,7 +91,7 @@ public static class PlanAssigEndpoints
     /// <param name="filter"> Filter parameters</param>
     /// <param name="service"> Interface that implement the logic of Assignations</param>
     /// <returns> Leaked assignations</returns>
-    private static async Task<Results<Ok<List<AssignationDto>>, UnauthorizedHttpResult>> GetAssig(ClaimsPrincipal user, AssignationFilterDto filter, IAssigPlans service)
+    private static async Task<Results<Ok<List<AssignationDto>>, UnauthorizedHttpResult>> GetAssig(ClaimsPrincipal user, [AsParameters] AssignationFilterDto filter, IAssigPlans service)
     {
         var userIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value
         ?? user.FindFirst("sub")?.Value;

@@ -135,7 +135,7 @@ public static class PlansEndpoints
     /// <param name="filter"> filter parameters</param>
     /// <param name="service"> Interface that implement the logic of Plans</param>
     /// <returns> Http results: Ok (Leaked Plans), Unauthorized (If tech want get a plan in an unauthorized line)</returns>
-    private static async Task<Results<Ok<List<PlanDto>>, UnauthorizedHttpResult>> FilterPlans(ClaimsPrincipal user, PlanFilterDto filter, IPlansService service)
+    private static async Task<Results<Ok<List<PlanDto>>, UnauthorizedHttpResult>> FilterPlans(ClaimsPrincipal user, [AsParameters] PlanFilterDto filter, IPlansService service)
     {
         var userIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value
         ?? user.FindFirst("sub")?.Value;

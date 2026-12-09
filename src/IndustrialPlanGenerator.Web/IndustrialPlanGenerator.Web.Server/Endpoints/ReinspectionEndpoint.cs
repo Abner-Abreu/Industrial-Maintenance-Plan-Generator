@@ -91,7 +91,7 @@ public static class ReinspectionEndpoints
     /// <param name="filter"> filter</param>
     /// <param name="service"> Interface that implement the logic of Reinspections</param>
     /// <returns> Http Results: Ok (with a list of reinspections), Unauthorized (if can not get the user id)</returns>
-    private static async Task<Results<Ok<List<ReinspectionDto>>, UnauthorizedHttpResult>> GetReinspectionsFiltered(ClaimsPrincipal user, ReinspectionFilterDto filter, IReinspectionService service)
+    private static async Task<Results<Ok<List<ReinspectionDto>>, UnauthorizedHttpResult>> GetReinspectionsFiltered(ClaimsPrincipal user, [AsParameters] ReinspectionFilterDto filter, IReinspectionService service)
     {
         var userIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value
         ?? user.FindFirst("sub")?.Value;

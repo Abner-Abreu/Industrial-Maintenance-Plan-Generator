@@ -1,5 +1,6 @@
 using IndustrialPlanGenerator.Domain.Repositories;
 using IndustrialPlanGenerator.Domain.Telemetry;
+using IndustrialPlanGenerator.Domain.Persistence;
 using IndustrialPlanGenerator.Services.Contracts.Telemetry;
 using System.Security.Claims;
 
@@ -7,16 +8,15 @@ namespace IndustrialPlanGenerator.Services.Telemetry;
 
 /// <inheritdoc cref="ITelemetryService"/>
 public sealed class TelemetryService(
-    ISensorReadingRepository sensorReadingRepository,
-    IEquipmentSystemRepository equipmentSystemRepository,
-    ITechnicianRepository technicianRepository) : ITelemetryService
+    IUnitOfWork uow,
+    ISensorReadingRepository sensorReadingRepository) : ITelemetryService
 {
     public async Task<TelemetryCallBackDto> InsertTelemetryReadings(TelemetryReadingDto reading)
     {
         var sensorReading = reading.Reading;
         
         // Validate sensor exists by checking equipment system
-        var equipmentSystem = await equipmentSystemRepository.GetByIdAsync(sensorReading.EquipmentId);
+        var equipmentSystem = await uow.Equipments.GetByIdAsync(sensorReading.EquipmentId);
         if (equipmentSystem == null)
         {
             return new TelemetryCallBackDto(0, 0, 1);
@@ -67,7 +67,7 @@ public sealed class TelemetryService(
         
         if (isTech)
         {
-            var technician = await technicianRepository.GetByIdAsync(userId);
+            var technician = await uow.Technicians.GetByIdAsync(userId);
             if (technician == null || !technician.Lines.Select(l => l.LineId).Contains(parameters.lineId))
             {
                 return (new TelemetryAggregatesInfoDto(0, 0, 0, 0), true);

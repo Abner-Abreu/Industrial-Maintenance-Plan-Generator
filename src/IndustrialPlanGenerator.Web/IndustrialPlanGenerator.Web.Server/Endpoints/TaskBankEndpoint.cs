@@ -74,7 +74,7 @@ public static class TaskBankEndpoints
     /// <param name="filter"> Parameters to filter</param>
     /// <param name="service"> Interface that implement the logic of Tasks Bank</param>
     /// <returns> `Http results: Ok (with a list of tasks), Unauthorized (if Tech want see tasks that he can't)</returns>
-    private static async Task<Results<Ok<List<TaskDto>>, UnauthorizedHttpResult>> GetTaskwithFilter(ClaimsPrincipal user, TaskFilterDto filter, ITaskBankService service)
+    private static async Task<Results<Ok<List<TaskDto>>, UnauthorizedHttpResult>> GetTaskwithFilter(ClaimsPrincipal user, [AsParameters] TaskFilterDto filter, ITaskBankService service)
     {
         var userIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value
         ?? user.FindFirst("sub")?.Value;
