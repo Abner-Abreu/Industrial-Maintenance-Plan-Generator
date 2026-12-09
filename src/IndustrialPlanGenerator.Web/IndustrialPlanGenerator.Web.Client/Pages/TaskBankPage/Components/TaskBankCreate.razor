@@ -1,0 +1,254 @@
+@implements IDisposable
+@inject ITaskBankService TaskBankService
+
+<div class="confirm-overlay" @onkeydown="OnKeyDown">
+    <form class="confirm-dialog task-dialog" role="dialog" aria-modal="true"
+          aria-labelledby="new-task-title" novalidate @onsubmit="SubmitAsync">
+        <h4 id="new-task-title">New task</h4>
+
+        <div class="task-dialog-grid">
+            <div class="task-dialog-field">
+                <select @ref="_lineSelect" id="new-task-line" class="form-select"
+                        disabled="@(Busy || _loadingLines)"
+                        @bind="_lineId" @bind:after="OnLineChangedAsync">
+                    <option value="">Select a line</option>
+                    @foreach (var line in _lines)
+                    {
+                        <option value="@line.Id">@line.Name</option>
+                    }
+                </select>
+                @if (_linesError is not null)
+                {
+                    <span class="task-dialog-error" role="alert">@_linesError</span>
+                }
+                else if (_submitted && _lineId is null)
+                {
+                    <span class="task-dialog-error">Select a line.</span>
+                }
+            </div>
+
+            <div class="task-dialog-field">
+                <select id="new-task-system" class="form-select"
+                        disabled="@(Busy || _lineId is null || _loadingSystems)"
+                        @bind="_systemId">
+                    <option value="">@(_lineId is null ? "Select a line first" : "Select a system")</option>
+                    @foreach (var system in _systems)
+                    {
+                        <option value="@system.Id">@system.Name</option>
+                    }
+                </select>
+                @if (_systemsError is not null)
+                {
+                    <span class="task-dialog-error" role="alert">@_systemsError</span>
+                }
+                else if (_lineId is not null && !_loadingSystems && _systems.Count == 0)
+                {
+                    <span class="task-dialog-hint">This line has no systems.</span>
+                }
+                else if (_submitted && _systemId is null)
+                {
+                    <span class="task-dialog-error">Select a system.</span>
+                }
+            </div>
+
+            <div class="task-dialog-field">
+                <select id="new-task-type" class="form-select" disabled="@Busy" @bind="_type">
+                    <option value="">Select a type</option>
+                    @foreach (var type in Enum.GetValues<MaintenanceType>())
+                    {
+                        <option value="@type">@type</option>
+                    }
+                </select>
+                @if (_submitted && _type is null)
+                {
+                    <span class="task-dialog-error">Select a type.</span>
+                }
+            </div>
+
+            <div class="task-dialog-field">
+                <select id="new-task-criticality" class="form-select" disabled="@Busy" @bind="_criticality">
+                    <option value="">Select a level</option>
+                    @foreach (var criticality in Enum.GetValues<Criticality>())
+                    {
+                        <option value="@criticality">@criticality</option>
+                    }
+                </select>
+                @if (_submitted && _criticality is null)
+                {
+                    <span class="task-dialog-error">Select a level.</span>
+                }
+            </div>
+
+            <div class="task-dialog-field wide">
+                <label class="form-label" for="new-task-description">Description</label>
+                <input id="new-task-description" type="text" class="form-control" autocomplete="off"
+                       disabled="@Busy" @bind="_description" @bind:event="oninput" />
+                @if (_submitted && string.IsNullOrWhiteSpace(_description))
+                {
+                    <span class="task-dialog-error">Enter a description.</span>
+                }
+            </div>
+        </div>
+
+        @if (ErrorMessage is not null)
+        {
+            <p class="task-dialog-error" role="alert">@ErrorMessage</p>
+        }
+
+        <div class="confirm-actions">
+            <button type="button" class="action-button secondary" disabled="@Busy" @onclick="CancelAsync">
+                Cancel
+            </button>
+            <button type="submit" class="action-button" disabled="@Busy">
+                @(Busy ? "Creating..." : "Create task")
+            </button>
+        </div>
+    </form>
+</div>
+
+@code {
+    /// <summary>Raised with the built task when the user accepts a valid form.</summary>
+    [Parameter] public EventCallback<TaskCreateDto> OnAccept { get; set; }
+
+    /// <summary>Raised when the user cancels (Cancel button or Escape).</summary>
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    /// <summary>True while the parent is saving the task; the form is locked.</summary>
+    [Parameter] public bool Busy { get; set; }
+
+    /// <summary>Error from the parent (for example a duplicate task), shown above the buttons.</summary>
+    [Parameter] public string? ErrorMessage { get; set; }
+
+    private readonly CancellationTokenSource _cts = new();
+
+    private ElementReference _lineSelect;
+    private bool _focusPending;
+
+    private IReadOnlyList<LineSummaryDto> _lines = [];
+    private IReadOnlyList<EquipmentSystemDto> _systems = [];
+    private bool _loadingLines = true;
+    private bool _loadingSystems;
+    private string? _linesError;
+    private string? _systemsError;
+
+    // Cancels the previous systems request when the line changes.
+    private CancellationTokenSource? _systemsCts;
+
+    private Guid? _lineId;
+    private Guid? _systemId;
+    private MaintenanceType? _type;
+    private Criticality? _criticality;
+    private string _description = string.Empty;
+
+    // Errors are only shown once the user tries to accept.
+    private bool _submitted;
+
+    private bool IsValid =>
+        _lineId is not null
+        && _systemId is not null
+        && _type is not null
+        && _criticality is not null
+        && !string.IsNullOrWhiteSpace(_description);
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _lines = await TaskBankService.GetLinesAsync(_cts.Token);
+        }
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            _linesError = "The production lines could not be loaded.";
+        }
+
+        _loadingLines = false;
+        _focusPending = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Put the focus inside the dialog once the lines are ready, so Escape works right away.
+        if (_focusPending)
+        {
+            _focusPending = false;
+            await _lineSelect.FocusAsync();
+        }
+    }
+
+    private async Task OnLineChangedAsync()
+    {
+        // The selected system belongs to the previous line.
+        _systemId = null;
+        _systems = [];
+        _systemsError = null;
+        _systemsCts?.Cancel();
+
+        if (_lineId is not { } lineId)
+        {
+            return;
+        }
+
+        var request = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+        _systemsCts = request;
+        _loadingSystems = true;
+
+        try
+        {
+            var systems = await TaskBankService.GetSystemsAsync(lineId, request.Token);
+
+            if (!request.IsCancellationRequested)
+            {
+                _systems = systems;
+            }
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+            // A newer request replaced this one, or the dialog was closed.
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            if (!request.IsCancellationRequested)
+            {
+                _systemsError = "The systems of this line could not be loaded.";
+            }
+        }
+        finally
+        {
+            if (_systemsCts == request)
+            {
+                _systemsCts = null;
+                _loadingSystems = false;
+            }
+
+            request.Dispose();
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        _submitted = true;
+
+        if (Busy || !IsValid)
+        {
+            return;
+        }
+
+        await OnAccept.InvokeAsync(
+            new TaskCreateDto(_description.Trim(), _systemId!.Value, _type!.Value, _criticality!.Value));
+    }
+
+    private Task CancelAsync() => OnCancel.InvokeAsync();
+
+    private Task OnKeyDown(KeyboardEventArgs e) =>
+        e.Key == "Escape" && !Busy ? OnCancel.InvokeAsync() : Task.CompletedTask;
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}

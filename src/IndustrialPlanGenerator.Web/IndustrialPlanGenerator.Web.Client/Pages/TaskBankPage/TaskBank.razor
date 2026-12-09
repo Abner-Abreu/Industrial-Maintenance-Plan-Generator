@@ -1,0 +1,157 @@
+@page "/task-bank"
+@attribute [Authorize(Roles = "Administrator,Technician")]
+
+<PageTitle>Task bank</PageTitle>
+
+<h2 class="page-title">Task bank</h2>
+
+<section class="split-panel task-panel">
+    <div class="task-filters">
+        <div>
+            <select id="filter-line" class="form-select" disabled="@_loadingOptions"
+                    @bind="_lineId" @bind:after="OnLineChangedAsync">
+                <option value="">All lines</option>
+                @foreach (var line in _lines)
+                {
+                    <option value="@line.Id">@line.Name</option>
+                }
+            </select>
+        </div>
+        <div>
+            <select id="filter-system" class="form-select" disabled="@_loadingOptions"
+                    @bind="_systemId" @bind:after="LoadTasksAsync">
+                <option value="">All systems</option>
+                @foreach (var (id, system) in GetSystemOptions())
+                {
+                    <option value="@id" @key="id">
+                        @(_lineId is null ? $"{system.SystemName} · {system.LineName}" : system.SystemName)
+                    </option>
+                }
+            </select>
+        </div>
+        <div>
+            <select id="filter-type" class="form-select" disabled="@_loadingOptions"
+                    @bind="_type" @bind:after="LoadTasksAsync">
+                <option value="">All types</option>
+                @foreach (var type in Enum.GetValues<MaintenanceType>())
+                {
+                    <option value="@type">@type</option>
+                }
+            </select>
+        </div>
+        <div>
+            <select id="filter-criticality" class="form-select" disabled="@_loadingOptions"
+                    @bind="_criticality" @bind:after="LoadTasksAsync">
+                <option value="">All levels</option>
+                @foreach (var criticality in Enum.GetValues<Criticality>())
+                {
+                    <option value="@criticality">@criticality</option>
+                }
+            </select>
+        </div>
+        <button type="button" class="action-button secondary" disabled="@(!HasFilters)"
+                @onclick="ClearFiltersAsync">
+            Clear filters
+        </button>
+    </div>
+
+    <div class="task-scroll">
+    @if (_errorMessage is not null)
+    {
+        <p class="task-message error" role="alert">@_errorMessage</p>
+    }
+    else if (_tasks is null)
+    {
+        <p class="task-message" role="status">Loading tasks...</p>
+    }
+    else if (_tasks.Count == 0)
+    {
+        <p class="task-message">@(HasFilters ? "No tasks match the filters." : "There are no tasks in the bank.")</p>
+    }
+    else
+    {
+        <ul>
+            @foreach (var task in _tasks)
+            {
+                <li class="task-row @(_selected.Contains(task.id) ? "selected" : "")" @key="task.id">
+                    @if (_isAdministrator)
+                    {
+                        <input type="checkbox" class="form-check-input task-check"
+                               aria-label="Select task"
+                               checked="@_selected.Contains(task.id)"
+                               disabled="@_marking"
+                               @onchange="e => ToggleSelected(task.id, e.Value is true)" />
+                    }
+                    <div class="list-item-content">
+                        <span class="list-item-title task-description">@task.description</span>
+                        <span class="list-item-subtitle">@GetLocation(task.systemId)</span>
+                    </div>
+                    <div class="task-tags">
+                        <span class="task-tag">@task.type</span>
+                        <span class="task-tag @GetCriticalityClass(task.criticality)">
+                            @task.criticality criticality
+                        </span>
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+    </div>
+
+    <footer class="task-footer">
+        @if (_isAdministrator)
+        {
+            var problem = GetSelectionProblem();
+
+            @if (_selected.Count > 0)
+            {
+                <span class="task-footer-info @(problem is null ? "" : "error")">
+                    @(problem ?? $"{_selected.Count} selected")
+                </span>
+            }
+
+            <button type="button" class="action-button"
+                    disabled="@(_selected.Count == 0 || problem is not null)"
+                    @onclick="OpenMarkConfirm">
+                Mark as duplicate
+            </button>
+        }
+        else
+        {
+            <button type="button" class="action-button" @onclick="OpenCreateDialog">Add task</button>
+        }
+    </footer>
+</section>
+
+@if (_showCreateDialog)
+{
+    <TaskBankCreate Busy="@_creating"
+                      ErrorMessage="@_createError"
+                      OnAccept="CreateTaskAsync"
+                      OnCancel="CloseCreateDialog" />
+}
+
+@if (_confirmingMark)
+{
+    <div class="confirm-overlay">
+        <div class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="mark-duplicates-title">
+            <h4 id="mark-duplicates-title">Mark as duplicates</h4>
+            <p>
+                @(_selected.Count == 1 ? "1 task" : $"{_selected.Count} tasks") will be marked as duplicated.
+                This cannot be undone from this page.
+            </p>
+            @if (_markError is not null)
+            {
+                <p class="task-message error" role="alert">@_markError</p>
+            }
+            <div class="confirm-actions">
+                <button type="button" class="action-button secondary" disabled="@_marking" @onclick="CloseMarkConfirm">
+                    Cancel
+                </button>
+                <button type="button" class="action-button danger" disabled="@_marking" @onclick="MarkSelectedAsync">
+                    @(_marking ? "Marking..." : "Mark as duplicates")
+                </button>
+            </div>
+        </div>
+    </div>
+}

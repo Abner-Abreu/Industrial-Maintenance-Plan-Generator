@@ -1,0 +1,185 @@
+/*
+ * The panel fills the viewport: filters on top and footer at the bottom stay fixed,
+ * only the task list scrolls. Adjust the 8rem to the height of the app's header.
+ */
+.task-panel {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 8rem);
+    min-height: 20rem;
+    margin: 1rem;
+}
+
+.task-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.task-footer {
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding-top: 1rem;
+    margin-top: 0.5rem;
+    border-top: 1px solid var(--color-border);
+}
+
+.task-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+    gap: 0.75rem;
+    flex: 0 0 auto;
+    padding-bottom: 1rem;
+    margin-bottom: 0.5rem;
+    border-bottom: 1px solid var(--color-border);
+}
+
+/*
+ * Fixed-size filters: each cell keeps the width of its grid column and a long option
+ * is cut with an ellipsis instead of stretching the select. The dropdown list still
+ * shows the full text.
+ */
+.task-filters > div {
+    min-width: 0;
+}
+
+.task-filters .form-select {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* On small screens the clear button gets its own row, aligned to the right. */
+.task-filters > .action-button {
+    grid-column: 1 / -1;
+    justify-self: end;
+}
+
+@media (max-width: 399.98px) {
+    .task-filters {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (min-width: 992px) {
+    .task-filters {
+        grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+    }
+
+    .task-filters > .action-button {
+        grid-column: auto;
+        justify-self: stretch;
+    }
+}
+
+.form-select {
+    padding-top: 0.625rem;
+    padding-bottom: 0.625rem;
+    font-family: var(--font-body);
+    font-size: 0.9375rem;
+    color: var(--color-text);
+    background-color: transparent;
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+}
+
+/* Bootstrap paints a gray background on disabled selects; keep it transparent. */
+.form-select:disabled {
+    background-color: transparent;
+}
+
+.form-select:hover:not(:focus):not(:disabled) {
+    border-color: var(--color-accent);
+}
+
+.task-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 0.75rem;
+}
+
+.task-row.selected {
+    background-color: rgba(23, 104, 229, 0.06);
+}
+
+.task-check {
+    flex: 0 0 auto;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: 0;
+    cursor: pointer;
+}
+
+.task-footer-info {
+    align-self: center;
+    margin-right: auto;
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+}
+
+.task-footer-info.error {
+    color: var(--color-danger);
+}
+
+.task-row + .task-row {
+    border-top: 1px solid var(--color-border);
+}
+
+.task-row .list-item-content {
+    flex: 1 1 16rem;
+}
+
+.task-description {
+    overflow-wrap: anywhere;
+}
+
+.task-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.task-tag {
+    padding: 0.125rem 0.625rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    white-space: nowrap;
+}
+
+.task-tag.low {
+    border-color: #b7dfc4;
+    background-color: #e9f6ed;
+    color: #1e6b37;
+}
+
+.task-tag.medium {
+    border-color: #f0d69a;
+    background-color: #fdf4dd;
+    color: #7a5300;
+}
+
+.task-tag.high {
+    border-color: #efb8c1;
+    background-color: #fbe9ec;
+    color: var(--color-danger);
+}
+
+.task-message {
+    margin: 0;
+    color: var(--color-text-muted);
+}
+
+.task-message.error {
+    color: var(--color-danger);
+}
