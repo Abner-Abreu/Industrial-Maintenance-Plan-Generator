@@ -1,5 +1,29 @@
+/*
+ * The panel fills the viewport: filters on top and footer at the bottom stay fixed,
+ * only the task list scrolls. Adjust the 8rem to the height of the app's header.
+ */
 .task-panel {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 8rem);
+    min-height: 20rem;
     margin: 1rem;
+}
+
+.task-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.task-footer {
+    flex: 0 0 auto;
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding-top: 1rem;
+    margin-top: 0.5rem;
+    border-top: 1px solid var(--color-border);
 }
 
 .task-filters {
@@ -7,6 +31,7 @@
     grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
     align-items: end;
     gap: 0.75rem;
+    flex: 0 0 auto;
     padding-bottom: 1rem;
     margin-bottom: 0.5rem;
     border-bottom: 1px solid var(--color-border);
@@ -15,7 +40,7 @@
 .form-select {
     padding-top: 0.625rem;
     padding-bottom: 0.625rem;
-    font: var(--font-body);
+    font-family: var(--font-body);
     font-size: 0.9375rem;
     color: var(--color-text);
     background-color: transparent;

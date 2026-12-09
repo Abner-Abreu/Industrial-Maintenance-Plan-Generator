@@ -60,6 +60,7 @@
         </button>
     </div>
 
+    <div class="task-scroll">
     @if (_errorMessage is not null)
     {
         <p class="task-message error" role="alert">@_errorMessage</p>
@@ -92,10 +93,27 @@
             }
         </ul>
     }
+    </div>
+
+    <footer class="task-footer">
+        @if (_isAdministrator)
+        {
+            <button type="button" class="action-button">Select duplicates</button>
+        }
+        else
+        {
+            <button type="button" class="action-button">Add task</button>
+        }
+    </footer>
 </section>
 
 @code {
     private readonly CancellationTokenSource _cts = new();
+
+    // The page is only reachable by Administrator and Technician, so anyone else is a technician.
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    private bool _isAdministrator;
 
     // System ID -> names to show. TaskDto only carries the system ID.
     private readonly Dictionary<Guid, SystemLocation> _systems = new();
@@ -118,6 +136,12 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (AuthenticationState is not null)
+        {
+            var user = (await AuthenticationState).User;
+            _isAdministrator = user.IsInRole("Administrator");
+        }
+
         await Task.WhenAll(LoadTasksAsync(), LoadSystemsAsync(_cts.Token));
         _loadingOptions = false;
     }
