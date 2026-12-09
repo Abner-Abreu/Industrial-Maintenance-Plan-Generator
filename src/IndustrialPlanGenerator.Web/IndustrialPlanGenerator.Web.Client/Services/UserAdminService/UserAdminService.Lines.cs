@@ -24,7 +24,7 @@ public sealed partial class UserAdminService
                 return ServiceResult<List<LineSummaryDto>>.Success(data!);
             }
 
-            return await HandleErrorAsync<List<LineSummaryDto>>(response);
+            return await ApiError.HandleAsync<List<LineSummaryDto>>(response);
         }
         catch (Exception ex)
         {
