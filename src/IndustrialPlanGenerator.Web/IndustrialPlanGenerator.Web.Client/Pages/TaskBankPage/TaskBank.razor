@@ -1,7 +1,6 @@
 @page "/task-bank"
 @attribute [Authorize(Roles = "Administrator,Technician")]
 @implements IDisposable
-@rendermode InteractiveWebAssembly
 @inject ITaskBankService TaskBankService
 
 <PageTitle>Task bank</PageTitle>
@@ -11,7 +10,6 @@
 <section class="split-panel task-panel">
     <div class="task-filters">
         <div>
-            <label class="form-label" for="filter-line">Production line</label>
             <select id="filter-line" class="form-select" disabled="@_loadingOptions"
                     @bind="_lineId" @bind:after="OnLineChangedAsync">
                 <option value="">All lines</option>
@@ -22,7 +20,6 @@
             </select>
         </div>
         <div>
-            <label class="form-label" for="filter-system">System / equipment</label>
             <select id="filter-system" class="form-select" disabled="@_loadingOptions"
                     @bind="_systemId" @bind:after="LoadTasksAsync">
                 <option value="">All systems</option>
@@ -35,7 +32,6 @@
             </select>
         </div>
         <div>
-            <label class="form-label" for="filter-type">Maintenance type</label>
             <select id="filter-type" class="form-select" disabled="@_loadingOptions"
                     @bind="_type" @bind:after="LoadTasksAsync">
                 <option value="">All types</option>
@@ -46,7 +42,6 @@
             </select>
         </div>
         <div>
-            <label class="form-label" for="filter-criticality">Criticality</label>
             <select id="filter-criticality" class="form-select" disabled="@_loadingOptions"
                     @bind="_criticality" @bind:after="LoadTasksAsync">
                 <option value="">All levels</option>
@@ -80,7 +75,15 @@
         <ul>
             @foreach (var task in _tasks)
             {
-                <li class="task-row" @key="task.id">
+                <li class="task-row @(_selected.Contains(task.id) ? "selected" : "")" @key="task.id">
+                    @if (_isAdministrator)
+                    {
+                        <input type="checkbox" class="form-check-input task-check"
+                               aria-label="Select task"
+                               checked="@_selected.Contains(task.id)"
+                               disabled="@_marking"
+                               @onchange="e => ToggleSelected(task.id, e.Value is true)" />
+                    }
                     <div class="list-item-content">
                         <span class="list-item-title task-description">@task.description</span>
                         <span class="list-item-subtitle">@GetLocation(task.systemId)</span>
@@ -100,7 +103,20 @@
     <footer class="task-footer">
         @if (_isAdministrator)
         {
-            <button type="button" class="action-button">Select duplicates</button>
+            var problem = GetSelectionProblem();
+
+            @if (_selected.Count > 0)
+            {
+                <span class="task-footer-info @(problem is null ? "" : "error")">
+                    @(problem ?? $"{_selected.Count} selected")
+                </span>
+            }
+
+            <button type="button" class="action-button"
+                    disabled="@(_selected.Count == 0 || problem is not null)"
+                    @onclick="OpenMarkConfirm">
+                Mark as duplicate
+            </button>
         }
         else
         {
@@ -111,10 +127,35 @@
 
 @if (_showCreateDialog)
 {
-    <TaskBankCreate Busy="_creating"
+    <TaskBankCreate Busy="@_creating"
                       ErrorMessage="@_createError"
                       OnAccept="CreateTaskAsync"
                       OnCancel="CloseCreateDialog" />
+}
+
+@if (_confirmingMark)
+{
+    <div class="confirm-overlay">
+        <div class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="mark-duplicates-title">
+            <h4 id="mark-duplicates-title">Mark as duplicates</h4>
+            <p>
+                @(_selected.Count == 1 ? "1 task" : $"{_selected.Count} tasks") will be marked as duplicated.
+                This cannot be undone from this page.
+            </p>
+            @if (_markError is not null)
+            {
+                <p class="task-message error" role="alert">@_markError</p>
+            }
+            <div class="confirm-actions">
+                <button type="button" class="action-button secondary" disabled="@_marking" @onclick="CloseMarkConfirm">
+                    Cancel
+                </button>
+                <button type="button" class="action-button danger" disabled="@_marking" @onclick="MarkSelectedAsync">
+                    @(_marking ? "Marking..." : "Mark as duplicates")
+                </button>
+            </div>
+        </div>
+    </div>
 }
 
 @code {
@@ -124,6 +165,12 @@
     [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
 
     private bool _isAdministrator;
+
+    // Administrator: tasks ticked in the list and the state of the confirmation dialog.
+    private readonly HashSet<Guid> _selected = [];
+    private bool _confirmingMark;
+    private bool _marking;
+    private string? _markError;
 
     private bool _showCreateDialog;
     private bool _creating;
@@ -177,6 +224,9 @@
             if (!request.IsCancellationRequested)
             {
                 _tasks = tasks;
+
+                // A task that is no longer in the list (filtered out or marked) cannot stay selected.
+                _selected.IntersectWith(tasks.Select(task => task.id));
             }
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
@@ -210,6 +260,107 @@
             request.Dispose();
         }
     }
+
+    private void ToggleSelected(Guid id, bool isSelected)
+    {
+        if (isSelected)
+        {
+            _selected.Add(id);
+        }
+        else
+        {
+            _selected.Remove(id);
+        }
+    }
+
+    // At least one task of each group of equal tasks must stay in the bank,
+    // and a task without duplicates cannot be marked.
+    private string? GetSelectionProblem()
+    {
+        if (_tasks is null || _selected.Count == 0)
+        {
+            return null;
+        }
+
+        foreach (var group in TaskDuplicates.Group(_tasks))
+        {
+            var selectedInGroup = group.Count(task => _selected.Contains(task.id));
+
+            if (selectedInGroup == 0)
+            {
+                continue;
+            }
+
+            if (group.Count == 1)
+            {
+                return "A selected task has no duplicates.";
+            }
+
+            if (selectedInGroup == group.Count)
+            {
+                return "Keep at least one task of each group of equal tasks.";
+            }
+        }
+
+        return null;
+    }
+
+    private void OpenMarkConfirm()
+    {
+        _markError = null;
+        _confirmingMark = true;
+    }
+
+    private void CloseMarkConfirm() => _confirmingMark = false;
+
+    private async Task MarkSelectedAsync()
+    {
+        _marking = true;
+        _markError = null;
+
+        try
+        {
+            foreach (var id in _selected.ToList())
+            {
+                // NotFound is fine: the task is already gone from the bank.
+                await TaskBankService.MarkAsDuplicateAsync(id, _cts.Token);
+                _selected.Remove(id);
+            }
+
+            _confirmingMark = false;
+        }
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            _markError = GetMarkErrorMessage(ex);
+        }
+        finally
+        {
+            _marking = false;
+        }
+
+        // Reload even after a partial failure, so the list shows what was already marked.
+        await LoadTasksAsync();
+
+        if (_selected.Count == 0)
+        {
+            _confirmingMark = false;
+        }
+    }
+
+    private static string GetMarkErrorMessage(Exception ex) =>
+        ex is HttpRequestException http
+            ? http.StatusCode switch
+            {
+                null => "Could not connect to the server.",
+                System.Net.HttpStatusCode.Unauthorized => "You do not have access or your session is not valid.",
+                System.Net.HttpStatusCode.Forbidden => "You do not have permission to mark tasks as duplicated.",
+                _ => "The tasks could not be marked."
+            }
+            : "The server took too long to respond.";
 
     private void OpenCreateDialog()
     {

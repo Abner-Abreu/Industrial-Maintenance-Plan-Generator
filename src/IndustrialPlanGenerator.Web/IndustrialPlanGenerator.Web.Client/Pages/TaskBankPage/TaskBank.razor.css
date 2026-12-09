@@ -19,6 +19,7 @@
 .task-footer {
     flex: 0 0 auto;
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
     gap: 0.5rem;
     padding-top: 1rem;
@@ -28,13 +29,36 @@
 
 .task-filters {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: end;
     gap: 0.75rem;
     flex: 0 0 auto;
     padding-bottom: 1rem;
     margin-bottom: 0.5rem;
     border-bottom: 1px solid var(--color-border);
+}
+
+/* On small screens the clear button gets its own row, aligned to the right. */
+.task-filters > .action-button {
+    grid-column: 1 / -1;
+    justify-self: end;
+}
+
+@media (max-width: 399.98px) {
+    .task-filters {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (min-width: 992px) {
+    .task-filters {
+        grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+    }
+
+    .task-filters > .action-button {
+        grid-column: auto;
+        justify-self: stretch;
+    }
 }
 
 .form-select {
@@ -64,6 +88,29 @@
     justify-content: space-between;
     gap: 0.5rem 1rem;
     padding: 0.75rem;
+}
+
+.task-row.selected {
+    background-color: rgba(23, 104, 229, 0.06);
+}
+
+.task-check {
+    flex: 0 0 auto;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: 0;
+    cursor: pointer;
+}
+
+.task-footer-info {
+    align-self: center;
+    margin-right: auto;
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+}
+
+.task-footer-info.error {
+    color: var(--color-danger);
 }
 
 .task-row + .task-row {
