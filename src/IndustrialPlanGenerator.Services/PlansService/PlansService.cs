@@ -39,8 +39,12 @@ public sealed class PlansService(
         var selectionMethod = factory.MakeFactory(planPrev.strategy);
         var sortedTasks = selectionMethod.SelectTasks(candidates, selectedTasks, planPrev.parameters);
 
+        // Get total systems in the line for coverage calculation
+        var systemsInLine = await uow.Equipments.GetByLineaAsync(planPrev.lineId);
+        var totalSystemsInLine = systemsInLine.Count;
+
         var criterias = new CriteriaCheck();
-        criterias.Analize(sortedTasks, planPrev.parameters);
+        criterias.Analize(sortedTasks, planPrev.parameters, totalSystemsInLine);
 
         var results = sortedTasks.Select((task, index) => new PlanTasksinOrderDto(
             index + 1,
@@ -85,8 +89,12 @@ public sealed class PlansService(
         var selectionMethod = factory.MakeFactory(planPrev.strategy);
         var sortedTasks = selectionMethod.SelectTasks(candidates, selectedTasks, planPrev.parameters);
 
+        // Get total systems in the line for coverage calculation
+        var systemsInLine = await uow.Equipments.GetByLineaAsync(planPrev.lineId);
+        var totalSystemsInLine = systemsInLine.Count;
+
         var criterias = new CriteriaCheck();
-        criterias.Analize(sortedTasks, planPrev.parameters);
+        criterias.Analize(sortedTasks, planPrev.parameters, totalSystemsInLine);
 
         var newPlanId = Guid.CreateVersion7();
         var now = DateOnly.FromDateTime(DateTime.UtcNow);
@@ -98,7 +106,7 @@ public sealed class PlansService(
             TechnicianCreatorId = techInfo.techId,
             CreationDate = now,
             Status = PlanStatus.Generated,
-            AllCriteriaMet = criterias.insuficientTasks && criterias.minCriticality && criterias.minSysCoverage,
+            AllCriteriaMet = !criterias.insuficientTasks && criterias.minCriticality && criterias.minSysCoverage,
             PlanParameters = new PlanParameters
             {
                 Id = Guid.CreateVersion7(),

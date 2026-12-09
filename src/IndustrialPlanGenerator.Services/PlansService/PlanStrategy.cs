@@ -69,7 +69,7 @@ public sealed class SelectionbyTypeAndCoverage : ISelectionTask
             MaintenanceType.Predictive => desiredParameters.PredictiveProportion,
             MaintenanceType.Preventive => desiredParameters.PreventiveProportion,
             _ => 0
-        } / 100;
+        };
 
         if (totalTasks == 0){
             return desiredValue;
@@ -131,15 +131,16 @@ public sealed class CriteriaCheck
         systemCoverage = 0;
     }
 
-    public void Analize(List<MaintenanceTask> tasks, PlanPrevParametersDto parameters)
+    public void Analize(List<MaintenanceTask> tasks, PlanPrevParametersDto parameters, int totalSystemsInLine = 0)
     {
         totalTasks = tasks.Count;
-        if(totalTasks > parameters.TotalTasks)
+        if (totalTasks < parameters.TotalTasks)
         {
             insuficientTasks = true;
         }
-        
-        if(!tasks.Any(t => t.Criticality < parameters.MinCrit))
+
+        // minCriticality = true when ALL tasks meet minimum criticality (NO task below MinCrit)
+        if (!tasks.Any(t => t.Criticality < parameters.MinCrit))
         {
             minCriticality = true;
         }
@@ -148,16 +149,23 @@ public sealed class CriteriaCheck
 
         foreach (MaintenanceTask task in tasks)
         {
-            if (!systemIds.Contains(task.SystemId))
-            {
-                systemIds.Add(task.SystemId);
-            }
+            systemIds.Add(task.SystemId);
             typeCounter[task.Type]++;
         }
 
-        systemCoverage = systemIds.Count;
+        // Calculate system coverage as a ratio (0-1)
+        if (totalSystemsInLine > 0)
+        {
+            systemCoverage = (double)systemIds.Count / totalSystemsInLine;
+        }
+        else
+        {
+            // Fallback: if total systems unknown, use count (but cannot validate against ratio)
+            systemCoverage = systemIds.Count;
+        }
 
-        if(systemCoverage > parameters.SystemCoverage)
+        // minSysCoverage = true when achieved coverage meets or exceeds required ratio
+        if (totalSystemsInLine > 0 && systemCoverage >= parameters.SystemCoverage)
         {
             minSysCoverage = true;
         }
