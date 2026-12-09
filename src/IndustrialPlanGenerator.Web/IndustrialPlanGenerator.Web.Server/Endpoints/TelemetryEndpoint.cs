@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using IndustrialPlanGenerator.Web.Server.Auth;
 using System.Security.Claims;
+using IndustrialPlanGenerator.Domain.Enums;
 using IndustrialPlanGenerator.Services.Contracts.TaskBank;
 using IndustrialPlanGenerator.Services.Contracts.Telemetry;
 
@@ -56,12 +57,29 @@ public static class TelemetryEndpoints
     /// <summary>
     /// Obtener agregados de los sensores
     /// </summary>
-    /// <param name="parameters"> parametros de los agregados</param>
+    /// <param name="id"> id del sensor</param>
+    /// <param name="name"> nombre del sensor</param>
+    /// <param name="lineId"> id de la linea</param>
+    /// <param name="start"> Tiempo de inicio del muestreo (ISO 8601)</param>
+    /// <param name="finish"> Tiempo final del muestreo (ISO 8601)</param>
+    /// <param name="granularity"> granularidad (hour, day, week, month)</param>
+    /// <param name="type"> tipo de sensor (opcional)</param>
     /// <param name="user"> usuario</param>
     /// <param name="service"> servicio de Telemetria</param>
     /// <returns></returns>
-    private static async Task<Results<Ok<TelemetryAggregatesInfoDto>, UnauthorizedHttpResult>> GetTelemetryAggregates(TelemetryAggregateParamsDto parameters, ClaimsPrincipal user, ITelemetryService service)
+    private static async Task<Results<Ok<TelemetryAggregatesInfoDto>, UnauthorizedHttpResult>> GetTelemetryAggregates(
+        Guid id, string name, Guid lineId, DateTime start, DateTime finish, 
+        string granularity, SensorType? type, ClaimsPrincipal user, ITelemetryService service)
     {
+        // Parse granularity
+        var gran = new TelemetryGranularity(
+            hour: granularity?.Equals("hour", StringComparison.OrdinalIgnoreCase) ?? false,
+            day: granularity?.Equals("day", StringComparison.OrdinalIgnoreCase) ?? false,
+            week: granularity?.Equals("week", StringComparison.OrdinalIgnoreCase) ?? false,
+            month: granularity?.Equals("month", StringComparison.OrdinalIgnoreCase) ?? false
+        );
+
+        var parameters = new TelemetryAggregateParamsDto(id, name, lineId, start, finish, gran, type);
         var (Informacion, Unauthorized) = await service.GetTelemetryAggregates(parameters, user);
         
         if(Unauthorized)
