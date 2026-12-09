@@ -185,11 +185,11 @@ public static class ReportEndpoints
     /// <summary>
     /// Compare plans in diferents lines (if is only 1 ids show information of that plan)
     /// </summary>
-    /// <param name="lineaIds"> a list of line ids to compare</param>
+    /// <param name="lineaIds"> comma-separated list of line ids to compare</param>
     /// <param name="user"> user info</param>
     /// <param name="service"> Interface that implement the logic of Report</param>
     /// <returns> HTTP Results: Ok(With the report), Unauthorized (if tech was not found or try to get the report in a unauthorized line) </returns>
-    private static async Task<Results<Ok<List<ReportComparativaPlanDto>>, UnauthorizedHttpResult>> GetComparationInLines(List<Guid> lineaIds, ClaimsPrincipal user, IReportService service)
+    private static async Task<Results<Ok<List<ReportComparativaPlanDto>>, UnauthorizedHttpResult>> GetComparationInLines(string lineaIds, ClaimsPrincipal user, IReportService service)
     {
         var userIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value
         ?? user.FindFirst("sub")?.Value;
@@ -201,7 +201,15 @@ public static class ReportEndpoints
 
         ReportUserInfoDto userInfo= new ReportUserInfoDto(user.IsInRole(Policies.Technician),userId);
 
-        var (report, techNoAuth) = await service.GetPlansinLines(lineaIds, userInfo);
+        // Parse comma-separated line IDs
+        var lineaIdsList = string.IsNullOrWhiteSpace(lineaIds) 
+            ? new List<Guid>() 
+            : lineaIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(id => Guid.TryParse(id, out var guid) ? guid : Guid.Empty)
+                .Where(g => g != Guid.Empty)
+                .ToList();
+
+        var (report, techNoAuth) = await service.GetPlansinLines(lineaIdsList, userInfo);
         
         if (techNoAuth)
         {
