@@ -40,6 +40,13 @@ public static class DependencyInjection
         services.AddScoped<ISensorService, SensorService>();
         services.AddScoped<ICatalogService, CatalogService>();
         services.AddScoped<IEquipmentStatusService, EquipmentStatusService>();
+        
+        // Plan generation strategies
+        services.AddScoped<ISelectionTask, SelectionbyTypeAndCoverage>();
+        services.AddScoped<ISelectionTask, SelectbyCriticality>();
+        services.AddScoped<SelectFactory>();
+        services.AddScoped<ISelectFactory, SelectFactory>();
+        
         services.AddScoped<IPlansService, PlansService>();
         services.AddScoped<IAssigPlans, AssignationService>();
         services.AddScoped<IPlanExecutionService, PlanExecutionService>();
