@@ -47,13 +47,11 @@ public class AssignationServiceStub : IAssigPlans
 
         PlanAssignment assignment = new PlanAssignment
         {
-            Id = Guid.CreateVersion7(),
+            Id = Guid.Empty,
             PlanId = plan.Id,
             OperatorId = op.Id,
             AssignmentDate = DateOnly.FromDateTime(DateTime.UtcNow),
             IsDeleted = false,
-            MaintenancePlan = plan,
-            Operator = op,
             TaskExecutions = new List<TaskExecution>()
         };
         

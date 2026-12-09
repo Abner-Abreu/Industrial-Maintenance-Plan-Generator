@@ -3,13 +3,20 @@ using IndustrialPlanGenerator.Web.Client.Services;
 using IndustrialPlanGenerator.Web.Client.Services.CatalogsService;
 using IndustrialPlanGenerator.Web.Client.Services.EquipmentMonitoringService;
 using IndustrialPlanGenerator.Web.Client.Services.LinesManagementService;
+using IndustrialPlanGenerator.Web.Client.Services.UserAdminService;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
 
-builder.Services.AddScoped(sp =>
-    new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
+builder.Services.AddScoped<AuthMessageHandler>();
+
+builder.Services.AddScoped(sp => 
+{
+    var handler = sp.GetRequiredService<AuthMessageHandler>();
+    handler.InnerHandler = new HttpClientHandler();
+    return new HttpClient(handler) { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) };
+});
 
 builder.Services.AddBlazoredLocalStorage();
 builder.Services.AddAuthorizationCore();
@@ -32,5 +39,7 @@ builder.Services.AddScoped<IEquipmentMonitoringService, EquipmentMonitoringServi
 builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 
 builder.Services.AddScoped<AuthService>();
+
+builder.Services.AddScoped<IUserAdminService, UserAdminService>();
 
 await builder.Build().RunAsync();

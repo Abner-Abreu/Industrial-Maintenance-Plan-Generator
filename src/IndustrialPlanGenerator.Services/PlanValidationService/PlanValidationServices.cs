@@ -52,15 +52,13 @@ public class PlanValidationServicesStub : IPlanValidationService
 
         PlanValidation validation = new PlanValidation
         {
-            Id =  Guid.CreateVersion7(),
+            Id = Guid.Empty,
             MaintenancePlanId = planId,
             PlantManagerId = userInfo.techId,
             ValidationDate = DateOnly.FromDateTime(DateTime.UtcNow),
             Observations = string.IsNullOrEmpty(validationInfo.Comments) ? string.Empty : validationInfo.Comments,
             Result = validationInfo.Result,
-            NewPlanRequired = validationInfo.NewPlanRequest,
-            MaintenancePlan = plan,
-            PlantManager = (await plantManagerRepository.GetByIdAsync(userInfo.techId))!,
+            NewPlanRequired = validationInfo.NewPlanRequest
         };
 
         plan.PlanValidations.Add(validation);

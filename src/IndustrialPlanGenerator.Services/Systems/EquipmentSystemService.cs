@@ -49,13 +49,12 @@ public sealed class EquipmentSystemService(
 
         var system = new EquipmentSystem
         {
-            Id = Guid.CreateVersion7(),
+            Id = Guid.Empty,
             Name = name,
             Description = description,
             // El estado inicial lo decide el servidor; luego se cambia con EST-3.
             OperativeState = EquipmentStates.Operational,
             LineId = line.Id,
-            ProductionLine = line,
             Sensors = [],
             MaintenanceTasks = []
         };

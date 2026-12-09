@@ -110,7 +110,6 @@ public sealed class UserService(
                     Id = user.Id,
                     Age = request.Age!.Value,
                     ShiftId = shift!.Id,
-                    Shift = shift,
                     Lines = new List<OperatorLine>(),
                     Plans = new List<PlanAssignment>(),
                     ReinspectionRequests = new List<ReinspectionRequest>()
@@ -169,7 +168,6 @@ public sealed class UserService(
                     ?? throw new EntityNotFoundException(typeof(Operator), id);
                 op.Age = request.Age!.Value;
                 op.ShiftId = shift.Id;
-                op.Shift = shift;
                 break;
         }
 
@@ -273,9 +271,7 @@ public sealed class UserService(
             {
                 TechnicianId = technician.Id,
                 LineId = lineId,
-                Permission = permission,
-                Technician = technician,
-                Line = lines[lineId]
+                Permission = permission
             });
         }
 
@@ -319,9 +315,7 @@ public sealed class UserService(
             op.Lines.Add(new OperatorLine
             {
                 OperatorId = op.Id,
-                LineId = lineId,
-                Operator = op,
-                Line = lines[lineId]
+                LineId = lineId
             });
         }
 

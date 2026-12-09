@@ -36,7 +36,7 @@ public sealed class CatalogService(IUnitOfWork uow) : ICatalogService
 
         var shift = new Shift
         {
-            Id = Guid.CreateVersion7(),
+            Id = Guid.Empty,
             Name = name,
             Schedule = schedule,
             Operators = []

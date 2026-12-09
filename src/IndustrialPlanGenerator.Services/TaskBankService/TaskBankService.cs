@@ -110,7 +110,7 @@ public class TaskBankServiceStub : ITaskBankService
 
         MaintenanceTask newTask = new MaintenanceTask
         {
-            Id = Guid.CreateVersion7(),
+            Id = Guid.Empty,
             Description = taskinfo.Description.Normalize(),
             SystemId = taskinfo.SystemId,
             Criticality = taskinfo.Criticality,
@@ -118,8 +118,6 @@ public class TaskBankServiceStub : ITaskBankService
             CreationDate = DateOnly.FromDateTime(DateTime.UtcNow),
             Status = TaskStatus.Active,
             Type = taskinfo.Type,
-            EquipmentSystem = system,
-            Technician = technician,
             PlanTasks = new List<PlanTask>(),
             TaskExecutions = new List<TaskExecution>()
         };
