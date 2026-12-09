@@ -1,9 +1,7 @@
 @page "/task-bank"
-@using IndustrialPlanGenerator.Services.Contracts.Lines
-@using IndustrialPlanGenerator.Services.Contracts.TaskBank
-@using ITaskBankService = IndustrialPlanGenerator.Web.Client.Services.TaskBankService.ITaskBankService
 @attribute [Authorize(Roles = "Administrator,Technician")]
 @implements IDisposable
+@rendermode InteractiveWebAssembly
 @inject ITaskBankService TaskBankService
 
 <PageTitle>Task bank</PageTitle>
@@ -13,6 +11,7 @@
 <section class="split-panel task-panel">
     <div class="task-filters">
         <div>
+            <label class="form-label" for="filter-line">Production line</label>
             <select id="filter-line" class="form-select" disabled="@_loadingOptions"
                     @bind="_lineId" @bind:after="OnLineChangedAsync">
                 <option value="">All lines</option>
@@ -23,6 +22,7 @@
             </select>
         </div>
         <div>
+            <label class="form-label" for="filter-system">System / equipment</label>
             <select id="filter-system" class="form-select" disabled="@_loadingOptions"
                     @bind="_systemId" @bind:after="LoadTasksAsync">
                 <option value="">All systems</option>
@@ -35,6 +35,7 @@
             </select>
         </div>
         <div>
+            <label class="form-label" for="filter-type">Maintenance type</label>
             <select id="filter-type" class="form-select" disabled="@_loadingOptions"
                     @bind="_type" @bind:after="LoadTasksAsync">
                 <option value="">All types</option>
@@ -45,6 +46,7 @@
             </select>
         </div>
         <div>
+            <label class="form-label" for="filter-criticality">Criticality</label>
             <select id="filter-criticality" class="form-select" disabled="@_loadingOptions"
                     @bind="_criticality" @bind:after="LoadTasksAsync">
                 <option value="">All levels</option>
@@ -102,10 +104,18 @@
         }
         else
         {
-            <button type="button" class="action-button">Add task</button>
+            <button type="button" class="action-button" @onclick="OpenCreateDialog">Add task</button>
         }
     </footer>
 </section>
+
+@if (_showCreateDialog)
+{
+    <TaskBankCreate Busy="_creating"
+                      ErrorMessage="@_createError"
+                      OnAccept="CreateTaskAsync"
+                      OnCancel="CloseCreateDialog" />
+}
 
 @code {
     private readonly CancellationTokenSource _cts = new();
@@ -114,6 +124,10 @@
     [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
 
     private bool _isAdministrator;
+
+    private bool _showCreateDialog;
+    private bool _creating;
+    private string? _createError;
 
     // System ID -> names to show. TaskDto only carries the system ID.
     private readonly Dictionary<Guid, SystemLocation> _systems = new();
@@ -196,6 +210,61 @@
             request.Dispose();
         }
     }
+
+    private void OpenCreateDialog()
+    {
+        _createError = null;
+        _showCreateDialog = true;
+    }
+
+    private void CloseCreateDialog() => _showCreateDialog = false;
+
+    private async Task CreateTaskAsync(TaskCreateDto request)
+    {
+        _creating = true;
+        _createError = null;
+
+        try
+        {
+            var result = await TaskBankService.CreateTaskAsync(request, _cts.Token);
+
+            if (result.Status == CreateTaskStatus.Duplicate)
+            {
+                // Keep the dialog open so the technician can change the data.
+                _createError = "An equal task already exists in the bank.";
+                return;
+            }
+
+            _showCreateDialog = false;
+        }
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            _createError = GetCreateErrorMessage(ex);
+            return;
+        }
+        finally
+        {
+            _creating = false;
+        }
+
+        await LoadTasksAsync();
+    }
+
+    private static string GetCreateErrorMessage(Exception ex) =>
+        ex is HttpRequestException http
+            ? http.StatusCode switch
+            {
+                null => "Could not connect to the server.",
+                System.Net.HttpStatusCode.BadRequest => "The task data is not valid.",
+                System.Net.HttpStatusCode.Unauthorized => "You do not have access or your session is not valid.",
+                System.Net.HttpStatusCode.Forbidden => "You do not have permission to add tasks.",
+                _ => "The task could not be created."
+            }
+            : "The server took too long to respond.";
 
     private Task OnLineChangedAsync()
     {
