@@ -109,9 +109,11 @@
     private readonly List<NavItem> _navItems =
     [
         new("Main", "", typeof(HouseIcon), [], NavLinkMatch.All),
+        new("Admin", "admin", typeof(UserCogIcon), [ClientRolesManagement.Administrator]),
         new("Lines Management", "lines", typeof(FactoryIcon), [ClientRolesManagement.Administrator]),
         new("Catalogs", "catalogs", typeof(ListCheckIcon), [ClientRolesManagement.Administrator]),
-        new("Task Bank", "task-bank", typeof(ListTodoIcon), [ClientRolesManagement.Administrator, ClientRolesManagement.Technician])
+        new("Task Bank", "task-bank", typeof(ListTodoIcon), [ClientRolesManagement.Administrator, ClientRolesManagement.Technician]),
+        new("Monitoring", "monitoring", typeof(GraphHubIcon), [ClientRolesManagement.Line, ClientRolesManagement.Operator])
     ];
 
     private string _userName = "Guest";

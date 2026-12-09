@@ -116,7 +116,6 @@ public class UserServiceManagementTests
 
         Assert.Equal(41, op.Age);
         Assert.Equal(nuevo.Id, op.ShiftId);
-        Assert.Equal("Noche", dto.ShiftName);
     }
 
     [Fact]

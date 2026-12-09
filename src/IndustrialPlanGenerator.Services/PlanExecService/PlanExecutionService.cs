@@ -108,14 +108,12 @@ public class PlanExecutionServiceStub : IPlanExecService
 
         TaskExecution execution = new TaskExecution
         {
-            Id = Guid.CreateVersion7(),
+            Id = Guid.Empty,
             TaskId = execinfo.taskId,
             AssignmentId = assignationId,
             Date = DateOnly.FromDateTime(DateTime.UtcNow),
             Observations = execinfo.comments,
             Completed = execinfo.fulfilled,
-            PlanAssignment = assignment,
-            MaintenanceTask = task,
             ReinspectionRequests = new List<ReinspectionRequest>()
         };
 

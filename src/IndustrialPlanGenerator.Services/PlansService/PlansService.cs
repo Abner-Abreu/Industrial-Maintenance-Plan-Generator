@@ -112,7 +112,7 @@ public class PlansServiceStub : IPlansService
         criterias.Analize(sortedTasks, planPrev.parameters);
 
         // Create a new Plan
-        Guid newPlanId = Guid.CreateVersion7();     // Plan Id
+        Guid newPlanId = Guid.Empty;     // Plan Id - DB will generate
 
         MaintenancePlan newPlan = new MaintenancePlan
         {
@@ -122,20 +122,17 @@ public class PlansServiceStub : IPlansService
             CreationDate = DateOnly.FromDateTime(DateTime.UtcNow),
             Status = PlanStatus.Generated,
             AllCriteriaMet = criterias.insuficientTasks && criterias.minCriticality && criterias.minSysCoverage,
-            Line = (await lineRepository.GetByIdAsync(planPrev.lineId))!,
-            Technician = userTech,
             PlanParameters = new PlanParameters
             {
-                Id = Guid.CreateVersion7(),
+                Id = Guid.Empty,
                 PlanId = newPlanId,
                 PreventiveProportion = criterias.typeCounter[MaintenanceType.Preventive] / criterias.totalTasks * 100,
                 CorrectiveProportion = criterias.typeCounter[MaintenanceType.Corrective] / criterias.totalTasks * 100,
                 PredictiveProportion = criterias.typeCounter[MaintenanceType.Predictive] / criterias.totalTasks * 100,
                 TotalTasks = criterias.totalTasks,
-                SystemCoverage = criterias.systemCoverage,
-                MaintenancePlan = null!      // Temporaly null (need the plan to create the instance)
+                SystemCoverage = criterias.systemCoverage
             },
-            PlanTasks = null!,               // Temporaly null (need the plan to create the instance)
+            PlanTasks = new List<PlanTask>(),
             PlanValidations = new List<PlanValidation>(),
             PlanAssignments = new List<PlanAssignment>()
         };
@@ -149,15 +146,12 @@ public class PlansServiceStub : IPlansService
             {
                 PlanId = newPlanId,
                 TaskId = task.Id,
-                Order = counter,
-                MaintenancePlan = newPlan,
-                MaintenanceTask = task
+                Order = counter
             };
             planTasks.Add(planTask);
             counter++;
         }
 
-        newPlan.PlanParameters.MaintenancePlan = newPlan;
         newPlan.PlanTasks = planTasks;
 
         await planRepository.AddAsync(newPlan);

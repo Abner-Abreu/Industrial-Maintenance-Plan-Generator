@@ -49,17 +49,14 @@ public class ReinspectionServiceStub : IReinspectionService
 
         ReinspectionRequest reinspection = new ReinspectionRequest
         {
-            Id = Guid.CreateVersion7(),
+            Id = Guid.Empty,
             ExecutionId = data.execution.executionId,
             OperatorId = userId,
             SupportTechnicianId = data.techId,
             RequestDate = DateOnly.FromDateTime(DateTime.UtcNow),
             Status = ReinspectionStatus.Pending,
             ManualResult = null,
-            ResultDate = null,
-            TaskExecution = execution,
-            Operator = (await operatorRepository.GetByIdAsync(userId))!,
-            Technician = data.techId is Guid technicianId? await technicianRepository.GetByIdAsync(technicianId) : null      // ???? can be null
+            ResultDate = null
         };
 
         await reinspectionRepository.AddAsync(reinspection);
