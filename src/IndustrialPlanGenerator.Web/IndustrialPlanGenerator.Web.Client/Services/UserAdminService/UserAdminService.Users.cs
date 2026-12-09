@@ -39,7 +39,7 @@ public sealed partial class UserAdminService
                 return ServiceResult<PagedResult<UserSummaryDto>>.Success(data!);
             }
 
-            return await HandleErrorAsync<PagedResult<UserSummaryDto>>(response);
+            return await ApiError.HandleAsync<PagedResult<UserSummaryDto>>(response);
         }
         catch (Exception ex)
         {
@@ -62,7 +62,7 @@ public sealed partial class UserAdminService
                 return ServiceResult<UserDetailDto>.Success(data!);
             }
 
-            return await HandleErrorAsync<UserDetailDto>(response);
+            return await ApiError.HandleAsync<UserDetailDto>(response);
         }
         catch (Exception ex)
         {
@@ -85,7 +85,7 @@ public sealed partial class UserAdminService
                 return ServiceResult<UserDetailDto>.Success(data!);
             }
 
-            return await HandleErrorAsync<UserDetailDto>(response);
+            return await ApiError.HandleAsync<UserDetailDto>(response);
         }
         catch (Exception ex)
         {
@@ -108,7 +108,7 @@ public sealed partial class UserAdminService
                 return ServiceResult<UserDetailDto>.Success(data!);
             }
 
-            return await HandleErrorAsync<UserDetailDto>(response);
+            return await ApiError.HandleAsync<UserDetailDto>(response);
         }
         catch (Exception ex)
         {
@@ -128,7 +128,7 @@ public sealed partial class UserAdminService
             if (response.IsSuccessStatusCode)
                 return ServiceResult<bool>.Success(true);
 
-            return await HandleErrorAsync<bool>(response);
+            return await ApiError.HandleAsync<bool>(response);
         }
         catch (Exception ex)
         {
@@ -146,7 +146,7 @@ public sealed partial class UserAdminService
             var response = await http.PutAsJsonAsync($"/api/users/{id}/technician-lines", request);
             return response.IsSuccessStatusCode
                 ? ServiceResult<bool>.Success(true)
-                : await HandleErrorAsync<bool>(response);
+                : await ApiError.HandleAsync<bool>(response);
         }
         catch (Exception ex)
         {
@@ -164,7 +164,7 @@ public sealed partial class UserAdminService
             var response = await http.PutAsJsonAsync($"/api/users/{id}/operator-lines", request);
             return response.IsSuccessStatusCode
                 ? ServiceResult<bool>.Success(true)
-                : await HandleErrorAsync<bool>(response);
+                : await ApiError.HandleAsync<bool>(response);
         }
         catch (Exception ex)
         {

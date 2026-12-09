@@ -24,7 +24,7 @@ public sealed partial class UserAdminService
                 return ServiceResult<List<ShiftDto>>.Success(data!);
             }
 
-            return await HandleErrorAsync<List<ShiftDto>>(response);
+            return await ApiError.HandleAsync<List<ShiftDto>>(response);
         }
         catch (Exception ex)
         {

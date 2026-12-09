@@ -6,6 +6,6 @@ namespace IndustrialPlanGenerator.Web.Client.Services.UserAdminService;
 /// users (UserAdminService.Users.cs), lines (UserAdminService.Lines.cs) and
 /// catalogs (UserAdminService.Catalogs.cs).
 /// </summary>
-public sealed partial class UserAdminService(HttpClient http) : ApiServiceBase, IUserAdminService
+public sealed partial class UserAdminService(HttpClient http) : IUserAdminService
 {
 }
