@@ -1,0 +1,81 @@
+@implements IDisposable
+@inject IEquipmentMonitoringService MonitoringService
+
+<div class="confirm-overlay" @onclick="CloseAsync">
+    <div class="confirm-dialog chart-dialog"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="chart-title"
+         tabindex="-1"
+         @ref="_dialog"
+         @onclick:stopPropagation="true"
+         @onkeydown="OnKeyDownAsync">
+
+        <div class="chart-header">
+            <h3 id="chart-title" class="chart-title">@Sensor.Type · @EquipmentName</h3>
+            <button type="button" class="icon-button" title="Close" aria-label="Close" @onclick="CloseAsync">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+            </button>
+        </div>
+
+        <div class="chart-controls">
+            <label for="period-select" class="form-label">Period</label>
+            <select id="period-select" class="form-control period-select"
+                    value="@_period" @onchange="OnPeriodChangedAsync">
+                @foreach (var option in Options)
+                {
+                    <option value="@option.Period">@option.Label</option>
+                }
+            </select>
+            <span class="chart-hint">Smaller periods give more detailed data. Times are in UTC.</span>
+        </div>
+
+        <div class="chart-body" aria-busy="@_isLoading">
+            @if (_isLoading)
+            {
+                <div class="state-message" role="status">
+                    <span class="spinner" aria-hidden="true"></span>
+                    <span>Loading telemetry…</span>
+                </div>
+            }
+            else if (_error is not null)
+            {
+                <div class="state-message state-error" role="alert">
+                    <span>@_error</span>
+                    <button type="button" class="action-button secondary" @onclick="LoadAsync">Retry</button>
+                </div>
+            }
+            else if (!_hasData)
+            {
+                <div class="state-message">
+                    <span>There are no readings for this sensor in the selected range.</span>
+                </div>
+            }
+            else
+            {
+                <div class="chart-frame">
+                    <svg class="chart" viewBox="0 0 @Width @Height" role="img"
+                         aria-label="Minimum, maximum and average per period for @Sensor.Type">
+                        @_svgContent
+                    </svg>
+                </div>
+
+                <div class="chart-legend">
+                    <span class="legend-item"><span class="swatch swatch-band" aria-hidden="true"></span>Minimum to maximum</span>
+                    <span class="legend-item"><span class="swatch swatch-line" aria-hidden="true"></span>Average</span>
+                    <span class="legend-item"><span class="swatch swatch-gap" aria-hidden="true"></span>No readings</span>
+                </div>
+
+                <dl class="chart-summary">
+                    <div><dt>Minimum</dt><dd>@F(_overallMin)@UnitSuffix</dd></div>
+                    <div><dt>Maximum</dt><dd>@F(_overallMax)@UnitSuffix</dd></div>
+                    <div><dt>Average</dt><dd>@F(_overallAvg)@UnitSuffix</dd></div>
+                    <div><dt>Readings</dt><dd>@_totalReadings</dd></div>
+                </dl>
+            }
+        </div>
+    </div>
+</div>
