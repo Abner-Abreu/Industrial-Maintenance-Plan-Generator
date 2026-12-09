@@ -1,7 +1,7 @@
 using System.Security.Claims;
 using IndustrialPlanGenerator.Services.Contracts.PlanExec;
 
-public interface IPlanExecService
+public interface IPlanExecutionService
 {
     /// <summary>
     /// Get the progress of the user's assignation 
@@ -18,7 +18,7 @@ public interface IPlanExecService
     /// <param name="id"> assignation's id</param>
     /// <param name="userInfo"> user's Info</param>
     /// <returns> get the progres of the assignation, boolean notFoun (if assignation wasn't found)</returns>
-    Task<(List<PlanExecutionsDto> executions, bool notFound, bool unauthorized)> GetExecutionbyId(Guid id, ExecUserInfo userInfo);
+    Task<(List<PlanExecutionsDto> executions, bool notFound, bool unauthorized)> GetExecutionById(Guid id, ExecUserInfo userInfo);
 
 
     /// <summary>

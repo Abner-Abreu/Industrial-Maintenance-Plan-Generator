@@ -41,7 +41,7 @@ public class TaskExecutionRepository : ITaskExecutionRepository
             .AnyAsync(t => t.Id == executionId && !t.Completed, ct);
     }
 
-    public async Task<IReadOnlyList<TaskExecution>> GetbyLine(Guid lineId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<TaskExecution>> GetByLineAsync(Guid lineId, CancellationToken ct = default)
     {
         return await _context.TaskExecutions
             .Where(t => t.PlanAssignment.MaintenancePlan.LineId == lineId)

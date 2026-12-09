@@ -1,55 +1,41 @@
 using IndustrialPlanGenerator.Domain.Entities;
 using IndustrialPlanGenerator.Domain.Enums;
-using IndustrialPlanGenerator.Domain.Repositories;
 using IndustrialPlanGenerator.Services.Contracts.Reinspection;
-using System.Security.Claims;
+using IndustrialPlanGenerator.Domain.Persistence;
 
-public class ReinspectionServiceStub : IReinspectionService
+namespace IndustrialPlanGenerator.Services.Reinspection;
+
+/// <inheritdoc cref="IReinspectionService"/>
+public sealed class ReinspectionService(
+    IUnitOfWork uow) : IReinspectionService
 {
-    IReinspectionRequestRepository reinspectionRepository;
-    ITaskExecutionRepository executionRepository;
-    ITechnicianRepository technicianRepository;
-    IMaintenanceTaskRepository taskRepository;
-    IOperatorRepository operatorRepository;
-
-
-    public ReinspectionServiceStub(IReinspectionRequestRepository reinspectionRepository, ITaskExecutionRepository executionRepository, ITechnicianRepository technicianRepository, IMaintenanceTaskRepository taskRepository, IOperatorRepository operatorRepository)
-    {
-        this.reinspectionRepository = reinspectionRepository;
-        this.executionRepository = executionRepository;
-        this.technicianRepository = technicianRepository;
-        this.taskRepository = taskRepository;
-        this.operatorRepository = operatorRepository;
-    }
-
-
     public async Task<(ReinspectionDto? reinspection, bool notBelongExec, bool TechUnauthorize, bool NotFound)> GenerateReinspection(ReinspectionCreateDto data, Guid userId)
     {
-        TaskExecution? execution = await executionRepository.GetByIdAsync(data.execution.executionId);
-        MaintenanceTask? task = await taskRepository.GetByIdAsync(data.execution.taskId);
+        var execution = await uow.TaskExecutions.GetByIdAsync(data.execution.executionId);
+        var task = await uow.Tasks.GetByIdAsync(data.execution.taskId);
 
-        if(execution == null || task == null)
+        if (execution == null || task == null)
         {
             return (null, false, false, true);
         }
 
-        if(execution.PlanAssignment.OperatorId != userId)
+        if (execution.PlanAssignment.OperatorId != userId)
         {
             return (null, true, false, false);
         }
 
-        if(data.techId is Guid techId)
+        if (data.techId is Guid techId)
         {
-            Technician? technician = await technicianRepository.GetByIdAsync(techId);
-            if(technician != null && technician.Lines.Where(l => l.LineId == task.EquipmentSystem.LineId).Any(l => l.Permission != TechnicianPermission.Validate))
+            var technician = await uow.Technicians.GetByIdAsync(techId);
+            if (technician != null && technician.Lines.Where(l => l.LineId == task.EquipmentSystem.LineId).Any(l => l.Permission != TechnicianPermission.Validate))
             {
                 return (null, false, true, false);
             }
         }
 
-        ReinspectionRequest reinspection = new ReinspectionRequest
+        var reinspection = new ReinspectionRequest
         {
-            Id = Guid.Empty,
+            Id = Guid.CreateVersion7(),
             ExecutionId = data.execution.executionId,
             OperatorId = userId,
             SupportTechnicianId = data.techId,
@@ -59,66 +45,69 @@ public class ReinspectionServiceStub : IReinspectionService
             ResultDate = null
         };
 
-        await reinspectionRepository.AddAsync(reinspection);
-        ReinspectionExecDto execDto = new ReinspectionExecDto(reinspection.TaskExecution.Id, reinspection.TaskExecution.TaskId, reinspection.TaskExecution.Observations);
-        ReinspectionDto reinspectionDto = new ReinspectionDto(reinspection.Id, execDto, data.techId, reinspection.RequestDate, reinspection.Status, reinspection.ManualResult);
+        await uow.ReinspectionRequests.AddAsync(reinspection);
+        await uow.SaveChangesAsync();
+
+        var execDto = new ReinspectionExecDto(reinspection.TaskExecution.Id, reinspection.TaskExecution.TaskId, reinspection.TaskExecution.Observations);
+        var reinspectionDto = new ReinspectionDto(reinspection.Id, execDto, data.techId, reinspection.RequestDate, reinspection.Status, reinspection.ManualResult);
         return (reinspectionDto, false, false, false);
     }
 
     public async Task<List<ReinspectionDto>> GetReinspections(ReinspectionUserInfo userInfo, ReinspectionFilterDto filter)
     {
-        List<ReinspectionDto> reinspectionDtos= new List<ReinspectionDto>();
-        List<ReinspectionRequest> filteredReinsp = (await reinspectionRepository.FindAsync(filter.LineId, filter.OperatorId, filter.TechId, filter.Status)).ToList();
+        var filteredReinsp = (await uow.ReinspectionRequests.FindAsync(filter.LineId, filter.OperatorId, filter.TechId, filter.Status)).ToList();
 
         if (userInfo.isOperator)
         {
             return filteredReinsp
-            .Where(r => r.OperatorId == userInfo.userId)
-            .Select(r => new ReinspectionDto(
-                r.Id,
-                new ReinspectionExecDto(r.TaskExecution.Id, r.TaskExecution.TaskId, r.TaskExecution.Observations),
-                r.SupportTechnicianId
-                ,r.RequestDate,
-                r.Status,
-                r.ManualResult)).ToList();
+                .Where(r => r.OperatorId == userInfo.userId)
+                .Select(r => new ReinspectionDto(
+                    r.Id,
+                    new ReinspectionExecDto(r.TaskExecution.Id, r.TaskExecution.TaskId, r.TaskExecution.Observations),
+                    r.SupportTechnicianId,
+                    r.RequestDate,
+                    r.Status,
+                    r.ManualResult)).ToList();
         }
         else if (userInfo.isTech)
         {
-            Technician technician = (await technicianRepository.GetByIdAsync(userInfo.userId))!;
+            var technician = await uow.Technicians.GetByIdAsync(userInfo.userId);
+            if (technician == null) return new List<ReinspectionDto>();
+            
             return filteredReinsp
-            .Where(r => technician.Lines.Select(l => l.LineId).Contains(r.TaskExecution.PlanAssignment.MaintenancePlan.LineId))
-            .Select(r => new ReinspectionDto(
-                r.Id,
-                new ReinspectionExecDto(r.TaskExecution.Id, r.TaskExecution.TaskId, r.TaskExecution.Observations),
-                r.SupportTechnicianId
-                ,r.RequestDate,
-                r.Status,
-                r.ManualResult)).ToList();
+                .Where(r => technician.Lines.Select(l => l.LineId).Contains(r.TaskExecution.PlanAssignment.MaintenancePlan.LineId))
+                .Select(r => new ReinspectionDto(
+                    r.Id,
+                    new ReinspectionExecDto(r.TaskExecution.Id, r.TaskExecution.TaskId, r.TaskExecution.Observations),
+                    r.SupportTechnicianId,
+                    r.RequestDate,
+                    r.Status,
+                    r.ManualResult)).ToList();
         }
         else
         {
             return filteredReinsp
-            .Select(r => new ReinspectionDto(
-                r.Id,
-                new ReinspectionExecDto(r.TaskExecution.Id, r.TaskExecution.TaskId, r.TaskExecution.Observations),
-                r.SupportTechnicianId
-                ,r.RequestDate,
-                r.Status,
-                r.ManualResult)).ToList();
+                .Select(r => new ReinspectionDto(
+                    r.Id,
+                    new ReinspectionExecDto(r.TaskExecution.Id, r.TaskExecution.TaskId, r.TaskExecution.Observations),
+                    r.SupportTechnicianId,
+                    r.RequestDate,
+                    r.Status,
+                    r.ManualResult)).ToList();
         }
     }
 
     public async Task<(ReinspectionDto? reinspection, bool notFound, bool Unauthorized)> GetReinspectionsbyId(Guid id, ReinspectionUserInfo userInfo)
     {
-        ReinspectionRequest? reinspection = await reinspectionRepository.GetByIdAsync(id);
+        var reinspection = await uow.ReinspectionRequests.GetByIdAsync(id);
 
-        if(reinspection == null)
+        if (reinspection == null)
         {
             return (null, true, false);
         }
 
-        ReinspectionDto reinspectionDto = new ReinspectionDto(reinspection.Id,
-            new ReinspectionExecDto(reinspection.TaskExecution.Id,reinspection.TaskExecution.TaskId,reinspection.TaskExecution.Observations),
+        var reinspectionDto = new ReinspectionDto(reinspection.Id,
+            new ReinspectionExecDto(reinspection.TaskExecution.Id, reinspection.TaskExecution.TaskId, reinspection.TaskExecution.Observations),
             reinspection.SupportTechnicianId,
             reinspection.RequestDate,
             reinspection.Status,
@@ -126,7 +115,7 @@ public class ReinspectionServiceStub : IReinspectionService
 
         if (userInfo.isOperator)
         {
-            if(reinspection.OperatorId != userInfo.userId)
+            if (reinspection.OperatorId != userInfo.userId)
             {
                 return (null, false, true);
             }
@@ -134,7 +123,8 @@ public class ReinspectionServiceStub : IReinspectionService
         }
         else if (userInfo.isTech)
         {
-            if(! await technicianRepository.IsAuthorizedInLineAsync(userInfo.userId, reinspection.TaskExecution.PlanAssignment.MaintenancePlan.LineId, TechnicianPermission.Validate))
+            var lineId = reinspection.TaskExecution.PlanAssignment.MaintenancePlan.LineId;
+            if (!await uow.Technicians.IsAuthorizedInLineAsync(userInfo.userId, lineId, TechnicianPermission.Validate))
             {
                 return (null, false, true);
             }
@@ -149,20 +139,20 @@ public class ReinspectionServiceStub : IReinspectionService
 
     public async Task<(bool notFound, bool Unauthorized)> PutReinspectionResult(Guid id, ReinspectionUserInfo userInfo, ReinspectionResultDto result)
     {
-        ReinspectionRequest? reinspection = await reinspectionRepository.GetByIdAsync(id);
+        var reinspection = await uow.ReinspectionRequests.GetByIdAsync(id);
 
-        if(reinspection == null)
+        if (reinspection == null)
         {
             return (true, false);
         }
 
-        Guid lineId = reinspection.TaskExecution.PlanAssignment.MaintenancePlan.LineId;
+        var lineId = reinspection.TaskExecution.PlanAssignment.MaintenancePlan.LineId;
 
-        List<Technician> technicians = (await technicianRepository.GetByLineAsync(lineId))
-        .Where(t => t.Lines.Any(l => l.LineId == lineId && l.Permission == TechnicianPermission.Validate))
-        .ToList();
+        var technicians = (await uow.Technicians.GetByLineAsync(lineId))
+            .Where(t => t.Lines.Any(l => l.LineId == lineId && l.Permission == TechnicianPermission.Validate))
+            .ToList();
 
-        if(reinspection.SupportTechnicianId != null && userInfo.userId != reinspection.SupportTechnicianId)
+        if (reinspection.SupportTechnicianId != null && userInfo.userId != reinspection.SupportTechnicianId)
         {
             return (false, true);
         }
@@ -174,9 +164,11 @@ public class ReinspectionServiceStub : IReinspectionService
 
         reinspection.ManualResult = result.ManualResult;
         reinspection.ResultDate = DateOnly.FromDateTime(DateTime.UtcNow);
+        reinspection.Status = ReinspectionStatus.Completed;
 
-        reinspectionRepository.Update(reinspection);
+        uow.ReinspectionRequests.Update(reinspection);
+        await uow.SaveChangesAsync();
 
-        return (false,false);
+        return (false, false);
     }
 }

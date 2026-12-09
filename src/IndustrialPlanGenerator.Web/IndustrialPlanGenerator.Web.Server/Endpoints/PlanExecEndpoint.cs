@@ -50,7 +50,7 @@ public static class PlanExecEndpoints
     /// <param name="user"> user's info</param>
     /// <param name="service"> Interface that implement the logic of Executions</param>
     /// <returns> Http Results: Ok (List of assignation and progress), Unauthorized (if can't obtain user Id )</returns>
-    public static async Task<Results<Ok<List<ExecProgressDto>>, UnauthorizedHttpResult>> MyAssigs(Guid lineaid, ClaimsPrincipal user, IPlanExecService service)
+    public static async Task<Results<Ok<List<ExecProgressDto>>, UnauthorizedHttpResult>> MyAssigs(Guid lineaid, ClaimsPrincipal user, IPlanExecutionService service)
     {
         var userIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value
         ?? user.FindFirst("sub")?.Value;
@@ -72,7 +72,7 @@ public static class PlanExecEndpoints
     /// <param name="user"> user info</param>
     /// <param name="service"> Interface that implement the logic of Executions</param>
     /// <returns> Http Results: Ok (List of executions of this assignations), NotFound (if assignation wasn't found), Unauthorized (if can't obtain user Id)</returns>
-    public static async Task<Results<Ok<List<PlanExecutionsDto>>,NotFound, UnauthorizedHttpResult>> GetAssigbyId(Guid id, ClaimsPrincipal user, IPlanExecService service)
+    public static async Task<Results<Ok<List<PlanExecutionsDto>>,NotFound, UnauthorizedHttpResult>> GetAssigbyId(Guid id, ClaimsPrincipal user, IPlanExecutionService service)
     {
         var userIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value
         ?? user.FindFirst("sub")?.Value;
@@ -84,7 +84,7 @@ public static class PlanExecEndpoints
 
         ExecUserInfo userInfo= new ExecUserInfo(user.IsInRole(Policies.Technician), user.IsInRole(Policies.Operator), userId);
 
-        var (result, notFound, unauthorized) = await service.GetExecutionbyId(id, userInfo);
+        var (result, notFound, unauthorized) = await service.GetExecutionById(id, userInfo);
         if (notFound)
         {
             return TypedResults.NotFound();
@@ -105,7 +105,7 @@ public static class PlanExecEndpoints
     /// <param name="execinfo"> execution's information</param>
     /// <param name="service"> Interface that implement the logic of Executions</param>
     /// <returns> Http Results: Created (If teh execution was sucessfully created), UnprocessableEntity< (If the assignation wasn't active, or task is not in the plan), Conflict (if task execution was registered previusly)</returns>
-    public static async Task<Results<Created<PlanExecutionsDto>, UnprocessableEntity, Conflict>> CreateExec(Guid id, ExecCreateDto execinfo, IPlanExecService service)
+    public static async Task<Results<Created<PlanExecutionsDto>, UnprocessableEntity, Conflict>> CreateExec(Guid id, ExecCreateDto execinfo, IPlanExecutionService service)
     {
         var (result, NotAssig, NoTaskPlan, IsRegistered) = await service.CreateExecution(id, execinfo);
 

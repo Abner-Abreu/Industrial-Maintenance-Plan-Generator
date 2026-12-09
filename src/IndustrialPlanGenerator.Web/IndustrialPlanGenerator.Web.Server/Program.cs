@@ -62,6 +62,14 @@ app.MapSystemEndpoints();
 app.MapSensorEndpoints();
 app.MapCatalogEndpoints();
 app.MapEquipmentStatusEndpoints();
+app.MapPlansEndpoints();
+app.MapPlanAssigEndpoints();
+app.MapPlanExecEndpoints();
+app.MapPlanValidationEndpoints();
+app.MapReinspectionEndpoints();
+app.MapReportEndpoints();
+app.MapTaskBankEndpoints();
+app.MapTelemetryEndpoints();
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()

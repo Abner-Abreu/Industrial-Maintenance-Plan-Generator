@@ -1,43 +1,33 @@
 using IndustrialPlanGenerator.Domain.Entities;
 using IndustrialPlanGenerator.Domain.Repositories;
 using IndustrialPlanGenerator.Services.Contracts.PlanExec;
+using IndustrialPlanGenerator.Domain.Persistence;
 
-public class PlanExecutionServiceStub : IPlanExecService
+namespace IndustrialPlanGenerator.Services.PlanExecService;
+
+/// <inheritdoc cref="IPlanExecutionService"/>
+public sealed class PlanExecutionService(
+    IUnitOfWork uow) : IPlanExecutionService
 {
-    ITaskExecutionRepository executionRepository;
-    IPlanAssignmentRepository assignmentRepository;
-    ITechnicianRepository technicianRepository;
-    IMaintenanceTaskRepository taskRepository;
-
-
-    public PlanExecutionServiceStub(ITaskExecutionRepository executionRepository, IPlanAssignmentRepository assignmentRepository, ITechnicianRepository technicianRepository, IMaintenanceTaskRepository taskRepository)
+    public async Task<List<ExecProgressDto>> GetExecutionProgress(Guid? lineId, Guid userId)
     {
-        this.executionRepository = executionRepository;
-        this.assignmentRepository = assignmentRepository;
-        this.technicianRepository = technicianRepository;
-        this.taskRepository = taskRepository;
-    }
+        var myAssigs = (await uow.PlanAssignments.GetByOperatorAsync(userId)).ToList();
+        var progress = new List<ExecProgressDto>();
 
-    public async Task<List<ExecProgressDto>> GetExecutionProgress(Guid? lineid, Guid userId)
-    {
-        List<PlanAssignment> myAssigs = (await assignmentRepository.GetByOperatorAsync(userId)).ToList();
-        List<ExecProgressDto> progress = new List<ExecProgressDto>();
-
-        foreach (PlanAssignment assignment in myAssigs)
+        foreach (var assignment in myAssigs)
         {
-            if(lineid is Guid lineId && assignment.MaintenancePlan.LineId != lineId)
+            if (lineId is Guid lineIdValue && assignment.MaintenancePlan.LineId != lineIdValue)
             {
                 continue;
             }
 
-            List<TaskExecution> taskExec = (await executionRepository.GetByAssigmentAsync(assignment.Id)).ToList();
-            
-            MyAssigDto assigDto = new MyAssigDto(assignment.Id, assignment.PlanId, assignment.AssignmentDate);
-            List<PlanExecutionsDto> executions = new List<PlanExecutionsDto>();
+            var taskExec = (await uow.TaskExecutions.GetByAssigmentAsync(assignment.Id)).ToList();
+            var assigDto = new MyAssigDto(assignment.Id, assignment.PlanId, assignment.AssignmentDate);
+            var executions = new List<PlanExecutionsDto>();
 
-            foreach (TaskExecution execution in taskExec)
+            foreach (var execution in taskExec)
             {
-                ExecTaskDto taskDto = new ExecTaskDto(execution.MaintenanceTask.Id, execution.MaintenanceTask.Description, execution.MaintenanceTask.Criticality, execution.MaintenanceTask.SystemId);
+                var taskDto = new ExecTaskDto(execution.MaintenanceTask.Id, execution.MaintenanceTask.Description, execution.MaintenanceTask.Criticality, execution.MaintenanceTask.SystemId);
                 executions.Add(new PlanExecutionsDto(execution.Id, taskDto, execution.Completed, execution.Observations));
             }
 
@@ -47,81 +37,82 @@ public class PlanExecutionServiceStub : IPlanExecService
         return progress;
     }
 
-    public async Task<(List<PlanExecutionsDto> executions, bool notFound, bool unauthorized)> GetExecutionbyId(Guid id, ExecUserInfo userInfo)
+    public async Task<(List<PlanExecutionsDto> executions, bool notFound, bool unauthorized)> GetExecutionById(Guid id, ExecUserInfo userInfo)
     {
-        PlanAssignment? assignment = await assignmentRepository.GetByIdAsync(id);
-
-        if(assignment == null)
+        var assignment = await uow.PlanAssignments.GetByIdAsync(id);
+        if (assignment == null)
         {
             return (new List<PlanExecutionsDto>(), true, false);
         }
 
         if (userInfo.isOperator)
         {
-            if(assignment.OperatorId != userInfo.userId)
+            if (assignment.OperatorId != userInfo.userId)
             {
                 return (new List<PlanExecutionsDto>(), false, true);
             }
         }
         else if (userInfo.isTech)
         {
-            Technician? technician = await technicianRepository.GetByIdAsync(userInfo.userId);
-            if(technician == null || !technician.Lines.Select(l => l.LineId).Contains(assignment.MaintenancePlan.LineId))
+            var technician = await uow.Technicians.GetByIdAsync(userInfo.userId);
+            if (technician == null || !technician.Lines.Select(l => l.LineId).Contains(assignment.MaintenancePlan.LineId))
             {
                 return (new List<PlanExecutionsDto>(), false, true);
             }
         }
 
-        List<TaskExecution> taskExec = (await executionRepository.GetByAssigmentAsync(assignment.Id)).ToList();
-        
-        List<PlanExecutionsDto> executions = new List<PlanExecutionsDto>();
-
-        foreach (TaskExecution execution in taskExec)
-        {
-            ExecTaskDto taskDto = new ExecTaskDto(execution.MaintenanceTask.Id, execution.MaintenanceTask.Description, execution.MaintenanceTask.Criticality, execution.MaintenanceTask.SystemId);
-            executions.Add(new PlanExecutionsDto(execution.Id, taskDto, execution.Completed, execution.Observations));
-        }
+        var taskExec = (await uow.TaskExecutions.GetByAssigmentAsync(assignment.Id)).ToList();
+        var executions = taskExec.Select(execution => new PlanExecutionsDto(
+            execution.Id,
+            new ExecTaskDto(execution.MaintenanceTask.Id, execution.MaintenanceTask.Description, execution.MaintenanceTask.Criticality, execution.MaintenanceTask.SystemId),
+            execution.Completed,
+            execution.Observations
+        )).ToList();
 
         return (executions, false, false);
     }
 
-    public async Task<(PlanExecutionsDto? execution, bool NotAssig, bool NoTaskPlan, bool IsRegistered)> CreateExecution(Guid assignationId, ExecCreateDto execinfo)
+    public async Task<(PlanExecutionsDto? execution, bool NotAssig, bool NoTaskPlan, bool IsRegistered)> CreateExecution(Guid assignmentId, ExecCreateDto execInfo)
     {
-        PlanAssignment? assignment = await assignmentRepository.GetByIdAsync(assignationId);
-
-        if(assignment == null)
+        var assignment = await uow.PlanAssignments.GetByIdAsync(assignmentId);
+        if (assignment == null)
         {
             return (null, true, false, false);
         }
 
-        if(!assignment.MaintenancePlan.PlanTasks.Select(t => t.TaskId).Contains(execinfo.taskId))
+        if (!assignment.MaintenancePlan.PlanTasks.Select(t => t.TaskId).Contains(execInfo.taskId))
         {
             return (null, false, true, false);
         }
-        MaintenanceTask task = (await taskRepository.GetByIdAsync(execinfo.taskId))!;
-        List<TaskExecution> taskExecutions = (await executionRepository.GetByAssigmentAsync(assignationId)).Where(e => e.TaskId == execinfo.taskId).ToList();
 
-        if(taskExecutions.Any(t => t.Completed))
+        var task = await uow.Tasks.GetByIdAsync(execInfo.taskId);
+        if (task == null)
+        {
+            return (null, false, true, false);
+        }
+
+        var taskExecutions = (await uow.TaskExecutions.GetByAssigmentAsync(assignmentId)).Where(e => e.TaskId == execInfo.taskId).ToList();
+
+        if (taskExecutions.Any(t => t.Completed))
         {
             return (null, false, false, true);
         }
 
-        TaskExecution execution = new TaskExecution
+        var execution = new TaskExecution
         {
-            Id = Guid.Empty,
-            TaskId = execinfo.taskId,
-            AssignmentId = assignationId,
+            Id = Guid.CreateVersion7(),
+            TaskId = execInfo.taskId,
+            AssignmentId = assignmentId,
             Date = DateOnly.FromDateTime(DateTime.UtcNow),
-            Observations = execinfo.comments,
-            Completed = execinfo.fulfilled,
+            Observations = execInfo.comments,
+            Completed = execInfo.fulfilled,
             ReinspectionRequests = new List<ReinspectionRequest>()
         };
 
-        await executionRepository.AddAsync(execution);
+        await uow.TaskExecutions.AddAsync(execution);
+        await uow.SaveChangesAsync();
 
-        ExecTaskDto taskDto = new ExecTaskDto(task.Id, task.Description, task.Criticality, task.SystemId);
+        var taskDto = new ExecTaskDto(task.Id, task.Description, task.Criticality, task.SystemId);
         return (new PlanExecutionsDto(execution.Id, taskDto, execution.Completed, execution.Observations), false, false, false);
     }
-
-
 }
