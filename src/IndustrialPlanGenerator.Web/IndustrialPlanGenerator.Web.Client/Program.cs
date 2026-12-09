@@ -26,8 +26,8 @@ builder.Services.AddScoped<ILinesManagementService, LinesManagementService>();
 builder.Services.AddScoped<ICatalogsService, CatalogsService>();
 // builder.Services.AddScoped<ICatalogsService, MockCatalogsService>();
 
-// builder.Services.AddScoped<ITaskBankService, TaskBankService>();
-builder.Services.AddScoped<ITaskBankService, FakeTaskBankService>();
+builder.Services.AddScoped<ITaskBankService, TaskBankService>();
+// builder.Services.AddScoped<ITaskBankService, FakeTaskBankService>();
 
 builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 
