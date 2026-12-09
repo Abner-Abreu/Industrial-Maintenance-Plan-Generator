@@ -1,0 +1,138 @@
+@page "/task-bank"
+@using IndustrialPlanGenerator.Services.Contracts.Lines
+@using IndustrialPlanGenerator.Services.Contracts.TaskBank
+@using ITaskBankService = IndustrialPlanGenerator.Web.Client.Services.TaskBankService.ITaskBankService
+@attribute [Authorize(Roles = "Administrator,Technician")]
+@implements IDisposable
+@inject ITaskBankService TaskBankService
+
+<PageTitle>Task bank</PageTitle>
+
+<h2 class="page-title">Task bank</h2>
+
+<section class="split-panel task-panel">
+    @if (_errorMessage is not null)
+    {
+        <p class="task-message error" role="alert">@_errorMessage</p>
+    }
+    else if (_tasks is null)
+    {
+        <p class="task-message" role="status">Loading tasks...</p>
+    }
+    else if (_tasks.Count == 0)
+    {
+        <p class="task-message">There are no tasks in the bank.</p>
+    }
+    else
+    {
+        <ul>
+            @foreach (var task in _tasks)
+            {
+                <li class="task-row" @key="task.id">
+                    <div class="list-item-content">
+                        <span class="list-item-title task-description">@task.description</span>
+                        <span class="list-item-subtitle">@GetLocation(task.systemId)</span>
+                    </div>
+                    <div class="task-tags">
+                        <span class="task-tag">@task.type</span>
+                        <span class="task-tag @GetCriticalityClass(task.criticality)">
+                            @task.criticality criticality
+                        </span>
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    private readonly CancellationTokenSource _cts = new();
+
+    // System ID -> names to show. TaskDto only carries the system ID.
+    private readonly Dictionary<Guid, SystemLocation> _systems = new();
+
+    private IReadOnlyList<TaskDto>? _tasks;
+    private string? _errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var tasksRequest = TaskBankService.GetTasksAsync(new TaskFilterDto(null, null, null, null), _cts.Token);
+
+            // Both requests run in parallel; the list is shown once the names are ready too.
+            await Task.WhenAll(tasksRequest, LoadSystemsAsync(_cts.Token));
+
+            _tasks = await tasksRequest;
+        }
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested)
+        {
+            // The user left the page.
+        }
+        catch (OperationCanceledException)
+        {
+            _errorMessage = "The server took too long to respond.";
+        }
+        catch (HttpRequestException ex)
+        {
+            _errorMessage = ex.StatusCode switch
+            {
+                null => "Could not connect to the server.",
+                System.Net.HttpStatusCode.Unauthorized => "You do not have access or your session is not valid.",
+                System.Net.HttpStatusCode.Forbidden => "You do not have permission to view the tasks.",
+                _ => "The tasks could not be loaded."
+            };
+        }
+    }
+
+    // Names are secondary information: a failure here must not hide the task list.
+    private async Task LoadSystemsAsync(CancellationToken ct)
+    {
+        try
+        {
+            var lines = await TaskBankService.GetLinesAsync(ct);
+
+            await Task.WhenAll(lines
+                .Where(line => line.SystemCount > 0)
+                .Select(line => LoadLineSystemsAsync(line, ct)));
+        }
+        catch (HttpRequestException)
+        {
+        }
+    }
+
+    private async Task LoadLineSystemsAsync(LineSummaryDto line, CancellationToken ct)
+    {
+        try
+        {
+            foreach (var system in await TaskBankService.GetSystemsAsync(line.Id, ct))
+            {
+                _systems[system.Id] = new SystemLocation(system.Name, line.Name);
+            }
+        }
+        catch (HttpRequestException)
+        {
+        }
+    }
+
+    private string GetLocation(Guid systemId) =>
+        _systems.TryGetValue(systemId, out var location)
+            ? $"{location.SystemName} · {location.LineName}"
+            : "System not available";
+
+    private static string GetCriticalityClass(Criticality criticality) => criticality switch
+    {
+        Criticality.Low => "low",
+        Criticality.Medium => "medium",
+        Criticality.High => "high",
+        _ => string.Empty
+    };
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+
+    private sealed record SystemLocation(string SystemName, string LineName);
+}

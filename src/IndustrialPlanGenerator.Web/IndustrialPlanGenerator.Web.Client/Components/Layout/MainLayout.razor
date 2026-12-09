@@ -110,7 +110,8 @@
     [
         new("Main", "", typeof(HouseIcon), [], NavLinkMatch.All),
         new("Lines Management", "lines", typeof(FactoryIcon), [ClientRolesManagement.Administrator]),
-        new("Catalogs", "catalogs", typeof(ListCheckIcon), [ClientRolesManagement.Administrator])
+        new("Catalogs", "catalogs", typeof(ListCheckIcon), [ClientRolesManagement.Administrator]),
+        new("Task Bank", "task-bank", typeof(ListTodoIcon), [ClientRolesManagement.Administrator, ClientRolesManagement.Line])
     ];
 
     private string _userName = "Guest";
