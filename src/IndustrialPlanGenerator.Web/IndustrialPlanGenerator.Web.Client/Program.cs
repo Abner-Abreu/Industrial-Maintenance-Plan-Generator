@@ -44,6 +44,7 @@ builder.Services.AddScoped<IEquipmentMonitoringService, EquipmentMonitoringServi
 builder.Services.AddScoped<AuthService>();
 
 builder.Services.AddScoped<IUserAdminService, UserAdminService>();
-builder.Services.AddScoped<IPlanReviewService, PlanReviewService>();
+//builder.Services.AddScoped<IPlanReviewService, PlanReviewService>();
+builder.Services.AddScoped<IPlanReviewService, MockPlanReviewService>();
 
 await builder.Build().RunAsync();
