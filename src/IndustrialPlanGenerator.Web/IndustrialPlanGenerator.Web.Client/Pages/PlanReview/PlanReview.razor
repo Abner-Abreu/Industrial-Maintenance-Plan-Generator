@@ -1,0 +1,67 @@
+@page "/plan-review"
+
+@* ─────────────────────────────────────────────────────────────────────────────
+   PlanReview (issue #45) — Plan Review & Validation page (RF-12, RF-19, RF-23).
+   Shell page for the Plant Manager: assembles the pending-plans queue (PlanList)
+   and the plan dossier + validation form (PlanDetail). It owns no data logic —
+   each component loads itself; the page only wires the communication between
+   them.
+   ───────────────────────────────────────────────────────────────────────────── *@
+
+<PageTitle>Plan Review & Validation</PageTitle>
+
+<AuthorizeView Roles="@ClientRolesManagement.Line">
+    <Authorized>
+        <div class="plan-review-container">
+
+            <!-- Header -->
+            <div class="plan-review-header">
+                <h1>Plan Review & Validation</h1>
+            </div>
+
+            <!-- Main content split into two panels -->
+            <div class="plan-review-content">
+
+                <!-- Left panel: pending plans queue -->
+                <div class="plan-review-left-panel">
+                    <PlanList @ref="_planListRef" OnPlanSelected="OnPlanSelected" />
+                </div>
+
+                <!-- Right panel: plan dossier + validation form (RF-12) -->
+                <div class="plan-review-right-panel">
+                    <PlanDetail SelectedPlanId="_selectedPlanId" OnPlanValidated="OnPlanValidated" />
+                </div>
+            </div>
+        </div>
+    </Authorized>
+    <NotAuthorized>
+        <div class="error-state">
+            <p>You do not have permission to access this page.</p>
+        </div>
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    // Reference to refresh the pending queue after a validation
+    private PlanList? _planListRef;
+
+    // The plan currently selected in the list. Null = right panel placeholder.
+    private Guid? _selectedPlanId;
+
+    private void OnPlanSelected(Guid planId)
+    {
+        _selectedPlanId = planId;
+    }
+
+    private async Task OnPlanValidated()
+    {
+        // The validated plan leaves the FIFO queue: refresh the list and clear
+        // the selection so the right panel returns to its placeholder.
+        _selectedPlanId = null;
+
+        if (_planListRef is not null)
+        {
+            await _planListRef.RefreshAsync();
+        }
+    }
+}
