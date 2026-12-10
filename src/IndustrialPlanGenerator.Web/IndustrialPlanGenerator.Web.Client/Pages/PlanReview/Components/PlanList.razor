@@ -1,0 +1,143 @@
+@inject IPlanReviewService PlanReviewService
+@inject ILinesManagementService LinesManagementService
+@using IndustrialPlanGenerator.Services.Contracts.Plans
+@using IndustrialPlanGenerator.Web.Client.Services.PlanReviewService
+
+@* ─────────────────────────────────────────────────────────────────────────────
+   PlanList (issue #45) — left panel of the Plan Review & Validation page.
+   Lists the maintenance plans pending review, oldest first (FIFO review queue).
+   Selecting a plan notifies the parent page via OnPlanSelected, so it can show
+   the plan detail on the right panel. Styling is deferred: the class names
+   mirror UserList so the final CSS can be applied without touching this markup.
+   ───────────────────────────────────────────────────────────────────────────── *@
+
+<div class="plan-list-container">
+    @if (_isLoading)
+    {
+        <div class="loading-state">
+            <p>Loading pending plans...</p>
+        </div>
+    }
+    else if (_errorMessage != null)
+    {
+        <div class="error-state">
+            <p>@_errorMessage</p>
+        </div>
+    }
+    else if (_plans is null || _plans.Count == 0)
+    {
+        <div class="empty-state">
+            <p>No pending plans to review.</p>
+        </div>
+    }
+    else
+    {
+        @* Flat list (no grouping): every pending plan shares the same status.
+           Row order: creation date (oldest first), line name, criteria met. *@
+        <table class="plan-table">
+            <tbody>
+                @foreach (var plan in _plans)
+                {
+                    <tr class="plan-row @(plan.id == _selectedPlanId ? "selected" : "")"
+                        @onclick="() => SelectPlan(plan.id)">
+                        <td>@plan.creationDate.ToString("yyyy-MM-dd")</td>
+                        <td>@GetLineName(plan.lineId)</td>
+                        <td>@(plan.AllCriteriaMet ? "Criteria met" : "Criteria not met")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@code {
+    // Pending plans sorted oldest-first (presentation concern: the service
+    // returns the API data as-is; the queue order is decided in this component).
+    private List<PlanDto>? _plans;
+
+    // lineId -> line name, resolved client-side through the lines API because
+    // PlanDto only carries the line id (backend gap reported: technician name
+    // is not available to PlantManager either — users API is admin-only).
+    private Dictionary<Guid, string> _lineNames = new();
+
+    private bool _isLoading = true;
+    private string? _errorMessage;
+    private Guid? _selectedPlanId;
+
+    /// <summary>
+    /// Notifies the parent page which plan was selected, so it can load the
+    /// plan detail on the right panel.
+    /// </summary>
+    [Parameter]
+    public EventCallback<Guid> OnPlanSelected { get; set; }
+
+    /// <summary>
+    /// Loads the pending plans and the line names for display.
+    /// </summary>
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadPlansAsync();
+    }
+
+    private async Task LoadPlansAsync()
+    {
+        _isLoading = true;
+        _errorMessage = null;
+
+        var result = await PlanReviewService.GetPendingPlansAsync();
+
+        if (result.IsSuccess && result.Data is not null)
+        {
+            // Oldest first (FIFO review queue). OrderBy is stable, so plans
+            // created on the same day keep the order returned by the API.
+            // NOTE: PlanDto exposes camelCase properties (creationDate, lineId)
+            // for part of its fields and PascalCase for the rest — report to
+            // backend for consistency.
+            _plans = result.Data.OrderBy(p => p.creationDate).ToList();
+
+            // Secondary lookup: line names are display-only, so if it fails the
+            // list still works showing a shortened line id (graceful degradation).
+            await LoadLineNamesAsync();
+        }
+        else
+        {
+            _plans = null;
+            _errorMessage = result.ErrorMessage ?? "Failed to load pending plans.";
+        }
+
+        _isLoading = false;
+    }
+
+    private async Task LoadLineNamesAsync()
+    {
+        try
+        {
+            var lines = await LinesManagementService.LoadLinesAsync();
+            _lineNames = lines.ToDictionary(l => l.Id, l => l.Name);
+        }
+        catch
+        {
+            // Non-fatal: fall back to the shortened line id for every row.
+            _lineNames = new Dictionary<Guid, string>();
+        }
+    }
+
+    private string GetLineName(Guid lineId) =>
+        _lineNames.TryGetValue(lineId, out var name) ? name : $"Line {lineId.ToString()[..8]}";
+
+    private async Task SelectPlan(Guid planId)
+    {
+        _selectedPlanId = planId;
+        await OnPlanSelected.InvokeAsync(planId);
+    }
+
+    /// <summary>
+    /// Reloads the pending plans. Called by the parent page after a plan is
+    /// validated, so the reviewed plan leaves the queue.
+    /// </summary>
+    public async Task RefreshAsync()
+    {
+        await LoadPlansAsync();
+        StateHasChanged();
+    }
+}
