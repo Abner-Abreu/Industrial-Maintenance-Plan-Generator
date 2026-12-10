@@ -59,9 +59,10 @@ public sealed class EquipmentMonitoringServiceTests
         return new EquipmentMonitoringService(http, storage);
     }
 
+    // The default granularity is "day": the service requires exactly one flag, so an all-false default would throw.
     private static TelemetryAggregateParamsDto Params(DateTime start, DateTime finish, TelemetryGranularity? granularity = null) =>
         new(SensorId, "temperature", LineId, start, finish,
-            granularity ?? new TelemetryGranularity(false, false, false, false), null);
+            granularity ?? new TelemetryGranularity(false, true, false, false), null);
 
     private static DateTime Utc(int year, int month, int day, int hour = 0) =>
         new(year, month, day, hour, 0, 0, DateTimeKind.Utc);
@@ -246,12 +247,40 @@ public sealed class EquipmentMonitoringServiceTests
         Assert.Equal(SensorId.ToString(), query["id"]);
         Assert.Equal("temperature", query["name"]);
         Assert.Equal(LineId.ToString(), query["lineId"]);
-        Assert.Equal("false", query["granularity.hour"]);
-        Assert.Equal("true", query["granularity.day"]);
-        Assert.Equal("false", query["granularity.week"]);
-        Assert.Equal("false", query["granularity.month"]);
+        Assert.Equal("day", query["granularity"]);
+        Assert.Null(query["granularity.hour"]); // The old flag-style keys are gone.
+        Assert.Null(query["granularity.day"]);
+        Assert.Null(query["granularity.week"]);
+        Assert.Null(query["granularity.month"]);
         Assert.Null(query["type"]); // Null type is not sent at all.
         Assert.Equal(aggregate, result);
+    }
+
+    [Theory]
+    [InlineData(true, false, false, false, "hour")]
+    [InlineData(false, true, false, false, "day")]
+    [InlineData(false, false, true, false, "week")]
+    [InlineData(false, false, false, true, "month")]
+    public async Task LoadAggregateAsync_SendsGranularityAsSingleString(
+        bool hour, bool day, bool week, bool month, string expected)
+    {
+        var handler = Respond(_ => Json(new TelemetryAggregatesInfoDto(0, 0, 0, 0)));
+        var parameters = Params(Utc(2025, 1, 1), Utc(2025, 1, 2), new TelemetryGranularity(hour, day, week, month));
+
+        await CreateService(handler).LoadAggregateAsync(parameters);
+
+        Assert.Equal(expected, Query(handler.Single)["granularity"]);
+    }
+
+    [Fact]
+    public async Task LoadAggregateAsync_NoGranularityFlag_ThrowsBeforeCallingTheApi()
+    {
+        var handler = Respond(_ => Status(HttpStatusCode.OK));
+        var parameters = Params(Utc(2025, 1, 1), Utc(2025, 1, 2), new TelemetryGranularity(false, false, false, false));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => CreateService(handler).LoadAggregateAsync(parameters));
+
+        Assert.Empty(handler.Requests);
     }
 
     [Fact]
@@ -354,14 +383,24 @@ public sealed class EquipmentMonitoringServiceTests
 
         await CreateService(handler).LoadPeriodSeriesAsync(parameters, TelemetryPeriod.Week);
 
-        Assert.All(handler.Requests, r =>
-        {
-            var query = Query(r);
-            Assert.Equal("false", query["granularity.hour"]);
-            Assert.Equal("false", query["granularity.day"]);
-            Assert.Equal("true", query["granularity.week"]);
-            Assert.Equal("false", query["granularity.month"]);
-        });
+        Assert.All(handler.Requests, r => Assert.Equal("week", Query(r)["granularity"]));
+    }
+
+    [Theory]
+    [InlineData(TelemetryPeriod.Hour, "hour", 2)]
+    [InlineData(TelemetryPeriod.Day, "day", 48)]
+    [InlineData(TelemetryPeriod.Week, "week", 336)]
+    public async Task LoadPeriodSeriesAsync_SendsTheGranularityStringOfEachPeriod(
+        TelemetryPeriod period, string expected, int spanHours)
+    {
+        var handler = SeriesHandler();
+        var start = Utc(2025, 1, 6);
+        var parameters = Params(start, start.AddHours(spanHours));
+
+        await CreateService(handler).LoadPeriodSeriesAsync(parameters, period);
+
+        Assert.NotEmpty(handler.Requests);
+        Assert.All(handler.Requests, r => Assert.Equal(expected, Query(r)["granularity"]));
     }
 
     [Fact]

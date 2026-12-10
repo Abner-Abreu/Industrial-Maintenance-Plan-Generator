@@ -95,8 +95,9 @@ public sealed class EquipmentMonitoringService(HttpClient http, ILocalStorageSer
     }
 
     /// <summary>
-    /// Builds the TEL-2 URL. The API declares the parameters as a complex type on a GET, so they are sent
-    /// in the query string. If the binding of the API changes, this is the only place to adjust.
+    /// Builds the TEL-2 URL. The API declares the parameters as individual query values on a GET
+    /// (id, name, lineId, start, finish, granularity, type), where granularity is a single string:
+    /// hour, day, week or month. If the binding of the API changes, this is the only place to adjust.
     /// </summary>
     private static string BuildAggregateUrl(TelemetryAggregateParamsDto p)
     {
@@ -107,10 +108,7 @@ public sealed class EquipmentMonitoringService(HttpClient http, ILocalStorageSer
             $"lineId={p.lineId}",
             $"start={Uri.EscapeDataString(FormatUtc(p.Start))}",
             $"finish={Uri.EscapeDataString(FormatUtc(p.Finish))}",
-            $"granularity.hour={FormatBool(p.Granularity.hour)}",
-            $"granularity.day={FormatBool(p.Granularity.day)}",
-            $"granularity.week={FormatBool(p.Granularity.week)}",
-            $"granularity.month={FormatBool(p.Granularity.month)}"
+            $"granularity={ToGranularityString(p.Granularity)}"
         };
 
         if (p.type is not null)
@@ -121,7 +119,16 @@ public sealed class EquipmentMonitoringService(HttpClient http, ILocalStorageSer
         return $"{AggregatesUrl}?{string.Join('&', query)}";
     }
 
-    private static string FormatBool(bool value) => value ? "true" : "false";
+    /// <summary>
+    /// Converts the granularity flags to the single string the API expects (hour, day, week or month).
+    /// Exactly one flag is expected to be set.
+    /// </summary>
+    private static string ToGranularityString(TelemetryGranularity g) =>
+        g.hour ? "hour"
+        : g.day ? "day"
+        : g.week ? "week"
+        : g.month ? "month"
+        : throw new ArgumentException("Granularity must have exactly one flag set.", nameof(g));
 
     /// <summary>Formats a date as an ISO 8601 UTC value. Unspecified dates are treated as UTC.</summary>
     private static string FormatUtc(DateTime value)
