@@ -1,0 +1,289 @@
+@inject IPlanReviewService PlanReviewService
+@inject ILinesManagementService LinesManagementService
+@using IndustrialPlanGenerator.Services.Contracts.Plans
+@using IndustrialPlanGenerator.Services.Contracts.Validations
+@using IndustrialPlanGenerator.Web.Client.Services.PlanReviewService
+
+@* ─────────────────────────────────────────────────────────────────────────────
+   PlanDetail (issue #45) — right panel of the Plan Review & Validation page.
+   Shows the full dossier of the selected plan (parameters + ordered tasks) and
+   hosts the validation form (RF-12): approve or reject with observations,
+   optionally requesting the generation of a new plan.
+
+   Blocking rules surfaced here (backend enforces them too):
+   - RI-32: a plan with AllCriteriaMet = false cannot be approved.
+   - A rejection requires observations.
+   ───────────────────────────────────────────────────────────────────────────── *@
+
+<div class="plan-detail-container">
+    @if (!SelectedPlanId.HasValue)
+    {
+        <div class="empty-state">
+            <p>Select a plan from the list to review it.</p>
+        </div>
+    }
+    else if (_isLoading)
+    {
+        <div class="loading-state">
+            <p>Loading plan...</p>
+        </div>
+    }
+    else if (_errorMessage != null)
+    {
+        <div class="error-state">
+            <p>@_errorMessage</p>
+        </div>
+    }
+    else if (_plan != null)
+    {
+        @* ── 1. Header: identifies the plan being reviewed (context confirmation) *@
+        <h3>Plan @(_plan.Plan.creationDate.ToString("yyyy-MM-dd")) — @GetLineName(_plan.Plan.lineId)</h3>
+        <table class="plan-header">
+            <tbody>
+                <tr>
+                    <td>Created by</td>
+                    <td>@GetTechName(_plan.Plan.techId)</td>
+                </tr>
+                <tr>
+                    <td>Criteria</td>
+                    <td>@(_plan.Plan.AllCriteriaMet ? "Criteria met" : "Criteria NOT met — approval is blocked")</td>
+                </tr>
+            </tbody>
+        </table>
+
+        @* ── 2. Generation parameters (traceability, RF-10) — explains the criteria verdict *@
+        @if (_plan.Parameters is not null)
+        {
+            <h4>Generation parameters</h4>
+            <table class="plan-parameters">
+                <tbody>
+                    <tr><td>Preventive proportion</td><td>@_plan.Parameters.PreventiveProportion.ToString("P0")</td></tr>
+                    <tr><td>Corrective proportion</td><td>@_plan.Parameters.CorrectiveProportion.ToString("P0")</td></tr>
+                    <tr><td>Predictive proportion</td><td>@_plan.Parameters.PredictiveProportion.ToString("P0")</td></tr>
+                    <tr><td>Total tasks</td><td>@_plan.Parameters.TotalTasks</td></tr>
+                    <tr><td>System coverage</td><td>@_plan.Parameters.SystemCoverage.ToString("P0")</td></tr>
+                </tbody>
+            </table>
+        }
+
+        @* ── 3. Tasks of the plan, in execution order — what is being approved/rejected *@
+        <h4>Tasks (@_plan.PlanTasks.Count)</h4>
+        <table class="plan-tasks">
+            <thead>
+                <tr><th>#</th><th>Description</th><th>Type</th><th>Criticality</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var item in _plan.PlanTasks)
+                {
+                    <tr>
+                        <td>@item.order</td>
+                        <td>@item.task.description</td>
+                        <td>@item.task.type</td>
+                        <td>@item.task.criticality</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        @* ── 4. Validation form (RF-12) *@
+        @if (_plan.Plan.AllCriteriaMet)
+        {
+            <h4>Validation</h4>
+            <div class="validation-form">
+                <div class="form-row">
+                    <label>
+                        <input type="radio" name="validation-result"
+                               checked="@(_selectedResult == ValidationResult.Approved)"
+                               @onchange="() => SelectResult(ValidationResult.Approved)" />
+                        Approve
+                    </label>
+                    <label>
+                        <input type="radio" name="validation-result"
+                               checked="@(_selectedResult == ValidationResult.Rejected)"
+                               @onchange="() => SelectResult(ValidationResult.Rejected)" />
+                        Reject
+                    </label>
+                </div>
+
+                <div class="form-row">
+                    <label for="observations">Observations</label>
+                    <textarea id="observations" rows="3" @bind="_observations"></textarea>
+                </div>
+
+                <div class="form-row">
+                    <label>
+                        <input type="checkbox" @bind="_newPlanRequired" />
+                        Request generation of a new plan
+                    </label>
+                </div>
+
+                @if (_formError != null)
+                {
+                    <p class="error-state">@_formError</p>
+                }
+
+                <button class="action-button" @onclick="SubmitValidationAsync" disabled="@(!CanSubmit || _submitting)">
+                    @(_submitting ? "Submitting..." : "Submit validation")
+                </button>
+            </div>
+        }
+        else
+        {
+            @* RI-32: the plan cannot be approved; the only valid actions are
+               rejecting it (with observations) and requesting a new plan. *@
+            <div class="error-state">
+                <p>This plan does not meet the generation criteria, so it cannot be approved.</p>
+                <p>Reject it with observations and request a new plan if needed.</p>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    // The dossier of the selected plan, loaded by this component (Option A:
+    // each component owns its data, mirroring PlanList).
+    private PlanViewDto? _plan;
+
+    private bool _isLoading;
+    private string? _errorMessage;
+
+    // Form state — nothing preselected: approving is a formal decision.
+    private ValidationResult? _selectedResult;
+    private string? _observations;
+    private bool _newPlanRequired;
+    private string? _formError;
+    private bool _submitting;
+
+    // Guards against refetching on every re-render: we only reload when the
+    // parent passes a different plan id.
+    private Guid? _loadedPlanId;
+
+    /// <summary>
+    /// The plan to review, passed by the parent page. Null = show placeholder.
+    /// </summary>
+    [Parameter]
+    public Guid? SelectedPlanId { get; set; }
+
+    /// <summary>
+    /// Notifies the parent page after a successful validation, so it can
+    /// refresh the pending-plans queue (the validated plan leaves it) and
+    /// clear the selection.
+    /// </summary>
+    [Parameter]
+    public EventCallback OnPlanValidated { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!SelectedPlanId.HasValue)
+        {
+            // Parent cleared the selection (e.g. after a validation).
+            _loadedPlanId = null;
+            _plan = null;
+            return;
+        }
+
+        if (SelectedPlanId.Value != _loadedPlanId)
+        {
+            _loadedPlanId = SelectedPlanId.Value;
+            await LoadPlanAsync(SelectedPlanId.Value);
+        }
+    }
+
+    private async Task LoadPlanAsync(Guid planId)
+    {
+        _isLoading = true;
+        _errorMessage = null;
+        ResetForm();
+
+        var result = await PlanReviewService.GetPlanByIdAsync(planId);
+
+        if (result.IsSuccess && result.Data is not null)
+        {
+            _plan = result.Data;
+            await LoadLineNamesAsync();
+        }
+        else
+        {
+            _plan = null;
+            _errorMessage = result.ErrorMessage ?? "Failed to load the plan.";
+        }
+
+        _isLoading = false;
+    }
+
+    // TODO(backend-gap): PlanDto carries only techId (Guid) and the users API is
+    // admin-only (PlantManager gets 403), so the creator's name cannot be
+    // resolved client-side. The gap was reported to the backend team; when they
+    // expose the creator name, replace this placeholder with the real value.
+    private string GetTechName(Guid techId) => "(pending backend)";
+
+    // Same display-only lookup as PlanList. If it fails, fall back to the
+    // shortened line id without breaking the panel.
+    private Dictionary<Guid, string> _lineNames = new();
+
+    private async Task LoadLineNamesAsync()
+    {
+        try
+        {
+            var lines = await LinesManagementService.LoadLinesAsync();
+            _lineNames = lines.ToDictionary(l => l.Id, l => l.Name);
+        }
+        catch
+        {
+            _lineNames = new Dictionary<Guid, string>();
+        }
+    }
+
+    private string GetLineName(Guid lineId) =>
+        _lineNames.TryGetValue(lineId, out var name) ? name : $"Line {lineId.ToString()[..8]}";
+
+    private void SelectResult(ValidationResult result)
+    {
+        _selectedResult = result;
+        _formError = null;
+    }
+
+    private void ResetForm()
+    {
+        _selectedResult = null;
+        _observations = null;
+        _newPlanRequired = false;
+        _formError = null;
+        _submitting = false;
+    }
+
+    // Client-side mirror of the server rules, so we never send a doomed request:
+    // - a result must be chosen
+    // - a rejection requires observations (the backend answers 422 otherwise)
+    private bool CanSubmit =>
+        _selectedResult.HasValue
+        && (_selectedResult.Value == ValidationResult.Approved
+            || !string.IsNullOrWhiteSpace(_observations));
+
+    private async Task SubmitValidationAsync()
+    {
+        if (_plan is null || !_selectedResult.HasValue)
+        {
+            return;
+        }
+
+        _submitting = true;
+        _formError = null;
+
+        var request = new ValidCreateDto(_selectedResult.Value, _observations, _newPlanRequired);
+        var result = await PlanReviewService.ValidatePlanAsync(_plan.Plan.id, request);
+
+        if (result.IsSuccess)
+        {
+            // Notify the parent page: it refreshes the pending queue (the
+            // reviewed plan leaves it) and clears the selection.
+            await OnPlanValidated.InvokeAsync();
+        }
+        else
+        {
+            _formError = result.ErrorMessage ?? "Validation failed.";
+        }
+
+        _submitting = false;
+    }
+}
