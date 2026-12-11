@@ -17,10 +17,9 @@ public interface IUserService
     Task<PagedResult<UserSummaryDto>> ListAsync(
         string? role, Guid? lineId, string? text, int page, int pageSize, CancellationToken ct = default);
 
-    /// <summary>Returns the details of a user (USR-2). Administrators can view any user; other users can view only their own.</summary>
+    /// <summary>Returns the details of a user (USR-2). Any authenticated user can view any user (for example, to show a worker's name from its id).</summary>
     /// <param name="id">User ID.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <exception cref="Exceptions.ForbiddenException">Requests another user's details without being an administrator (HTTP 403).</exception>
     /// <exception cref="Domain.Exceptions.EntityNotFoundException">The user does not exist (HTTP 404).</exception>
     Task<UserDetailDto> GetAsync(Guid id, CancellationToken ct = default);
 
