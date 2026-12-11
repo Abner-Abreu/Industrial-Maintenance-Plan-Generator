@@ -7,7 +7,7 @@
 @using IndustrialPlanGenerator.Web.Client.Services.PlanReviewService
 
 @* ValidatedPlansList (issue #45) — validation history (RF-19).
-   Shows reviewer-filtered validation records with plan, date, result and
+   Shows reviewer-filtered validation records with validation date, result and
    observations.
    Rendered with SortableTable to support column sorting and PDF export
    of the visible data (RF-23). *@
@@ -60,9 +60,9 @@
         <SortableTable @ref="_table"
                        Rows="_rows"
                        Titles="_titles"
-                       NameTitle="Plan"
+                       NameTitle="Validated on"
                        MaxHeight="24rem"
-                       AriaLabel="Validated plans" />
+                       AriaLabel="Validation history" />
 
         @if (_exportError is not null)
         {
@@ -72,10 +72,10 @@
 </div>
 
 @code {
-    // Rows in the SortableTable contract: [name, value1, value2, value3].
+    // Rows in the SortableTable contract: [name, value1, value2].
     private List<string[]>? _rows;
 
-    private readonly string[] _titles = ["Validated on", "Result", "Observations"];
+    private readonly string[] _titles = ["Result", "Observations"];
 
     private bool _isLoading = true;
     private string? _errorMessage;
@@ -134,12 +134,11 @@
             // SortableTable consumes plain strings. Dates use ISO format so the
             // text sort matches the chronological order (documented limitation
             // of the component). Oldest validations first, mirroring the
-            // pending-plans queue. The plan is identified by a short id.
+            // pending-plans queue.
             _rows = result.Data
                 .OrderBy(v => v.validationDate)
                 .Select(v => new[]
                 {
-                    $"Plan {v.planId.ToString()[..8]}",
                     v.validationDate.ToString("yyyy-MM-dd"),
                     v.result.ToString(),
                     v.comments
