@@ -3,14 +3,30 @@
 @using IndustrialPlanGenerator.Web.Client.Components.Table
 @using IndustrialPlanGenerator.Web.Client.Services.PlanReviewService
 
-@* ─────────────────────────────────────────────────────────────────────────────
-   ValidatedPlansList (issue #45) — list of recorded plan validations (RF-19):
-     which reviewer validated which plan, on what date and with what observations.
-     Rendered with the shared SortableTable component, so every column can be
-     sorted by the user (RF-23). Rows are identified by the plan's short id
-   ───────────────────────────────────────────────────────────────────────────── *@
+@* ValidatedPlansList (issue #45) — validation history (RF-19).
+   Shows reviewer-filtered validation records with plan, date, result and
+   observations. Reviewer ids are displayed until the API provides names.
+   Rendered with SortableTable to support column sorting (RF-23). *@
 
 <div class="validated-list-container">
+    @* Reviewer filter for the validation history (RF-19).
+       Reviewer options are derived from the loaded validations, so no dedicated
+       reviewer endpoint is required. *@
+    <div class="validated-filter">
+        <label for="reviewer-filter">Reviewer</label>
+        <select id="reviewer-filter"
+                class="form-control"
+                value="@_selectedReviewerIdText"
+                @onchange="OnReviewerChangedAsync"
+                disabled="@_isLoading">
+            <option value="">All reviewers</option>
+            @foreach (var reviewerId in _reviewerIds)
+            {
+                <option value="@reviewerId">@reviewerId</option>
+            }
+        </select>
+    </div>
+
     @if (_isLoading)
     {
         <div class="loading-state">
@@ -48,6 +64,14 @@
     private bool _isLoading = true;
     private string? _errorMessage;
 
+    // Selected reviewer filter. An empty value represents all reviewers.
+    private string _selectedReviewerIdText = string.Empty;
+    private Guid? _selectedReviewerId;
+
+    // Distinct reviewer ids populate the filter options.
+    private List<Guid> _reviewerIds = [];
+    private bool _reviewerIdsLoaded;
+
     /// <summary>
     /// Loads the recorded validations and maps them to the SortableTable contract.
     /// </summary>
@@ -56,15 +80,36 @@
         await LoadValidationsAsync();
     }
 
+    private async Task OnReviewerChangedAsync(ChangeEventArgs e)
+    {
+        _selectedReviewerIdText = e.Value?.ToString() ?? string.Empty;
+        _selectedReviewerId = Guid.TryParse(_selectedReviewerIdText, out var reviewerId)
+            ? reviewerId
+            : null;
+
+        await LoadValidationsAsync();
+    }
+
     private async Task LoadValidationsAsync()
     {
         _isLoading = true;
         _errorMessage = null;
 
-        var result = await PlanReviewService.GetValidationsAsync(null, null, null);
+        var result = await PlanReviewService.GetValidationsAsync(
+            _selectedReviewerId, null, null);
 
         if (result.IsSuccess && result.Data is not null)
         {
+            if (!_reviewerIdsLoaded)
+            {
+                _reviewerIds = result.Data
+                    .Select(v => v.planManagerId)
+                    .Distinct()
+                    .OrderBy(id => id)
+                    .ToList();
+                _reviewerIdsLoaded = true;
+            }
+
             // SortableTable consumes plain strings. Dates use ISO format so the
             // text sort matches the chronological order (documented limitation
             // of the component). Oldest validations first, mirroring the
