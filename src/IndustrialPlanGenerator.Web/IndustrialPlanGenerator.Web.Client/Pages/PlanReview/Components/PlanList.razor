@@ -5,10 +5,10 @@
 
 @* ─────────────────────────────────────────────────────────────────────────────
    PlanList (issue #45) — left panel of the Plan Review & Validation page.
-   Lists the maintenance plans pending review, oldest first (FIFO review queue).
-   Selecting a plan notifies the parent page via OnPlanSelected, so it can show
-   the plan detail on the right panel. Styling is deferred: the class names
-   mirror UserList so the final CSS can be applied without touching this markup.
+   Lists the maintenance plans pending review, oldest plans first so the
+   longest-waiting ones get reviewed first. Selecting a plan notifies the
+   parent page via OnPlanSelected, so it can show the plan detail on the
+   right panel.
    ───────────────────────────────────────────────────────────────────────────── *@
 
 <div class="plan-list-container">
@@ -88,7 +88,7 @@
 
         if (result.IsSuccess && result.Data is not null)
         {
-            // Oldest first (FIFO review queue). OrderBy is stable, so plans
+            // Oldest plans first, so the longest-waiting ones get reviewed first.
             // created on the same day keep the order returned by the API.
             // NOTE: PlanDto exposes camelCase properties (creationDate, lineId)
             // for part of its fields and PascalCase for the rest — report to

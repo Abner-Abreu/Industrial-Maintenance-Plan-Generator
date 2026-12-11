@@ -55,7 +55,7 @@
 
     private async Task OnPlanValidated()
     {
-        // The validated plan leaves the FIFO queue: refresh the list and clear
+        // The validated plan leaves the pending list: refresh the list and clear
         // the selection so the right panel returns to its placeholder.
         _selectedPlanId = null;
 
