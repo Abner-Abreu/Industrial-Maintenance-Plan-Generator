@@ -1,6 +1,3 @@
-/* Styles for the reviewer filter in the validation history.
-   Table appearance is handled by the shared SortableTable component. */
-
 .validated-filter {
     display: flex;
     align-items: center;
@@ -20,6 +17,16 @@
     max-width: 100%;
 }
 
+.validated-filter .action-button {
+    margin-left: auto;
+}
+
+.export-error {
+    margin: 0.75rem 1rem 0;
+    font-size: 0.875rem;
+    color: var(--color-danger);
+}
+
 @media (max-width: 768px) {
     .validated-filter {
         align-items: stretch;
@@ -29,5 +36,9 @@
 
     .validated-filter select {
         min-width: 0;
+    }
+
+    .validated-filter .action-button {
+        margin-left: 0;
     }
 }

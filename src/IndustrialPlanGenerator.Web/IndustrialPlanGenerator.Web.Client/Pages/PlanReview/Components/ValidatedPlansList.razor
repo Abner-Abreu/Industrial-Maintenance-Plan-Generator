@@ -1,17 +1,20 @@
 @inject IPlanReviewService PlanReviewService
+@inject HttpClient Http
+@inject IJSRuntime Js
+@implements IAsyncDisposable
 @using IndustrialPlanGenerator.Services.Contracts.Validations
 @using IndustrialPlanGenerator.Web.Client.Components.Table
 @using IndustrialPlanGenerator.Web.Client.Services.PlanReviewService
 
 @* ValidatedPlansList (issue #45) — validation history (RF-19).
    Shows reviewer-filtered validation records with plan, date, result and
-   observations. Reviewer ids are displayed until the API provides names.
-   Rendered with SortableTable to support column sorting (RF-23). *@
+   observations.
+   Rendered with SortableTable to support column sorting and PDF export
+   of the visible data (RF-23). *@
 
 <div class="validated-list-container">
     @* Reviewer filter for the validation history (RF-19).
-       Reviewer options are derived from the loaded validations, so no dedicated
-       reviewer endpoint is required. *@
+   Reviewer options are derived from the loaded validations. *@
     <div class="validated-filter">
         <label for="reviewer-filter">Reviewer</label>
         <select id="reviewer-filter"
@@ -25,6 +28,13 @@
                 <option value="@reviewerId">@reviewerId</option>
             }
         </select>
+
+        <button type="button"
+                class="action-button secondary"
+                @onclick="ExportToPdfAsync"
+                disabled="@_isExporting">
+            @(_isExporting ? "Exporting..." : "Export PDF")
+        </button>
     </div>
 
     @if (_isLoading)
@@ -47,11 +57,17 @@
     }
     else
     {
-        <SortableTable Rows="_rows"
+        <SortableTable @ref="_table"
+                       Rows="_rows"
                        Titles="_titles"
                        NameTitle="Plan"
                        MaxHeight="24rem"
                        AriaLabel="Validated plans" />
+
+        @if (_exportError is not null)
+        {
+            <p class="export-error">@_exportError</p>
+        }
     }
 </div>
 
@@ -71,6 +87,11 @@
     // Distinct reviewer ids populate the filter options.
     private List<Guid> _reviewerIds = [];
     private bool _reviewerIdsLoaded;
+
+    private SortableTable? _table;
+    private IJSObjectReference? _downloadModule;
+    private bool _isExporting;
+    private string? _exportError;
 
     /// <summary>
     /// Loads the recorded validations and maps them to the SortableTable contract.
@@ -135,6 +156,56 @@
     }
 
     /// <summary>
+    /// Exports the currently visible table data to a PDF. The table snapshot
+    /// preserves the active reviewer filter and the user-selected sort order.
+    /// </summary>
+    private async Task ExportToPdfAsync()
+    {
+        if (_table is null || _rows is null || _rows.Count == 0)
+        {
+            return;
+        }
+
+        _isExporting = true;
+        _exportError = null;
+
+        try
+        {
+            // QuestPDF runs on the server, so the visible table snapshot is
+            // serialized and returned as a generated PDF response.
+            var title = _selectedReviewerId.HasValue
+                ? $"Plan Review - Validations by {_selectedReviewerId}"
+                : "Plan Review - Validation History";
+            var encodedTitle = Uri.EscapeDataString(title);
+
+            using var response = await Http.PostAsJsonAsync(
+                $"api/table/pdf?title={encodedTitle}",
+                _table.GetSnapshot());
+            response.EnsureSuccessStatusCode();
+
+            await using var pdfStream = await response.Content.ReadAsStreamAsync();
+            using var pdfReference = new DotNetStreamReference(pdfStream);
+
+            _downloadModule ??= await Js.InvokeAsync<IJSObjectReference>(
+                "import", "./js/Download.js");
+            await _downloadModule.InvokeVoidAsync(
+                "downloadFile", "validated-plans.pdf", pdfReference);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The browser disconnected before the download completed.
+        }
+        catch (Exception ex)
+        {
+            _exportError = ex.Message;
+        }
+        finally
+        {
+            _isExporting = false;
+        }
+    }
+
+    /// <summary>
     /// Reloads the validations. Called by the parent page after a new
     /// validation is recorded.
     /// </summary>
@@ -142,5 +213,22 @@
     {
         await LoadValidationsAsync();
         StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_downloadModule is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _downloadModule.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // The browser session has already ended.
+        }
     }
 }
