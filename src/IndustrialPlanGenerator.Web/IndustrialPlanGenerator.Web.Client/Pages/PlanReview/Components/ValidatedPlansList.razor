@@ -1,0 +1,100 @@
+@inject IPlanReviewService PlanReviewService
+@using IndustrialPlanGenerator.Services.Contracts.Validations
+@using IndustrialPlanGenerator.Web.Client.Services.PlanReviewService
+
+@* ─────────────────────────────────────────────────────────────────────────────
+   ValidatedPlansList (issue #45) — list of recorded plan validations (RF-19):
+     which reviewer validated which plan, on what date and with what observations.
+     Rendered with the shared SortableTable component, so every column can be
+     sorted by the user (RF-23). Rows are identified by the plan's short id
+   ───────────────────────────────────────────────────────────────────────────── *@
+
+<div class="validated-list-container">
+    @if (_isLoading)
+    {
+        <div class="loading-state">
+            <p>Loading validations...</p>
+        </div>
+    }
+    else if (_errorMessage != null)
+    {
+        <div class="error-state">
+            <p>@_errorMessage</p>
+        </div>
+    }
+    else if (_rows is null || _rows.Count == 0)
+    {
+        <div class="empty-state">
+            <p>No validations recorded yet. Validate a plan in the Pending tab.</p>
+        </div>
+    }
+    else
+    {
+        <SortableTable Rows="_rows"
+                       Titles="_titles"
+                       NameTitle="Plan"
+                       MaxHeight="24rem"
+                       AriaLabel="Validated plans" />
+    }
+</div>
+
+@code {
+    // Rows in the SortableTable contract: [name, value1, value2, value3].
+    private List<string[]>? _rows;
+
+    private readonly string[] _titles = ["Validated on", "Result", "Observations"];
+
+    private bool _isLoading = true;
+    private string? _errorMessage;
+
+    /// <summary>
+    /// Loads the recorded validations and maps them to the SortableTable contract.
+    /// </summary>
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadValidationsAsync();
+    }
+
+    private async Task LoadValidationsAsync()
+    {
+        _isLoading = true;
+        _errorMessage = null;
+
+        var result = await PlanReviewService.GetValidationsAsync(null, null, null);
+
+        if (result.IsSuccess && result.Data is not null)
+        {
+            // SortableTable consumes plain strings. Dates use ISO format so the
+            // text sort matches the chronological order (documented limitation
+            // of the component). Oldest validations first, mirroring the
+            // pending-plans queue. The plan is identified by a short id.
+            _rows = result.Data
+                .OrderBy(v => v.validationDate)
+                .Select(v => new[]
+                {
+                    $"Plan {v.planId.ToString()[..8]}",
+                    v.validationDate.ToString("yyyy-MM-dd"),
+                    v.result.ToString(),
+                    v.comments
+                })
+                .ToList();
+        }
+        else
+        {
+            _rows = null;
+            _errorMessage = result.ErrorMessage ?? "Failed to load validations.";
+        }
+
+        _isLoading = false;
+    }
+
+    /// <summary>
+    /// Reloads the validations. Called by the parent page after a new
+    /// validation is recorded.
+    /// </summary>
+    public async Task RefreshAsync()
+    {
+        await LoadValidationsAsync();
+        StateHasChanged();
+    }
+}
