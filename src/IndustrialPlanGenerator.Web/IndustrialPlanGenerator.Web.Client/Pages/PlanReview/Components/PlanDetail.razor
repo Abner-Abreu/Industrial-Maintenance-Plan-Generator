@@ -85,63 +85,62 @@
             </tbody>
         </table>
 
-        @* ── 4. Validation form (RF-12) *@
-        @if (_plan.Plan.AllCriteriaMet)
+        @* ── 4. Validation form (RF-12) — always available: RI-32 blocks the
+              approval, not the review itself. *@
+        <h4>Validation</h4>
+
+        @if (!_plan.Plan.AllCriteriaMet)
         {
-            <h4>Validation</h4>
-            <div class="validation-form">
-                <div class="form-row">
-                    <label>
-                        <input type="radio" name="validation-result"
-                               checked="@(_selectedResult == ValidationResult.Approved)"
-                               @onchange="() => SelectResult(ValidationResult.Approved)" />
-                        Approve
-                    </label>
-                    <label>
-                        <input type="radio" name="validation-result"
-                               checked="@(_selectedResult == ValidationResult.Rejected)"
-                               @onchange="() => SelectResult(ValidationResult.Rejected)" />
-                        Reject
-                    </label>
-                </div>
-
-                <div class="form-row">
-                    <label for="observations">Observations</label>
-                    <textarea id="observations" rows="3" @bind="_observations"></textarea>
-                </div>
-
-                <div class="form-row">
-                    <label>
-                        <input type="checkbox" @bind="_newPlanRequired" />
-                        Request generation of a new plan
-                    </label>
-                </div>
-
-                @if (_formError != null)
-                {
-                    <p class="error-state">@_formError</p>
-                }
-
-                <button class="action-button" @onclick="SubmitValidationAsync" disabled="@(!CanSubmit || _submitting)">
-                    @(_submitting ? "Submitting..." : "Submit validation")
-                </button>
-            </div>
+            <p class="error-state">
+                This plan does not meet the generation criteria, so it cannot be approved.
+                Reject it with observations and request a new plan if needed.
+            </p>
         }
-        else
-        {
-            @* RI-32: the plan cannot be approved; the only valid actions are
-               rejecting it (with observations) and requesting a new plan. *@
-            <div class="error-state">
-                <p>This plan does not meet the generation criteria, so it cannot be approved.</p>
-                <p>Reject it with observations and request a new plan if needed.</p>
+
+        <div class="validation-form">
+            <div class="form-row">
+                <label>
+                    <input type="radio" name="validation-result"
+                           checked="@(_selectedResult == ValidationResult.Approved)"
+                           disabled="@(!_plan.Plan.AllCriteriaMet)"
+                           @onchange="() => SelectResult(ValidationResult.Approved)" />
+                    Approve
+                </label>
+                <label>
+                    <input type="radio" name="validation-result"
+                           checked="@(_selectedResult == ValidationResult.Rejected)"
+                           @onchange="() => SelectResult(ValidationResult.Rejected)" />
+                    Reject
+                </label>
             </div>
-        }
+
+            <div class="form-row">
+                <label for="observations">Observations</label>
+                <textarea id="observations" rows="3" @bind="_observations"></textarea>
+            </div>
+
+            <div class="form-row">
+                <label>
+                    <input type="checkbox" @bind="_newPlanRequired" />
+                    Request generation of a new plan
+                </label>
+            </div>
+
+            @if (_formError != null)
+            {
+                <p class="error-state">@_formError</p>
+            }
+
+            <button class="action-button" @onclick="SubmitValidationAsync" disabled="@(!CanSubmit || _submitting)">
+                @(_submitting ? "Submitting..." : "Submit validation")
+            </button>
+        </div>
     }
 </div>
 
 @code {
-    // The dossier of the selected plan, loaded by this component (Option A:
-    // each component owns its data, mirroring PlanList).
+    // The dossier of the selected plan, loaded by this component when the
+    // parent passes a new plan id.
     private PlanViewDto? _plan;
 
     private bool _isLoading;
@@ -213,8 +212,8 @@
 
     // TODO(backend-gap): PlanDto carries only techId (Guid) and the users API is
     // admin-only (PlantManager gets 403), so the creator's name cannot be
-    // resolved client-side. The gap was reported to the backend team; when they
-    // expose the creator name, replace this placeholder with the real value.
+    // resolved client-side. Once the API exposes the creator name, replace this
+    // placeholder with the real value.
     private string GetTechName(Guid techId) => "(pending backend)";
 
     // Same display-only lookup as PlanList. If it fails, fall back to the
