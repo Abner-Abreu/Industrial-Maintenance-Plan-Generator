@@ -8,9 +8,11 @@ namespace IndustrialPlanGenerator.Web.Client.Services.PlanReviewService;
 
 /// <summary>
 /// In-memory fake implementation of <see cref="IPlanReviewService"/> for UI
-/// development without a seeded database. It returns a small set of hardcoded
-/// plans and keeps validated ones in memory so the review flow can be walked
-/// end to end (the validated plan leaves the pending queue).
+/// development without a seeded database. It returns a demo dataset of
+/// hardcoded plans and keeps validated ones in memory so the review flow can
+/// be walked end to end (the validated plan leaves the pending queue). A few
+/// historical validations are seeded as well, so the validated-plans list has
+/// data to display without validating plans first.
 /// <para>State lives only for the browser session; refreshing the page resets it.</para>
 /// </summary>
 public class MockPlanReviewService : IPlanReviewService
@@ -22,17 +24,56 @@ public class MockPlanReviewService : IPlanReviewService
 
     private static readonly Guid TechId = Guid.Parse("22222222-2222-2222-2222-222222222222");
 
+    // Demo reviewer ids for the seeded validations. They simulate several Plant
+    // Managers so the validated-plans list shows history from different
+    // reviewers. The first id matches the Plant Manager user created by the
+    // database seeder; the other two are demo-only until the reviewers endpoint
+    // is available.
+    private static readonly Guid Reviewer1 = Guid.Parse("44444444-4444-4444-4444-444444444444");
+    private static readonly Guid Reviewer2 = Guid.Parse("66666666-6666-6666-6666-666666666666");
+    private static readonly Guid Reviewer3 = Guid.Parse("77777777-7777-7777-7777-777777777777");
+
     // In-memory queue: validating a plan actually removes it, so the demo
-    // behaves like the real flow (the reviewed plan leaves the list).
+    // behaves like the real flow (the reviewed plan leaves the list). Plan ids
+    // differ in their first characters so the short ids shown in the UI stay
+    // visually distinct.
     private readonly List<PlanDto> _plans = new()
     {
-        new(Guid.Parse("a0000000-0000-0000-0000-000000000001"), Line1,
+        new(Guid.Parse("a0000001-0000-0000-0000-000000000001"), Line1,
             TechId, new DateOnly(2026, 12, 1), PlanStatus.Generated, true),
-        new(Guid.Parse("a0000000-0000-0000-0000-000000000002"), Line2,
+        new(Guid.Parse("a0000002-0000-0000-0000-000000000002"), Line2,
+            TechId, new DateOnly(2026, 12, 2), PlanStatus.Generated, false),
+        new(Guid.Parse("a0000003-0000-0000-0000-000000000003"), Line1,
             TechId, new DateOnly(2026, 12, 3), PlanStatus.Generated, false),
+        new(Guid.Parse("a0000004-0000-0000-0000-000000000004"), Line2,
+            TechId, new DateOnly(2026, 12, 4), PlanStatus.Generated, true),
+        new(Guid.Parse("a0000005-0000-0000-0000-000000000005"), Line1,
+            TechId, new DateOnly(2026, 12, 5), PlanStatus.Generated, true),
+        new(Guid.Parse("a0000006-0000-0000-0000-000000000006"), Line2,
+            TechId, new DateOnly(2026, 12, 6), PlanStatus.Generated, false),
     };
 
-    private readonly List<ValidationDto> _validations = new();
+    // Seeded history so the validated-plans list shows data on first load.
+    // Results, dates and comment lengths vary on purpose: they exercise the
+    // sorting of every column, including empty observations.
+    private readonly List<ValidationDto> _validations =
+    [
+        new(Guid.NewGuid(), Guid.Parse("b0000001-0000-0000-0000-000000000001"), Reviewer1,
+            new DateOnly(2026, 12, 2), "All acceptance criteria verified against the production checklist.",
+            ValidationResult.Approved),
+        new(Guid.NewGuid(), Guid.Parse("b0000002-0000-0000-0000-000000000002"), Reviewer2,
+            new DateOnly(2026, 12, 4), "Task 3 exceeds the changeover window; regenerate with adjusted intervals.",
+            ValidationResult.Rejected),
+        new(Guid.NewGuid(), Guid.Parse("b0000003-0000-0000-0000-000000000003"), Reviewer1,
+            new DateOnly(2026, 12, 5), string.Empty,
+            ValidationResult.Approved),
+        new(Guid.NewGuid(), Guid.Parse("b0000004-0000-0000-0000-000000000004"), Reviewer3,
+            new DateOnly(2026, 12, 8), "Missing predictive task for the pressure sensor.",
+            ValidationResult.Rejected),
+        new(Guid.NewGuid(), Guid.Parse("b0000005-0000-0000-0000-000000000005"), Reviewer2,
+            new DateOnly(2026, 12, 10), "Reviewed and approved without observations.",
+            ValidationResult.Approved),
+    ];
 
     /// <inheritdoc />
     public Task<ServiceResult<List<PlanDto>>> GetPendingPlansAsync()
@@ -78,7 +119,7 @@ public class MockPlanReviewService : IPlanReviewService
         }
 
         var validation = new ValidationDto(
-            Guid.NewGuid(), planId, TechId,
+            Guid.NewGuid(), planId, Reviewer1,
             DateOnly.FromDateTime(DateTime.Today),
             request.Comments ?? string.Empty,
             request.Result);
@@ -92,6 +133,27 @@ public class MockPlanReviewService : IPlanReviewService
     /// <inheritdoc />
     public Task<ServiceResult<List<ValidationDto>>> GetValidationsAsync(Guid? reviewerId, ValidationResult? result, DateOnly? date)
     {
-        return Task.FromResult(ServiceResult<List<ValidationDto>>.Success(_validations.ToList()));
+        // Start with the full list
+        var query = _validations.AsEnumerable();
+
+        // Filter by reviewer (RF-19): only the validations made by the given reviewer
+        if (reviewerId.HasValue)
+        {
+            query = query.Where(v => v.planManagerId == reviewerId.Value);
+        }
+
+        // Filter by result (approved / rejected) if requested
+        if (result.HasValue)
+        {
+            query = query.Where(v => v.result == result.Value);
+        }
+
+        // Filter by exact date if requested
+        if (date.HasValue)
+        {
+            query = query.Where(v => v.validationDate == date.Value);
+        }
+
+        return Task.FromResult(ServiceResult<List<ValidationDto>>.Success(query.ToList()));
     }
 }
