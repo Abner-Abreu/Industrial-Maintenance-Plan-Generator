@@ -2,10 +2,13 @@
 
 @* ─────────────────────────────────────────────────────────────────────────────
    PlanReview (issue #45) — Plan Review & Validation page (RF-12, RF-19, RF-23).
-   Shell page for the Plant Manager: assembles the pending-plans queue (PlanList)
-   and the plan dossier + validation form (PlanDetail). It owns no data logic —
-   each component loads itself; the page only wires the communication between
-   them.
+   Shell page for the Plant Manager, organized in two tabs:
+   - Pending: the plans queue (PlanList) + the dossier and validation form
+     (PlanDetail) — where RF-12 happens.
+   - Validated: the recorded validations in a sortable, exportable table
+     (ValidatedPlansList) — where RF-19 and RF-23 happen.
+   The page owns no data logic — each component loads itself; the page only
+   switches tabs and wires the communication between the components.
    ───────────────────────────────────────────────────────────────────────────── *@
 
 <PageTitle>Plan Review & Validation</PageTitle>
@@ -14,23 +17,43 @@
     <Authorized>
         <div class="plan-review-container">
 
-            <!-- Header -->
+            <!-- Header with the Pending | Validated tab switcher -->
             <div class="plan-review-header">
                 <h1>Plan Review & Validation</h1>
+                <div class="plan-review-tabs">
+                    <button type="button"
+                            class="tab-button @(_activeTab == Tab.Pending ? "active" : "")"
+                            @onclick="() => SelectTab(Tab.Pending)">
+                        Pending
+                    </button>
+                    <button type="button"
+                            class="tab-button @(_activeTab == Tab.Validated ? "active" : "")"
+                            @onclick="() => SelectTab(Tab.Validated)">
+                        Validated
+                    </button>
+                </div>
             </div>
 
-            <!-- Main content split into two panels -->
             <div class="plan-review-content">
+                @if (_activeTab == Tab.Pending)
+                {
+                    <!-- Left panel: pending plans queue -->
+                    <div class="plan-review-left-panel">
+                        <PlanList @ref="_planListRef" OnPlanSelected="OnPlanSelected" />
+                    </div>
 
-                <!-- Left panel: pending plans queue -->
-                <div class="plan-review-left-panel">
-                    <PlanList @ref="_planListRef" OnPlanSelected="OnPlanSelected" />
-                </div>
-
-                <!-- Right panel: plan dossier + validation form (RF-12) -->
-                <div class="plan-review-right-panel">
-                    <PlanDetail SelectedPlanId="_selectedPlanId" OnPlanValidated="OnPlanValidated" />
-                </div>
+                    <!-- Right panel: plan dossier + validation form (RF-12) -->
+                    <div class="plan-review-right-panel">
+                        <PlanDetail SelectedPlanId="_selectedPlanId" OnPlanValidated="OnPlanValidated" />
+                    </div>
+                }
+                else
+                {
+                    <!-- Recorded validations, sortable and exportable (RF-19, RF-23) -->
+                    <div class="plan-review-full-panel">
+                        <ValidatedPlansList />
+                    </div>
+                }
             </div>
         </div>
     </Authorized>
@@ -42,11 +65,24 @@
 </AuthorizeView>
 
 @code {
-    // Reference to refresh the pending queue after a validation
+    // Reference to refresh the pending queue after a validation.
     private PlanList? _planListRef;
 
     // The plan currently selected in the list. Null = right panel placeholder.
     private Guid? _selectedPlanId;
+
+    private Tab _activeTab = Tab.Pending;
+
+    private enum Tab
+    {
+        Pending,
+        Validated
+    }
+
+    private void SelectTab(Tab tab)
+    {
+        _activeTab = tab;
+    }
 
     private void OnPlanSelected(Guid planId)
     {
@@ -63,5 +99,9 @@
         {
             await _planListRef.RefreshAsync();
         }
+
+        // The Validated tab does not need a manual refresh: its component is
+        // recreated every time the tab is opened, so it always fetches the
+        // current data on entry.
     }
 }
