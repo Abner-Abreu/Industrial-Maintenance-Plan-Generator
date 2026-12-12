@@ -1,5 +1,6 @@
 @inject IPlanReviewService PlanReviewService
 @inject ILinesManagementService LinesManagementService
+@inject IUserAdminService UserAdminService
 @using IndustrialPlanGenerator.Services.Contracts.Plans
 @using IndustrialPlanGenerator.Services.Contracts.Validations
 @using IndustrialPlanGenerator.Web.Client.Services.PlanReviewService
@@ -203,6 +204,7 @@
         {
             _plan = result.Data;
             await LoadLineNamesAsync();
+            await LoadTechNameAsync(_plan.Plan.techId);
         }
         else
         {
@@ -213,11 +215,30 @@
         _isLoading = false;
     }
 
-    // TODO(backend-gap): PlanDto carries only techId (Guid) and the users API is
-    // admin-only (PlantManager gets 403), so the creator's name cannot be
-    // resolved client-side. Once the API exposes the creator name, replace this
-    // placeholder with the real value.
-    private string GetTechName(Guid techId) => "(pending backend)";
+    // Creator names, resolved through the users API (USR-2) and cached by id.
+    // The endpoint is available to any authenticated role, so the Plant Manager
+    // can read it. A failed lookup falls back to the shortened id and keeps the
+    // dossier usable.
+    private readonly Dictionary<Guid, string> _techNames = new();
+
+    private async Task LoadTechNameAsync(Guid techId)
+    {
+        if (_techNames.ContainsKey(techId))
+        {
+            return;
+        }
+
+        var result = await UserAdminService.GetUserByIdAsync(techId);
+        if (result.IsSuccess && result.Data is not null)
+        {
+            _techNames[techId] = result.Data.Name;
+        }
+    }
+
+    private string GetTechName(Guid techId) =>
+        _techNames.TryGetValue(techId, out var name)
+            ? name
+            : $"User {techId.ToString()[..8]}";
 
     // Same display-only lookup as PlanList. If it fails, fall back to the
     // shortened line id without breaking the panel.

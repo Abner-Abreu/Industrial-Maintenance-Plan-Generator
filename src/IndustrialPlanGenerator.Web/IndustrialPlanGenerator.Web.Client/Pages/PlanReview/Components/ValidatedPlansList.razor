@@ -1,4 +1,5 @@
 @inject IPlanReviewService PlanReviewService
+@inject IUserAdminService UserAdminService
 @inject HttpClient Http
 @inject IJSRuntime Js
 @implements IAsyncDisposable
@@ -23,9 +24,9 @@
                 @onchange="OnReviewerChangedAsync"
                 disabled="@_isLoading">
             <option value="">All reviewers</option>
-            @foreach (var reviewerId in _reviewerIds)
+            @foreach (var reviewerId in _reviewerIds.OrderBy(id => GetReviewerDisplay(id)))
             {
-                <option value="@reviewerId">@reviewerId</option>
+                <option value="@reviewerId">@GetReviewerDisplay(reviewerId)</option>
             }
         </select>
 
@@ -87,9 +88,12 @@
     private string _selectedReviewerIdText = string.Empty;
     private Guid? _selectedReviewerId;
 
-    // Distinct reviewer ids populate the filter options.
+    // Distinct reviewer ids populate the filter options. Names are resolved
+    // through the users API and cached; the id stays as the option value, so
+    // the filter keeps working even when a name cannot be resolved.
     private List<Guid> _reviewerIds = [];
-    private bool _reviewerIdsLoaded;
+    private readonly Dictionary<Guid, string> _reviewerNames = new();
+    private readonly HashSet<Guid> _reviewerNamesRequested = [];
 
     private SortableTable? _table;
     private IJSObjectReference? _downloadModule;
@@ -124,15 +128,14 @@
 
         if (result.IsSuccess && result.Data is not null)
         {
-            if (!_reviewerIdsLoaded)
-            {
-                _reviewerIds = result.Data
-                    .Select(v => v.planManagerId)
-                    .Distinct()
-                    .OrderBy(id => id)
-                    .ToList();
-                _reviewerIdsLoaded = true;
-            }
+            // Reviewer options come from the loaded validations. The union keeps
+            // the existing options when a filter narrows the result set.
+            _reviewerIds = _reviewerIds
+                .Union(result.Data.Select(v => v.planManagerId))
+                .OrderBy(id => id)
+                .ToList();
+
+            await LoadReviewerNamesAsync();
 
             // SortableTable consumes plain strings. Dates use ISO format so the
             // text sort matches the chronological order (documented limitation
@@ -158,6 +161,32 @@
     }
 
     /// <summary>
+    /// Resolves reviewer ids to user names through the users API (USR-2) and
+    /// caches the result. Failed lookups fall back to the shortened id, so the
+    /// filter stays usable even with demo data.
+    /// </summary>
+    private async Task LoadReviewerNamesAsync()
+    {
+        foreach (var reviewerId in _reviewerIds)
+        {
+            if (!_reviewerNamesRequested.Add(reviewerId))
+            {
+                continue;
+            }
+
+            var result = await UserAdminService.GetUserByIdAsync(reviewerId);
+            _reviewerNames[reviewerId] = result.IsSuccess && result.Data is not null
+                ? result.Data.Name
+                : $"User {reviewerId.ToString()[..8]}";
+        }
+    }
+
+    private string GetReviewerDisplay(Guid reviewerId) =>
+        _reviewerNames.TryGetValue(reviewerId, out var name)
+            ? name
+            : $"User {reviewerId.ToString()[..8]}";
+
+    /// <summary>
     /// Exports the currently visible table data to a PDF. The table snapshot
     /// preserves the active reviewer filter and the user-selected sort order.
     /// </summary>
@@ -176,7 +205,7 @@
             // QuestPDF runs on the server, so the visible table snapshot is
             // serialized and returned as a generated PDF response.
             var title = _selectedReviewerId.HasValue
-                ? $"Plan Review - Validations by {_selectedReviewerId}"
+                ? $"Plan Review - Validations by {GetReviewerDisplay(_selectedReviewerId.Value)}"
                 : "Plan Review - Validation History";
             var encodedTitle = Uri.EscapeDataString(title);
 

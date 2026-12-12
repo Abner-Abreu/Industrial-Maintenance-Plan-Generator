@@ -56,8 +56,7 @@
     private List<PlanDto>? _plans;
 
     // lineId -> line name, resolved client-side through the lines API because
-    // PlanDto only carries the line id (backend gap reported: technician name
-    // is not available to PlantManager either — users API is admin-only).
+    // PlanDto only carries the line id and the queue shows the line name.
     private Dictionary<Guid, string> _lineNames = new();
 
     private bool _isLoading = true;
