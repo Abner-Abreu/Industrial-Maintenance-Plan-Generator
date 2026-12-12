@@ -1,44 +1,75 @@
-.validated-filter {
+/* Layout only for the validation history. Table behavior and appearance are
+   provided by the shared SortableTable component; form controls and buttons
+   come from app.css. */
+
+.validated-list {
     display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+}
+
+.validated-toolbar {
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.75rem;
-    padding: 1rem;
-    border-bottom: 1px solid var(--color-border);
+    margin-bottom: 0.75rem;
 }
 
-.validated-filter label {
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: var(--color-text);
-}
-
-.validated-filter select {
-    min-width: 18rem;
-    max-width: 100%;
-}
-
-.validated-filter .action-button {
+.validated-toolbar .action-button {
     margin-left: auto;
 }
 
+.validated-table {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+/* Keep the shared table inside the available panel height and allow long
+   observations to wrap instead of forcing horizontal scrolling. */
+.validated-table ::deep .st-scroll {
+    width: 100%;
+    max-height: 100%;
+}
+
+.validated-table ::deep .st-table th,
+.validated-table ::deep .st-table td {
+    padding: 1rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.validated-table ::deep .st-table .st-sort {
+    padding: 1rem;
+}
+
+.loading-state,
+.empty-state,
+.error-state {
+    padding: 0.75rem 0;
+    color: var(--color-text-muted);
+}
+
+.error-state {
+    color: var(--color-danger);
+}
+
 .export-error {
-    margin: 0.75rem 1rem 0;
+    margin: 0.5rem 0 0;
     font-size: 0.875rem;
     color: var(--color-danger);
 }
 
 @media (max-width: 768px) {
-    .validated-filter {
+    .validated-toolbar {
         align-items: stretch;
         flex-direction: column;
         gap: 0.5rem;
     }
 
-    .validated-filter select {
-        min-width: 0;
-    }
-
-    .validated-filter .action-button {
+    .validated-toolbar .action-button {
         margin-left: 0;
     }
 }

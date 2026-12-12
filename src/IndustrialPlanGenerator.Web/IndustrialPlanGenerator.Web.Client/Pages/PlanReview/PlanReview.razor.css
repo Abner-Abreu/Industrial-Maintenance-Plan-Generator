@@ -1,59 +1,100 @@
-/* Layout for the Plan Review & Validation page. Mirrors Admin.razor.css so
-   both pages share the same visual language. All colors come from the global
-   CSS variables defined in app.css. */
+/* Page-specific layout for Plan Review & Validation.
+   Colors, typography, form controls and action buttons are defined globally
+   in app.css; this file only adapts those patterns to the page layout. */
 
 .plan-review-container {
     display: flex;
     flex-direction: column;
-    gap: 1.5rem;
+    gap: 1rem;
     padding: 1rem;
     height: 100%;
 }
 
+.plan-review-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
 .plan-review-header h1 {
-    font-size: 1.25rem;
     margin: 0;
+    font-family: var(--font-heading);
+    font-size: 1.25rem;
+    font-weight: 600;
     color: var(--color-text);
 }
 
-.plan-review-content {
+.plan-review-tabs {
     display: flex;
-    gap: 1.5rem;
-    flex: 1;
-    min-height: 0; /* Allows the panels to scroll inside */
+    flex-wrap: wrap;
+    gap: 0.5rem;
 }
 
-/* Left panel: pending plans queue */
-.plan-review-left-panel {
-    flex: 1;
-    background: var(--color-surface);
-    border-radius: 0.5rem;
+.tab-button {
+    padding: 0.5rem 1rem;
     border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+    background-color: var(--color-surface);
+    font-family: var(--font-body);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    line-height: 1.5;
+    color: var(--color-text);
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.tab-button:hover:not(.active) {
+    border-color: var(--color-accent);
+    background-color: color-mix(in srgb, var(--color-accent) 6%, var(--color-surface));
+}
+
+.tab-button.active {
+    border-color: var(--color-accent);
+    background-color: var(--color-accent);
+    color: var(--color-text-secondary);
+}
+
+.plan-review-content {
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr);
+    gap: 1rem;
+    align-items: stretch;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.plan-review-left-panel,
+.plan-review-right-panel,
+.plan-review-full-panel {
+    min-width: 0;
+    padding: 1rem;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
     display: flex;
     flex-direction: column;
     overflow: hidden;
 }
 
-/* Right panel: plan dossier + validation form */
-.plan-review-right-panel {
-    flex: 2;
-    background: var(--color-surface);
-    border-radius: 0.5rem;
-    border: 1px solid var(--color-border);
-    display: flex;
-    flex-direction: column;
-    overflow-y: auto;
+/* The validation history is the only child in the content grid, so it spans
+   both columns and uses the full available width on desktop. */
+.plan-review-full-panel {
+    grid-column: 1 / -1;
 }
 
-/* Responsive: stack the panels on small screens (same as Admin) */
-@media (max-width: 768px) {
-    .plan-review-content {
-        flex-direction: column;
-    }
+/* The right panel is the fixed-size scroll boundary; PlanDetail scrolls inside
+   it so long task tables and the validation form remain reachable. */
+.plan-review-right-panel {
+    overflow: hidden;
+}
 
-    .plan-review-left-panel,
-    .plan-review-right-panel {
-        flex: none;
-        height: 400px;
+@media (min-width: 768px) {
+    .plan-review-content {
+        grid-template-columns: minmax(220px, 1fr) 2fr;
     }
 }

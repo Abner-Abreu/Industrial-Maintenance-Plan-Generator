@@ -1,6 +1,5 @@
-/* Styles for the pending-plans queue. Mirrors UserList.razor.css so both
-   selection lists share the same visual language. Colors come from the global
-   CSS variables in app.css. */
+/* Styles for the pending-plans queue. Visual values follow the shared patterns
+   defined in app.css; colors and typography come from the global variables. */
 
 .plan-list-container {
     height: 100%;
@@ -12,6 +11,8 @@
 .plan-table {
     width: 100%;
     border-collapse: collapse;
+    font-size: 0.9375rem;
+    color: var(--color-text);
     text-align: left;
 }
 
@@ -23,29 +24,27 @@
 
 .plan-row {
     cursor: pointer;
-    transition: background-color 0.2s ease;
+    transition: background-color 0.15s ease;
 }
 
 .plan-row:hover {
-    background-color: color-mix(in srgb, var(--color-border) 30%, var(--color-surface));
+    background-color: color-mix(in srgb, var(--color-accent) 6%, transparent);
 }
 
-/* Selected state: same inset box-shadow approach as UserList — with
-   border-collapse: collapse, a border on the rows shifts the whole table's
-   left grid line, while a box-shadow is purely decorative. */
+/* A box-shadow is used instead of a left border because the table uses
+   border-collapse: collapse; this keeps the table layout stable. */
 .plan-row.selected {
-    background-color: color-mix(in srgb, var(--color-accent) 15%, transparent);
+    background-color: color-mix(in srgb, var(--color-accent) 12%, transparent);
 }
 
 .plan-row.selected td {
     box-shadow: inset 3px 0 0 0 var(--color-accent);
 }
 
-/* States */
 .loading-state,
 .empty-state,
 .error-state {
-    padding: 2rem;
+    padding: 0.75rem 0;
     text-align: center;
     color: var(--color-text-muted);
 }

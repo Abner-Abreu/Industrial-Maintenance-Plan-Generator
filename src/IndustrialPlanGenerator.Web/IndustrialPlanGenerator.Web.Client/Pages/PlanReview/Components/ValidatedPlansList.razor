@@ -12,11 +12,11 @@
    Rendered with SortableTable to support column sorting and PDF export
    of the visible data (RF-23). *@
 
-<div class="validated-list-container">
+<div class="validated-list">
     @* Reviewer filter for the validation history (RF-19).
    Reviewer options are derived from the loaded validations. *@
-    <div class="validated-filter">
-        <label for="reviewer-filter">Reviewer</label>
+    <div class="validated-toolbar">
+        <label for="reviewer-filter" class="form-label">Reviewer</label>
         <select id="reviewer-filter"
                 class="form-control"
                 value="@_selectedReviewerIdText"
@@ -57,12 +57,15 @@
     }
     else
     {
-        <SortableTable @ref="_table"
-                       Rows="_rows"
-                       Titles="_titles"
-                       NameTitle="Validated on"
-                       MaxHeight="24rem"
-                       AriaLabel="Validation history" />
+        <div class="validated-table">
+            <SortableTable @ref="_table"
+                           Rows="_rows"
+                           Titles="_titles"
+                           NameTitle="Validated on"
+                           MaxHeight="100%"
+                           MaxWidth="100%"
+                           AriaLabel="Validation history" />
+        </div>
 
         @if (_exportError is not null)
         {
