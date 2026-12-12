@@ -30,10 +30,9 @@ public static class UserEndpoints
             .RequireAuthorization()
             .WithName("GetUser")
             .WithSummary("User details (USR-2).")
-            .WithDescription("Administrators can view any user; other roles can view only their own.")
+            .WithDescription("Any authenticated user can view any user (for example, to show a worker's name from its id).")
             .Produces<UserDetailDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         group.MapPost("/", Create)

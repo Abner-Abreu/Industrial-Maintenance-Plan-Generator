@@ -45,11 +45,8 @@ public sealed class UserService(
 
     public async Task<UserDetailDto> GetAsync(Guid id, CancellationToken ct = default)
     {
-        // El permiso se comprueba antes de buscar, para que un usuario sin permiso no pueda
-        // averiguar qué ids existen.
-        if (currentUser.Role != UserRole.Administrator && currentUser.Id != id)
-            throw new ForbiddenException();
-
+        // Cualquier usuario autenticado puede consultar a cualquier otro (por ejemplo, para mostrar el nombre
+        // de un trabajador a partir de su id). La autenticación se exige en el endpoint.
         var user = await uow.Users.GetByIdAsync(id, ct)
             ?? throw new EntityNotFoundException(typeof(User), id);
 

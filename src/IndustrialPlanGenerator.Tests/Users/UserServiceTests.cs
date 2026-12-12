@@ -178,14 +178,21 @@ public class UserServiceTests
         Assert.Empty(dto.Lines);
     }
 
-    [Fact]
-    public async Task Obtener_otro_usuario_sin_ser_administrador_lanza_ForbiddenException_sin_consultar()
+    [Theory]
+    [InlineData(UserRole.Administrator)]
+    [InlineData(UserRole.PlantManager)]
+    [InlineData(UserRole.Technician)]
+    [InlineData(UserRole.Operator)]
+    public async Task Obtener_otro_usuario_esta_permitido_para_cualquier_rol(UserRole quienPregunta)
     {
-        Como(Guid.CreateVersion7(), UserRole.Technician);
+        var otro = CrearUsuario("marta", UserRole.PlantManager);
+        Como(Guid.CreateVersion7(), quienPregunta);
+        _users.Setup(u => u.GetByIdAsync(otro.Id, It.IsAny<CancellationToken>())).ReturnsAsync(otro);
 
-        await Assert.ThrowsAsync<ForbiddenException>(() => _service.GetAsync(Guid.CreateVersion7()));
+        var dto = await _service.GetAsync(otro.Id);
 
-        _users.Verify(u => u.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        Assert.Equal(otro.Id, dto.Id);
+        Assert.Equal("marta", dto.Name);
     }
 
     [Fact]
