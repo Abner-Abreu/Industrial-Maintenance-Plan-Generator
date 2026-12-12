@@ -1,0 +1,89 @@
+/* Scoped styles for the assignations page. Layout and buttons come from app.css. */
+
+/* Keep long lists scrollable next to the detail panel on wide screens */
+@media (min-width: 768px) {
+    .list-panel {
+        max-height: calc(100vh - 8rem);
+        overflow-y: auto;
+    }
+}
+
+/* Buttons do not inherit the body font by default */
+.list-item {
+    font-family: var(--font-body);
+}
+
+.list-item:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+}
+
+.list-item-meta {
+    white-space: nowrap;
+}
+
+.message {
+    margin: 0;
+    color: var(--color-text-muted);
+}
+
+.message.error {
+    margin-bottom: 0.75rem;
+    color: var(--color-danger);
+}
+
+.detail-header {
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.detail-header h4 {
+    margin: 0 0 0.25rem;
+}
+
+.section-title {
+    margin: 1.5rem 0 0.5rem;
+    font-size: 1rem;
+}
+
+.facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+    gap: 0.75rem 1rem;
+    margin: 0;
+}
+
+.facts dt {
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+    font-weight: 400;
+}
+
+.facts dd {
+    margin: 0;
+    font-weight: 500;
+}
+
+/* Plan status badge */
+.status {
+    display: inline-block;
+    padding: 0.125rem 0.5rem;
+    border-radius: 0.5rem;
+    background-color: rgba(23, 104, 229, 0.12);
+    font-size: 0.8125rem;
+}
+
+.status-validated {
+    background-color: #dcf2e3;
+    color: #17633a;
+}
+
+.status-rejected {
+    background-color: #f8e0e4;
+    color: var(--color-danger);
+}
+
+.table {
+    margin: 0;
+    font-size: 0.875rem;
+}

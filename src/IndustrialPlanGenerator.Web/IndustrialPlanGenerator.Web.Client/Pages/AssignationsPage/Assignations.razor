@@ -1,0 +1,268 @@
+@page "/assignations"
+
+@using System.Globalization
+@using IndustrialPlanGenerator.Services.Contracts.Plans
+@using IndustrialPlanGenerator.Web.Client.Services.PlanAssignationsService
+@using IndustrialPlanGenerator.Web.Client.Services.PlanAssignationsService.Models
+
+@attribute [Authorize(Roles = "Administrator")]
+
+@implements IDisposable
+@inject IAssignationsService AssignationsService
+
+<h2 class="page-title">Assignations</h2>
+
+<div class="split-layout">
+    <section class="split-panel list-panel" aria-label="Assignation list">
+        @if (_listError is not null)
+        {
+            <p class="message error" role="alert">@_listError</p>
+            <button type="button" class="action-button secondary" @onclick="LoadAssignationsAsync">Try again</button>
+        }
+        else if (_assignations is null)
+        {
+            <p class="message" role="status">Loading assignations…</p>
+        }
+        else if (_assignations.Count == 0)
+        {
+            <p class="message">There are no assignations yet.</p>
+        }
+        else
+        {
+            <ul>
+                @foreach (var item in _assignations)
+                {
+                    var isSelected = item.Id == _selected?.Id;
+
+                    <li @key="item.Id">
+                        <button type="button"
+                                class="list-item @(isSelected ? "selected" : null)"
+                                aria-current="@(isSelected ? "true" : null)"
+                                @onclick="() => SelectAsync(item)">
+                            <span class="list-item-content">
+                                <span class="list-item-title">@item.OperatorName</span>
+                                <span class="list-item-subtitle">
+                                    Plan @ShortId(item.Plan.Id) by @item.Plan.CreatorName
+                                </span>
+                            </span>
+                            <span class="list-item-meta">@FormatDate(item.Date)</span>
+                        </button>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+
+    <section class="split-panel" aria-live="polite">
+        @if (_selected is null)
+        {
+            <p class="message">Select an assignation to see its details.</p>
+        }
+        else
+        {
+            <header class="detail-header">
+                <h4>@_selected.OperatorName</h4>
+                <p class="message">Assigned on @FormatDate(_selected.Date)</p>
+            </header>
+
+            @if (_detailError is not null)
+            {
+                <p class="message error" role="alert">@_detailError</p>
+                <button type="button" class="action-button secondary" @onclick="() => SelectAsync(_selected!)">
+                    Try again
+                </button>
+            }
+            else if (_detail is null)
+            {
+                <p class="message" role="status">Loading plan…</p>
+            }
+            else
+            {
+                <h5 class="section-title">Plan @ShortId(_detail.Plan.id)</h5>
+                <dl class="facts">
+                    <div>
+                        <dt>Created by</dt>
+                        <dd>@_selected.Plan.CreatorName</dd>
+                    </div>
+                    <div>
+                        <dt>Created on</dt>
+                        <dd>@FormatDate(_detail.Plan.creationDate)</dd>
+                    </div>
+                    <div>
+                        <dt>Status</dt>
+                        <dd>
+                            <span class="status status-@_detail.Plan.Status.ToString().ToLowerInvariant()">
+                                @_detail.Plan.Status
+                            </span>
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>All criteria met</dt>
+                        <dd>@(_detail.Plan.AllCriteriaMet ? "Yes" : "No")</dd>
+                    </div>
+                </dl>
+
+                <h5 class="section-title">Parameters</h5>
+                @if (_detail.Parameters is { } parameters)
+                {
+                    <dl class="facts">
+                        <div>
+                            <dt>Preventive</dt>
+                            <dd>@FormatPercent(parameters.PreventiveProportion)</dd>
+                        </div>
+                        <div>
+                            <dt>Corrective</dt>
+                            <dd>@FormatPercent(parameters.CorrectiveProportion)</dd>
+                        </div>
+                        <div>
+                            <dt>Predictive</dt>
+                            <dd>@FormatPercent(parameters.PredictiveProportion)</dd>
+                        </div>
+                        <div>
+                            <dt>Total tasks</dt>
+                            <dd>@parameters.TotalTasks</dd>
+                        </div>
+                        <div>
+                            <dt>System coverage</dt>
+                            <dd>@FormatPercent(parameters.SystemCoverage)</dd>
+                        </div>
+                    </dl>
+                }
+                else
+                {
+                    <p class="message">This plan has no recorded parameters.</p>
+                }
+
+                <h5 class="section-title">Validation</h5>
+                @if (_detail.Validation is { } validation)
+                {
+                    <p>@validation.result on @FormatDate(validation.validacionDate)</p>
+                    @if (!string.IsNullOrWhiteSpace(validation.comments))
+                    {
+                        <p class="message">@validation.comments</p>
+                    }
+                }
+                else
+                {
+                    <p class="message">This plan has no validation.</p>
+                }
+
+                <h5 class="section-title">Tasks</h5>
+                @if (_detail.PlanTasks.Count == 0)
+                {
+                    <p class="message">This plan has no tasks.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle">
+                            <thead>
+                                <tr>
+                                    <th scope="col">#</th>
+                                    <th scope="col">Description</th>
+                                    <th scope="col">Type</th>
+                                    <th scope="col">Criticality</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var entry in _detail.PlanTasks.OrderBy(t => t.order))
+                                {
+                                    <tr @key="entry.task.id">
+                                        <td>@entry.order</td>
+                                        <td>@entry.task.description</td>
+                                        <td>@entry.task.type</td>
+                                        <td>@entry.task.criticality</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            }
+        }
+    </section>
+</div>
+
+@code {
+    private readonly CancellationTokenSource _pageCts = new();
+    private CancellationTokenSource? _detailCts;
+
+    private List<AssignationItem>? _assignations;
+    private AssignationItem? _selected;
+    private PlanViewDto? _detail;
+    private string? _listError;
+    private string? _detailError;
+
+    protected override Task OnInitializedAsync() => LoadAssignationsAsync();
+
+    /// <summary>Loads all the assignations, newest first.</summary>
+    private async Task LoadAssignationsAsync()
+    {
+        _listError = null;
+        _assignations = null;
+
+        try
+        {
+            var items = await AssignationsService.LoadAssignationsAsync(ct: _pageCts.Token);
+            _assignations = items.OrderByDescending(a => a.Date).ThenBy(a => a.OperatorName).ToList();
+        }
+        catch (OperationCanceledException) when (_pageCts.IsCancellationRequested)
+        {
+            // The page was closed while loading.
+        }
+        catch (HttpRequestException)
+        {
+            _listError = "The assignations could not be loaded.";
+        }
+    }
+
+    /// <summary>Selects an assignation and loads the detail of its plan.</summary>
+    private async Task SelectAsync(AssignationItem item)
+    {
+        // Cancel the previous request so a slow response cannot replace a newer selection.
+        _detailCts?.Cancel();
+        _detailCts?.Dispose();
+        _detailCts = CancellationTokenSource.CreateLinkedTokenSource(_pageCts.Token);
+        var token = _detailCts.Token;
+
+        _selected = item;
+        _detail = null;
+        _detailError = null;
+
+        try
+        {
+            var detail = await AssignationsService.LoadPlanDetailAsync(item.Plan.Id, token);
+            if (!token.IsCancellationRequested)
+            {
+                _detail = detail;
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // A newer selection replaced this one.
+        }
+        catch (HttpRequestException ex)
+        {
+            if (!token.IsCancellationRequested)
+            {
+                _detailError = ex.StatusCode == HttpStatusCode.NotFound
+                    ? "This plan no longer exists."
+                    : "The plan details could not be loaded.";
+            }
+        }
+    }
+
+    private static string ShortId(Guid id) => id.ToString("N")[..8];
+
+    private static string FormatDate(DateOnly date) => date.ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
+
+    // Assumes proportions are fractions between 0 and 1.
+    private static string FormatPercent(double value) => value.ToString("P0", CultureInfo.InvariantCulture);
+
+    public void Dispose()
+    {
+        _pageCts.Cancel();
+        _detailCts?.Dispose();
+        _pageCts.Dispose();
+    }
+}
