@@ -15,7 +15,10 @@
    - A rejection requires observations.
    ───────────────────────────────────────────────────────────────────────────── *@
 
-<div class="plan-detail-container">
+@* Keying the container by the selected plan recreates it when the reviewer
+   switches plans, so each dossier opens at the top instead of preserving the
+   previous plan's scroll position. *@
+<div class="plan-detail-container" @key="SelectedPlanId">
     @if (!SelectedPlanId.HasValue)
     {
         <div class="empty-state">
