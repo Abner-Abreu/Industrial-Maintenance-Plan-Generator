@@ -1,8 +1,9 @@
 @page "/assignations"
 
 @using System.Globalization
-@using System.Net
+@using IndustrialPlanGenerator.Services.Contracts.PlanAssig
 @using IndustrialPlanGenerator.Services.Contracts.Plans
+@using IndustrialPlanGenerator.Web.Client.Pages.AssignationsPage.Components
 @using IndustrialPlanGenerator.Web.Client.Services.PlanAssignationsService
 @using IndustrialPlanGenerator.Web.Client.Services.PlanAssignationsService.Models
 
@@ -15,6 +16,11 @@
 
 <div class="split-layout">
     <section class="split-panel list-panel" aria-label="Assignation list">
+        <button type="button" class="action-button new-button"
+                disabled="@(_assignations is null || _showForm)" @onclick="OpenFormAsync">
+            + New assignation
+        </button>
+
         @if (_notice is not null)
         {
             <p class="notice" role="status">@_notice</p>
@@ -60,7 +66,95 @@
     </section>
 
     <section class="split-panel" aria-live="polite">
-        @if (_selected is null)
+        @if (_showForm)
+        {
+            var selectedPlan = _plans?.FirstOrDefault(p => p.Id == _planId);
+
+            <header class="detail-header">
+                <div class="header-fields">
+                    <select class="form-control" aria-label="Plan"
+                            disabled="@(_plans is null || _isSaving)"
+                            value="@_planId?.ToString()" @onchange="OnPlanChangedAsync">
+                        <option value="">@(_plans is null ? "Loading plans…" : "Select a plan")</option>
+                        @foreach (var plan in _plans ?? [])
+                        {
+                            <option value="@plan.Id.ToString()">
+                                Plan @ShortId(plan.Id) · @FormatDate(plan.CreationDate) · @plan.CreatorName
+                            </option>
+                        }
+                    </select>
+
+                    <select class="form-control" aria-label="Operator"
+                            disabled="@(_operators is null || _isSaving)"
+                            value="@_operatorId?.ToString()" @onchange="OnOperatorChanged">
+                        <option value="">
+                            @(_planId is null ? "Select a plan first"
+                                : _operators is null ? "Loading operators…"
+                                : "Select an operator")
+                        </option>
+                        @foreach (var user in _operators ?? [])
+                        {
+                            var isAssigned = _assignedIds.Contains(user.Id);
+
+                            <option value="@user.Id.ToString()" disabled="@isAssigned">
+                                @user.Name @(isAssigned ? "(already assigned)" : "")
+                            </option>
+                        }
+                    </select>
+                </div>
+
+                <div class="header-actions">
+                    <button type="button" class="action-button secondary" disabled="@_isSaving" @onclick="CloseForm">
+                        Discard
+                    </button>
+                    <button type="button" class="action-button"
+                            disabled="@(_operatorId is null || _isSaving)" @onclick="CreateAsync">
+                        @(_isSaving ? "Assigning…" : "Assign plan")
+                    </button>
+                </div>
+            </header>
+
+            @if (_formError is not null)
+            {
+                <p class="message error" role="alert">@_formError</p>
+            }
+
+            @if (_loadError is not null)
+            {
+                <p class="message error" role="alert">@_loadError</p>
+                <button type="button" class="action-button secondary" @onclick="RetryLoadAsync">Try again</button>
+            }
+
+            @if (_plans is { Count: 0 })
+            {
+                <p class="message">There are no validated plans to assign.</p>
+            }
+            else if (_operators is not null && _operators.All(o => _assignedIds.Contains(o.Id)))
+            {
+                <p class="message">There are no available operators on this plan's line.</p>
+            }
+
+            @if (selectedPlan is null)
+            {
+                <p class="message">Select a plan to see its details.</p>
+            }
+            else if (_detailError is not null)
+            {
+                <p class="message error" role="alert">@_detailError</p>
+                <button type="button" class="action-button secondary" @onclick="() => LoadDetailAsync(selectedPlan.Id)">
+                    Try again
+                </button>
+            }
+            else if (_detail is null)
+            {
+                <p class="message" role="status">Loading plan…</p>
+            }
+            else
+            {
+                <PlanDetail Detail="_detail" CreatorName="@selectedPlan.CreatorName" />
+            }
+        }
+        else if (_selected is null)
         {
             <p class="message">Select an assignation to see its details.</p>
         }
@@ -89,106 +183,7 @@
             }
             else
             {
-                <h5 class="section-title">Plan @ShortId(_detail.Plan.id)</h5>
-                <dl class="facts">
-                    <div>
-                        <dt>Created by</dt>
-                        <dd>@_selected.Plan.CreatorName</dd>
-                    </div>
-                    <div>
-                        <dt>Created on</dt>
-                        <dd>@FormatDate(_detail.Plan.creationDate)</dd>
-                    </div>
-                    <div>
-                        <dt>Status</dt>
-                        <dd>
-                            <span class="status status-@_detail.Plan.Status.ToString().ToLowerInvariant()">
-                                @_detail.Plan.Status
-                            </span>
-                        </dd>
-                    </div>
-                    <div>
-                        <dt>All criteria met</dt>
-                        <dd>@(_detail.Plan.AllCriteriaMet ? "Yes" : "No")</dd>
-                    </div>
-                </dl>
-
-                <h5 class="section-title">Parameters</h5>
-                @if (_detail.Parameters is { } parameters)
-                {
-                    <dl class="facts">
-                        <div>
-                            <dt>Preventive</dt>
-                            <dd>@FormatPercent(parameters.PreventiveProportion)</dd>
-                        </div>
-                        <div>
-                            <dt>Corrective</dt>
-                            <dd>@FormatPercent(parameters.CorrectiveProportion)</dd>
-                        </div>
-                        <div>
-                            <dt>Predictive</dt>
-                            <dd>@FormatPercent(parameters.PredictiveProportion)</dd>
-                        </div>
-                        <div>
-                            <dt>Total tasks</dt>
-                            <dd>@parameters.TotalTasks</dd>
-                        </div>
-                        <div>
-                            <dt>System coverage</dt>
-                            <dd>@FormatPercent(parameters.SystemCoverage)</dd>
-                        </div>
-                    </dl>
-                }
-                else
-                {
-                    <p class="message">This plan has no recorded parameters.</p>
-                }
-
-                <h5 class="section-title">Validation</h5>
-                @if (_detail.Validation is { } validation)
-                {
-                    <p>@validation.result on @FormatDate(validation.validacionDate)</p>
-                    @if (!string.IsNullOrWhiteSpace(validation.comments))
-                    {
-                        <p class="message">@validation.comments</p>
-                    }
-                }
-                else
-                {
-                    <p class="message">This plan has no validation.</p>
-                }
-
-                <h5 class="section-title">Tasks</h5>
-                @if (_detail.PlanTasks.Count == 0)
-                {
-                    <p class="message">This plan has no tasks.</p>
-                }
-                else
-                {
-                    <div class="table-responsive">
-                        <table class="table table-sm align-middle">
-                            <thead>
-                                <tr>
-                                    <th scope="col">#</th>
-                                    <th scope="col">Description</th>
-                                    <th scope="col">Type</th>
-                                    <th scope="col">Criticality</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var entry in _detail.PlanTasks.OrderBy(t => t.order))
-                                {
-                                    <tr @key="entry.task.id">
-                                        <td>@entry.order</td>
-                                        <td>@entry.task.description</td>
-                                        <td>@entry.task.type</td>
-                                        <td>@entry.task.criticality</td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                }
+                <PlanDetail Detail="_detail" CreatorName="@_selected.Plan.CreatorName" />
             }
         }
     </section>
@@ -240,6 +235,18 @@
     private bool _focusDialog;
     private ElementReference _keepButton;
 
+    // Creation form state.
+    private CancellationTokenSource? _operatorsCts;
+    private bool _showForm;
+    private bool _isSaving;
+    private List<PlanSummary>? _plans;
+    private List<UserSummaryDto>? _operators;
+    private HashSet<Guid> _assignedIds = [];
+    private Guid? _planId;
+    private Guid? _operatorId;
+    private string? _loadError;
+    private string? _formError;
+
     protected override Task OnInitializedAsync() => LoadAssignationsAsync();
 
     /// <summary>Loads all the assignations, newest first.</summary>
@@ -266,20 +273,35 @@
     /// <summary>Selects an assignation and loads the detail of its plan.</summary>
     private async Task SelectAsync(AssignationItem item)
     {
+        if (_isSaving)
+        {
+            return;
+        }
+
+        _operatorsCts?.Cancel();
+        _showForm = false;
+
+        _selected = item;
+        _notice = null;
+
+        await LoadDetailAsync(item.Plan.Id);
+    }
+
+    /// <summary>Loads a plan detail, discarding any previous request.</summary>
+    private async Task LoadDetailAsync(Guid planId)
+    {
         // Cancel the previous request so a slow response cannot replace a newer selection.
         _detailCts?.Cancel();
         _detailCts?.Dispose();
         _detailCts = CancellationTokenSource.CreateLinkedTokenSource(_pageCts.Token);
         var token = _detailCts.Token;
 
-        _selected = item;
-        _notice = null;
         _detail = null;
         _detailError = null;
 
         try
         {
-            var detail = await AssignationsService.LoadPlanDetailAsync(item.Plan.Id, token);
+            var detail = await AssignationsService.LoadPlanDetailAsync(planId, token);
             if (!token.IsCancellationRequested)
             {
                 _detail = detail;
@@ -373,17 +395,188 @@
         }
     }
 
+    private async Task OpenFormAsync()
+    {
+        _detailCts?.Cancel();
+        _selected = null;
+        _detail = null;
+        _notice = null;
+        _showForm = true;
+        _plans = null;
+        _formError = null;
+        ResetPlanSelection();
+
+        await LoadPlansAsync();
+    }
+
+    private void CloseForm()
+    {
+        ResetPlanSelection();
+        _showForm = false;
+    }
+
+    private void ResetPlanSelection()
+    {
+        _operatorsCts?.Cancel();
+        _detailCts?.Cancel();
+        _detail = null;
+        _detailError = null;
+        _planId = null;
+        _operatorId = null;
+        _operators = null;
+        _assignedIds = [];
+        _loadError = null;
+    }
+
+    /// <summary>Loads the validated plans that can be assigned.</summary>
+    private async Task LoadPlansAsync()
+    {
+        _loadError = null;
+
+        try
+        {
+            var plans = await AssignationsService.LoadAssignablePlansAsync(_pageCts.Token);
+            _plans = plans.OrderByDescending(p => p.CreationDate).ToList();
+        }
+        catch (OperationCanceledException) when (_pageCts.IsCancellationRequested)
+        {
+            // The page was closed while loading.
+        }
+        catch (HttpRequestException)
+        {
+            _loadError = "The plans could not be loaded.";
+        }
+    }
+
+    private async Task OnPlanChangedAsync(ChangeEventArgs e)
+    {
+        ResetPlanSelection();
+        _formError = null;
+
+        if (Guid.TryParse(e.Value?.ToString(), out var planId))
+        {
+            _planId = planId;
+            await Task.WhenAll(LoadDetailAsync(planId), LoadOperatorsAsync());
+        }
+    }
+
+    /// <summary>Loads the operators of the plan's line and marks the ones already assigned to it.</summary>
+    private async Task LoadOperatorsAsync()
+    {
+        var plan = _plans?.FirstOrDefault(p => p.Id == _planId);
+        if (plan is null)
+        {
+            return;
+        }
+
+        _operatorsCts?.Cancel();
+        _operatorsCts?.Dispose();
+        _operatorsCts = CancellationTokenSource.CreateLinkedTokenSource(_pageCts.Token);
+        var token = _operatorsCts.Token;
+        _loadError = null;
+
+        try
+        {
+            var operators = await AssignationsService.LoadLineOperatorsAsync(plan.LineId, token);
+            var filter = new AssignationFilterDto(null, plan.Id, null, null, null);
+            var assigned = await AssignationsService.LoadAssignationsAsync(filter, token);
+
+            if (!token.IsCancellationRequested)
+            {
+                _assignedIds = assigned.Select(a => a.OperatorId).ToHashSet();
+                _operators = operators.OrderBy(o => o.Name).ToList();
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // Another plan was selected or the form was closed.
+        }
+        catch (HttpRequestException)
+        {
+            if (!token.IsCancellationRequested)
+            {
+                _loadError = "The operators could not be loaded.";
+            }
+        }
+    }
+
+    private Task RetryLoadAsync() => _plans is null ? LoadPlansAsync() : LoadOperatorsAsync();
+
+    private void OnOperatorChanged(ChangeEventArgs e)
+    {
+        _operatorId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null;
+        _formError = null;
+    }
+
+    /// <summary>Creates the assignation and selects it in the list.</summary>
+    private async Task CreateAsync()
+    {
+        if (_planId is not { } planId || _operatorId is not { } operatorId || _isSaving)
+        {
+            return;
+        }
+
+        _isSaving = true;
+        _formError = null;
+        AssignationItem? created = null;
+
+        try
+        {
+            created = await AssignationsService.CreateAssignationAsync(new AssignationCreateDto(planId, operatorId));
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Conflict)
+        {
+            _formError = "This operator is already assigned to the plan.";
+            _operatorId = null;
+            await LoadOperatorsAsync();
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.NotFound
+                                                  or HttpStatusCode.UnprocessableEntity)
+        {
+            _formError = ex.StatusCode == HttpStatusCode.NotFound
+                ? "The plan or the operator no longer exists."
+                : "The plan is not validated, or the operator does not belong to its line.";
+
+            // The data on screen is outdated, so start over with fresh plans.
+            ResetPlanSelection();
+            _plans = null;
+            await LoadPlansAsync();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            _formError = "The assignation could not be created. Try again.";
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+
+        if (created is null)
+        {
+            return;
+        }
+
+        _assignations = (_assignations ?? [])
+            .Append(created)
+            .OrderByDescending(a => a.Date)
+            .ThenBy(a => a.OperatorName)
+            .ToList();
+
+        // SelectAsync clears the notice before its first await, so the notice is set afterwards.
+        var selection = SelectAsync(created);
+        _notice = $"The plan was assigned to {created.OperatorName}.";
+        await selection;
+    }
+
     private static string ShortId(Guid id) => id.ToString("N")[..8];
 
     private static string FormatDate(DateOnly date) => date.ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
-
-    // Assumes proportions are fractions between 0 and 1.
-    private static string FormatPercent(double value) => value.ToString("P0", CultureInfo.InvariantCulture);
 
     public void Dispose()
     {
         _pageCts.Cancel();
         _detailCts?.Dispose();
+        _operatorsCts?.Dispose();
         _pageCts.Dispose();
     }
 }

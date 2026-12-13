@@ -1,0 +1,120 @@
+@using System.Globalization
+@using IndustrialPlanGenerator.Services.Contracts.Plans
+
+<h5 class="section-title">Plan @ShortId(Detail.Plan.id)</h5>
+<dl class="facts">
+    <div>
+        <dt>Created by</dt>
+        <dd>@CreatorName</dd>
+    </div>
+    <div>
+        <dt>Created on</dt>
+        <dd>@FormatDate(Detail.Plan.creationDate)</dd>
+    </div>
+    <div>
+        <dt>Status</dt>
+        <dd>
+            <span class="status status-@Detail.Plan.Status.ToString().ToLowerInvariant()">
+                @Detail.Plan.Status
+            </span>
+        </dd>
+    </div>
+    <div>
+        <dt>All criteria met</dt>
+        <dd>@(Detail.Plan.AllCriteriaMet ? "Yes" : "No")</dd>
+    </div>
+</dl>
+
+<h5 class="section-title">Parameters</h5>
+@if (Detail.Parameters is { } parameters)
+{
+    <dl class="facts">
+        <div>
+            <dt>Preventive</dt>
+            <dd>@FormatPercent(parameters.PreventiveProportion)</dd>
+        </div>
+        <div>
+            <dt>Corrective</dt>
+            <dd>@FormatPercent(parameters.CorrectiveProportion)</dd>
+        </div>
+        <div>
+            <dt>Predictive</dt>
+            <dd>@FormatPercent(parameters.PredictiveProportion)</dd>
+        </div>
+        <div>
+            <dt>Total tasks</dt>
+            <dd>@parameters.TotalTasks</dd>
+        </div>
+        <div>
+            <dt>System coverage</dt>
+            <dd>@FormatPercent(parameters.SystemCoverage)</dd>
+        </div>
+    </dl>
+}
+else
+{
+    <p class="message">This plan has no recorded parameters.</p>
+}
+
+<h5 class="section-title">Validation</h5>
+@if (Detail.Validation is { } validation)
+{
+    <p>@validation.result on @FormatDate(validation.validacionDate)</p>
+    @if (!string.IsNullOrWhiteSpace(validation.comments))
+    {
+        <p class="message">@validation.comments</p>
+    }
+}
+else
+{
+    <p class="message">This plan has no validation.</p>
+}
+
+<h5 class="section-title">Tasks</h5>
+@if (Detail.PlanTasks.Count == 0)
+{
+    <p class="message">This plan has no tasks.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">#</th>
+                    <th scope="col">Description</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Criticality</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var entry in Detail.PlanTasks.OrderBy(t => t.order))
+                {
+                    <tr @key="entry.task.id">
+                        <td>@entry.order</td>
+                        <td>@entry.task.description</td>
+                        <td>@entry.task.type</td>
+                        <td>@entry.task.criticality</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    /// <summary>Full detail of the plan to show.</summary>
+    [Parameter, EditorRequired]
+    public PlanViewDto Detail { get; set; } = default!;
+
+    /// <summary>Name of the plan creator, which the detail does not include.</summary>
+    [Parameter, EditorRequired]
+    public string CreatorName { get; set; } = string.Empty;
+
+    private static string ShortId(Guid id) => id.ToString("N")[..8];
+
+    private static string FormatDate(DateOnly date) => date.ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
+
+    // Assumes proportions are fractions between 0 and 1.
+    private static string FormatPercent(double value) => value.ToString("P0", CultureInfo.InvariantCulture);
+}
