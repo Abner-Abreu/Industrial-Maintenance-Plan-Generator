@@ -1,6 +1,7 @@
 @page "/assignations"
 
 @using System.Globalization
+@using System.Net
 @using IndustrialPlanGenerator.Services.Contracts.Plans
 @using IndustrialPlanGenerator.Web.Client.Services.PlanAssignationsService
 @using IndustrialPlanGenerator.Web.Client.Services.PlanAssignationsService.Models
@@ -14,6 +15,11 @@
 
 <div class="split-layout">
     <section class="split-panel list-panel" aria-label="Assignation list">
+        @if (_notice is not null)
+        {
+            <p class="notice" role="status">@_notice</p>
+        }
+
         @if (_listError is not null)
         {
             <p class="message error" role="alert">@_listError</p>
@@ -61,8 +67,13 @@
         else
         {
             <header class="detail-header">
-                <h4>@_selected.OperatorName</h4>
-                <p class="message">Assigned on @FormatDate(_selected.Date)</p>
+                <div>
+                    <h4>@_selected.OperatorName</h4>
+                    <p class="message">Assigned on @FormatDate(_selected.Date)</p>
+                </div>
+                <button type="button" class="action-button danger" @onclick="() => OpenCancelDialog(_selected!)">
+                    Cancel assignation
+                </button>
             </header>
 
             @if (_detailError is not null)
@@ -183,6 +194,34 @@
     </section>
 </div>
 
+@if (_pendingCancel is not null)
+{
+    <div class="confirm-overlay" @onkeydown="OnDialogKeyDown">
+        <div class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="cancel-dialog-title">
+            <h4 id="cancel-dialog-title">Cancel assignation?</h4>
+            <p>
+                @_pendingCancel.OperatorName will no longer be assigned to plan @ShortId(_pendingCancel.Plan.Id).
+            </p>
+
+            @if (_cancelError is not null)
+            {
+                <p class="message error" role="alert">@_cancelError</p>
+            }
+
+            <div class="confirm-actions">
+                <button @ref="_keepButton" type="button" class="action-button secondary"
+                        disabled="@_isCancelling" @onclick="CloseCancelDialog">
+                    Keep assignation
+                </button>
+                <button type="button" class="action-button danger"
+                        disabled="@_isCancelling" @onclick="ConfirmCancelAsync">
+                    @(_isCancelling ? "Cancelling…" : "Cancel assignation")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     private readonly CancellationTokenSource _pageCts = new();
     private CancellationTokenSource? _detailCts;
@@ -192,6 +231,14 @@
     private PlanViewDto? _detail;
     private string? _listError;
     private string? _detailError;
+    private string? _notice;
+
+    // Cancellation dialog state.
+    private AssignationItem? _pendingCancel;
+    private string? _cancelError;
+    private bool _isCancelling;
+    private bool _focusDialog;
+    private ElementReference _keepButton;
 
     protected override Task OnInitializedAsync() => LoadAssignationsAsync();
 
@@ -226,6 +273,7 @@
         var token = _detailCts.Token;
 
         _selected = item;
+        _notice = null;
         _detail = null;
         _detailError = null;
 
@@ -249,6 +297,79 @@
                     ? "This plan no longer exists."
                     : "The plan details could not be loaded.";
             }
+        }
+    }
+
+    private void OpenCancelDialog(AssignationItem item)
+    {
+        _pendingCancel = item;
+        _cancelError = null;
+        _focusDialog = true;
+    }
+
+    private void CloseCancelDialog() => _pendingCancel = null;
+
+    private void OnDialogKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape" && !_isCancelling)
+        {
+            CloseCancelDialog();
+        }
+    }
+
+    /// <summary>Cancels the pending assignation and removes it from the list.</summary>
+    private async Task ConfirmCancelAsync()
+    {
+        if (_pendingCancel is not { } target || _isCancelling)
+        {
+            return;
+        }
+
+        _isCancelling = true;
+        _cancelError = null;
+
+        try
+        {
+            // No cancellation token: leaving the page must not abort a destructive request halfway.
+            await AssignationsService.CancelAssignationAsync(target.Id);
+            RemoveAssignation(target, $"The assignation for {target.OperatorName} was cancelled.");
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            RemoveAssignation(target, "That assignation no longer existed. It was removed from the list.");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            _cancelError = "The assignation could not be cancelled. Try again.";
+        }
+        finally
+        {
+            _isCancelling = false;
+        }
+    }
+
+    private void RemoveAssignation(AssignationItem item, string notice)
+    {
+        _assignations?.RemoveAll(a => a.Id == item.Id);
+        _pendingCancel = null;
+        _notice = notice;
+
+        if (_selected?.Id == item.Id)
+        {
+            _detailCts?.Cancel();
+            _selected = null;
+            _detail = null;
+            _detailError = null;
+        }
+    }
+
+    // Move focus to the safe option when the dialog opens.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusDialog && _pendingCancel is not null)
+        {
+            _focusDialog = false;
+            await _keepButton.FocusAsync();
         }
     }
 
