@@ -18,7 +18,7 @@
     gap: 0.75rem;
 }
 
-.plan-review-header h1 {
+.plan-review-header .page-title {
     margin: 0;
     font-family: var(--font-heading);
     font-size: 1.25rem;
@@ -32,29 +32,16 @@
     gap: 0.5rem;
 }
 
-.tab-button {
-    padding: 0.5rem 1rem;
-    border: 1px solid var(--color-border);
-    border-radius: 0.5rem;
-    background-color: var(--color-surface);
-    font-family: var(--font-body);
-    font-size: 0.9375rem;
-    font-weight: 500;
-    line-height: 1.5;
-    color: var(--color-text);
-    cursor: pointer;
-    transition: background-color 0.15s ease, border-color 0.15s ease;
-}
-
-.tab-button:hover:not(.active) {
-    border-color: var(--color-accent);
-    background-color: color-mix(in srgb, var(--color-accent) 6%, var(--color-surface));
-}
-
+/* Tabs take their size and states from the shared .action-button pattern in
+   app.css; only the selected tab changes color. */
 .tab-button.active {
     border-color: var(--color-accent);
     background-color: var(--color-accent);
     color: var(--color-text-secondary);
+}
+
+.tab-button.active:hover:not(:disabled) {
+    background-color: var(--color-accent-hover);
 }
 
 .plan-review-content {

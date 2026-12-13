@@ -75,9 +75,63 @@
     color: var(--color-text);
 }
 
+.radio-row {
+    gap: 1.5rem;
+}
+
+.choice-option {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    cursor: pointer;
+}
+
+.choice-option:has(input:disabled) {
+    color: var(--color-text-muted);
+    cursor: not-allowed;
+}
+
+/* The validation choices share the same size, shape, border, surface and states.
+   Colors and typography come from the app.css design tokens. */
 .form-row input[type="radio"],
 .form-row input[type="checkbox"] {
+    -webkit-appearance: none;
+    appearance: none;
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: 0;
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    background-color: var(--color-surface);
     accent-color: var(--color-accent);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.form-row input[type="radio"]:checked,
+.form-row input[type="checkbox"]:checked {
+    border-color: var(--color-accent);
+    background-image: radial-gradient(circle, var(--color-accent) 0 38%, transparent 42%);
+}
+
+.form-row input[type="radio"]:hover:not(:disabled),
+.form-row input[type="checkbox"]:hover:not(:disabled) {
+    border-color: var(--color-accent);
+}
+
+.form-row input[type="radio"]:focus-visible,
+.form-row input[type="checkbox"]:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+}
+
+.form-row input[type="radio"]:disabled,
+.form-row input[type="checkbox"]:disabled {
+    border-color: var(--color-border);
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 
 /* Match the shared .form-control appearance for this non-classed textarea. */

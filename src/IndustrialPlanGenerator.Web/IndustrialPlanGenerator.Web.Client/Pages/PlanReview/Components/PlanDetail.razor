@@ -100,15 +100,15 @@
         }
 
         <div class="validation-form">
-            <div class="form-row">
-                <label>
+            <div class="form-row radio-row">
+                <label class="choice-option">
                     <input type="radio" name="validation-result"
                            checked="@(_selectedResult == ValidationResult.Approved)"
                            disabled="@(!_plan.Plan.AllCriteriaMet)"
                            @onchange="() => SelectResult(ValidationResult.Approved)" />
                     Approve
                 </label>
-                <label>
+                <label class="choice-option">
                     <input type="radio" name="validation-result"
                            checked="@(_selectedResult == ValidationResult.Rejected)"
                            @onchange="() => SelectResult(ValidationResult.Rejected)" />
@@ -122,7 +122,7 @@
             </div>
 
             <div class="form-row">
-                <label>
+                <label class="choice-option">
                     <input type="checkbox" @bind="_newPlanRequired" />
                     Request generation of a new plan
                 </label>

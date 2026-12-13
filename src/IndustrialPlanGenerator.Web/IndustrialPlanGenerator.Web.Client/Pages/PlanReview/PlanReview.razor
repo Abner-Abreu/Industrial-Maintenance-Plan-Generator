@@ -19,15 +19,15 @@
 
             <!-- Header with the Pending | Validated tab switcher -->
             <div class="plan-review-header">
-                <h1>Plan Review & Validation</h1>
+                <h2 class="page-title">Plan Review & Validation</h2>
                 <div class="plan-review-tabs">
                     <button type="button"
-                            class="tab-button @(_activeTab == Tab.Pending ? "active" : "")"
+                            class="action-button secondary tab-button @(_activeTab == Tab.Pending ? "active" : "")"
                             @onclick="() => SelectTab(Tab.Pending)">
                         Pending
                     </button>
                     <button type="button"
-                            class="tab-button @(_activeTab == Tab.Validated ? "active" : "")"
+                            class="action-button secondary tab-button @(_activeTab == Tab.Validated ? "active" : "")"
                             @onclick="() => SelectTab(Tab.Validated)">
                         Validated
                     </button>

@@ -31,14 +31,8 @@
     background-color: color-mix(in srgb, var(--color-accent) 6%, transparent);
 }
 
-/* A box-shadow is used instead of a left border because the table uses
-   border-collapse: collapse; this keeps the table layout stable. */
 .plan-row.selected {
     background-color: color-mix(in srgb, var(--color-accent) 12%, transparent);
-}
-
-.plan-row.selected td {
-    box-shadow: inset 3px 0 0 0 var(--color-accent);
 }
 
 .loading-state,
