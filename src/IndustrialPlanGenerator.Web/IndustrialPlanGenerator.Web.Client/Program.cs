@@ -41,7 +41,8 @@ builder.Services.AddScoped<ITaskBankService, TaskBankService>();
 builder.Services.AddScoped<IEquipmentMonitoringService, EquipmentMonitoringService>();
 // builder.Services.AddScoped<IEquipmentMonitoringService, FakeEquipmentMonitoringService>();
 
-builder.Services.AddScoped<IAssignationsService, FakeAssignationsService>();
+builder.Services.AddScoped<IAssignationsService, AssignationsService>();
+// builder.Services.AddScoped<IAssignationsService, FakeAssignationsService>();
 
 builder.Services.AddScoped<AuthService>();
 
