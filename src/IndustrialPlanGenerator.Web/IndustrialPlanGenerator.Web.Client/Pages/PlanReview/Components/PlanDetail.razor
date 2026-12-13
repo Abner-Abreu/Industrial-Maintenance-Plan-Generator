@@ -1,6 +1,4 @@
 @inject IPlanReviewService PlanReviewService
-@inject ILinesManagementService LinesManagementService
-@inject IUserAdminService UserAdminService
 @using IndustrialPlanGenerator.Services.Contracts.Plans
 @using IndustrialPlanGenerator.Services.Contracts.Validations
 @using IndustrialPlanGenerator.Web.Client.Services.PlanReviewService
@@ -215,10 +213,9 @@
         _isLoading = false;
     }
 
-    // Creator names, resolved through the users API (USR-2) and cached by id.
-    // The endpoint is available to any authenticated role, so the Plant Manager
-    // can read it. A failed lookup falls back to the shortened id and keeps the
-    // dossier usable.
+    // Creator names, resolved through the page service and cached by id.
+    // A failed lookup falls back to the shortened id and keeps the dossier
+    // usable.
     private readonly Dictionary<Guid, string> _techNames = new();
 
     private async Task LoadTechNameAsync(Guid techId)
@@ -228,10 +225,12 @@
             return;
         }
 
-        var result = await UserAdminService.GetUserByIdAsync(techId);
-        if (result.IsSuccess && result.Data is not null)
+        var result = await PlanReviewService.GetUserNamesAsync([techId]);
+        if (result.IsSuccess
+            && result.Data is not null
+            && result.Data.TryGetValue(techId, out var name))
         {
-            _techNames[techId] = result.Data.Name;
+            _techNames[techId] = name;
         }
     }
 
@@ -242,19 +241,15 @@
 
     // Same display-only lookup as PlanList. If it fails, fall back to the
     // shortened line id without breaking the panel.
-    private Dictionary<Guid, string> _lineNames = new();
+    private IReadOnlyDictionary<Guid, string> _lineNames = new Dictionary<Guid, string>();
 
     private async Task LoadLineNamesAsync()
     {
-        try
-        {
-            var lines = await LinesManagementService.LoadLinesAsync();
-            _lineNames = lines.ToDictionary(l => l.Id, l => l.Name);
-        }
-        catch
-        {
-            _lineNames = new Dictionary<Guid, string>();
-        }
+        var result = await PlanReviewService.GetLineNamesAsync();
+
+        _lineNames = result.IsSuccess && result.Data is not null
+            ? result.Data
+            : new Dictionary<Guid, string>();
     }
 
     private string GetLineName(Guid lineId) =>

@@ -2,6 +2,7 @@ using IndustrialPlanGenerator.Domain.Entities;
 using IndustrialPlanGenerator.Domain.Enums;
 using IndustrialPlanGenerator.Services.Contracts.Plans;
 using IndustrialPlanGenerator.Services.Contracts.Validations;
+using IndustrialPlanGenerator.Web.Client.Components.Table;
 using IndustrialPlanGenerator.Web.Client.Models;
 
 namespace IndustrialPlanGenerator.Web.Client.Services.PlanReviewService;
@@ -17,8 +18,9 @@ namespace IndustrialPlanGenerator.Web.Client.Services.PlanReviewService;
 /// </summary>
 public class MockPlanReviewService : IPlanReviewService
 {
-    // Line ids created by the database seeder, so the line-name lookup in
-    // PlanList resolves real names for the mocked plans.
+    // Line ids match the database seeder so the mock keeps the same identifiers
+    // as the real API. Names are provided by this mock, so the page does not
+    // need to call the lines API.
     private static readonly Guid Line1 = Guid.Parse("11111111-2222-3333-4444-555555555555");
     private static readonly Guid Line2 = Guid.Parse("22222222-3333-4444-5555-666666666666");
 
@@ -32,6 +34,36 @@ public class MockPlanReviewService : IPlanReviewService
     private static readonly Guid Reviewer1 = Guid.Parse("44444444-4444-4444-4444-444444444444");
     private static readonly Guid Reviewer2 = Guid.Parse("66666666-6666-6666-6666-666666666666");
     private static readonly Guid Reviewer3 = Guid.Parse("77777777-7777-7777-7777-777777777777");
+
+    // Display names used by the mocked page. Keeping them here means the mock
+    // does not call the lines or users APIs.
+    private static readonly IReadOnlyDictionary<Guid, string> LineNames =
+        new Dictionary<Guid, string>
+        {
+            [Line1] = "Line A - Assembly",
+            [Line2] = "Line B - Packaging"
+        };
+
+    private static readonly IReadOnlyDictionary<Guid, string> UserNames =
+        new Dictionary<Guid, string>
+        {
+            [TechId] = "technician",
+            [Reviewer1] = "plantmanager",
+            [Reviewer2] = "Demo Reviewer 2",
+            [Reviewer3] = "Demo Reviewer 3"
+        };
+
+    // Minimal one-page PDF returned by the mock so the export flow works
+    // without the server. The real service generates the PDF from the table.
+    private const string DemoPdfBase64 =
+        "JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUg" +
+        "L1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAg" +
+        "UiAvTWVkaWFCb3ggWzAgMCA2MTIgNzkyXSAvQ29udGVudHMgNCAwIFIgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgNSAwIFIg" +
+        "Pj4gPj4gPj4KZW5kb2JqCjQgMCBvYmoKPDwgL0xlbmd0aCA1MyA+PgpzdHJlYW0KQlQgL0YxIDE4IFRmIDcyIDcyMCBUZCAoUGxh" +
+        "biBSZXZpZXcgLSBEZW1vIFBERikgVGogRVQKZW5kc3RyZWFtCmVuZG9iago1IDAgb2JqCjw8IC9UeXBlIC9Gb250IC9TdWJ0eXBl" +
+        "IC9UeXBlMSAvQmFzZUZvbnQgL0hlbHZldGljYSA+PgplbmRvYmoKeHJlZgowIDYKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAw" +
+        "MDA5IDAwMDAwIG4gCjAwMDAwMDAwNTggMDAwMDAgbiAKMDAwMDAwMDExNSAwMDAwMCBuIAowMDAwMDAwMjQxIDAwMDAwIG4gCjAw" +
+        "MDAwMDAzNDQgMDAwMDAgbiAKdHJhaWxlcgo8PCAvU2l6ZSA2IC9Sb290IDEgMCBSID4+CnN0YXJ0eHJlZgo0MTQKJSVFT0YK";
 
     // In-memory queue: validating a plan actually removes it, so the demo
     // behaves like the real flow (the reviewed plan leaves the list). Plan ids
@@ -155,5 +187,37 @@ public class MockPlanReviewService : IPlanReviewService
         }
 
         return Task.FromResult(ServiceResult<List<ValidationDto>>.Success(query.ToList()));
+    }
+
+    /// <inheritdoc />
+    public Task<ServiceResult<IReadOnlyDictionary<Guid, string>>> GetLineNamesAsync()
+    {
+        return Task.FromResult(ServiceResult<IReadOnlyDictionary<Guid, string>>.Success(
+            new Dictionary<Guid, string>(LineNames)));
+    }
+
+    /// <inheritdoc />
+    public Task<ServiceResult<IReadOnlyDictionary<Guid, string>>> GetUserNamesAsync(
+        IReadOnlyCollection<Guid> userIds)
+    {
+        ArgumentNullException.ThrowIfNull(userIds);
+
+        var names = userIds
+            .Distinct()
+            .Where(UserNames.ContainsKey)
+            .ToDictionary(id => id, id => UserNames[id]);
+
+        return Task.FromResult(ServiceResult<IReadOnlyDictionary<Guid, string>>.Success(names));
+    }
+
+    /// <inheritdoc />
+    public Task<ServiceResult<byte[]>> ExportTablePdfAsync(TableSnapshot snapshot, string title)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+
+        // The mock returns a fixed, valid PDF; the real service builds it from
+        // the table snapshot on the server.
+        return Task.FromResult(ServiceResult<byte[]>.Success(
+            Convert.FromBase64String(DemoPdfBase64)));
     }
 }

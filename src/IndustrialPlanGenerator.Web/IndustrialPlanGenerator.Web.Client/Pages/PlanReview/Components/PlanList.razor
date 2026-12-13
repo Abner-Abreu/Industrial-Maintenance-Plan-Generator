@@ -1,5 +1,4 @@
 @inject IPlanReviewService PlanReviewService
-@inject ILinesManagementService LinesManagementService
 @using IndustrialPlanGenerator.Services.Contracts.Plans
 @using IndustrialPlanGenerator.Web.Client.Services.PlanReviewService
 
@@ -55,9 +54,9 @@
     // returns the API data as-is; the queue order is decided in this component).
     private List<PlanDto>? _plans;
 
-    // lineId -> line name, resolved client-side through the lines API because
-    // PlanDto only carries the line id and the queue shows the line name.
-    private Dictionary<Guid, string> _lineNames = new();
+    // lineId -> line name, resolved through the page service because PlanDto
+    // only carries the line id and the queue shows the line name.
+    private IReadOnlyDictionary<Guid, string> _lineNames = new Dictionary<Guid, string>();
 
     private bool _isLoading = true;
     private string? _errorMessage;
@@ -109,16 +108,12 @@
 
     private async Task LoadLineNamesAsync()
     {
-        try
-        {
-            var lines = await LinesManagementService.LoadLinesAsync();
-            _lineNames = lines.ToDictionary(l => l.Id, l => l.Name);
-        }
-        catch
-        {
-            // Non-fatal: fall back to the shortened line id for every row.
-            _lineNames = new Dictionary<Guid, string>();
-        }
+        var result = await PlanReviewService.GetLineNamesAsync();
+
+        // Non-fatal: fall back to the shortened line id for every row.
+        _lineNames = result.IsSuccess && result.Data is not null
+            ? result.Data
+            : new Dictionary<Guid, string>();
     }
 
     private string GetLineName(Guid lineId) =>

@@ -4,8 +4,11 @@ using System.Text;
 using System.Text.Json;
 using IndustrialPlanGenerator.Domain.Entities;
 using IndustrialPlanGenerator.Domain.Enums;
+using IndustrialPlanGenerator.Services.Contracts.Lines;
 using IndustrialPlanGenerator.Services.Contracts.Plans;
+using IndustrialPlanGenerator.Services.Contracts.Users;
 using IndustrialPlanGenerator.Services.Contracts.Validations;
+using IndustrialPlanGenerator.Web.Client.Components.Table;
 using Sut = IndustrialPlanGenerator.Web.Client.Services.PlanReviewService.PlanReviewService;
 
 namespace IndustrialPlanGenerator.Tests.Web.Client.Services.PlanReview;
@@ -27,6 +30,7 @@ public sealed class PlanReviewServiceTests
     private static readonly Guid ValidationId = Guid.Parse("55555555-5555-4555-8555-555555555555");
     private static readonly Guid SystemId = Guid.Parse("66666666-6666-4666-8666-666666666666");
     private static readonly Guid TaskId = Guid.Parse("77777777-7777-4777-8777-777777777777");
+    private static readonly Guid OtherLineId = Guid.Parse("88888888-8888-4888-8888-888888888888");
 
     // ---- Pending plans (RF-12) -------------------------------------------
 
@@ -209,6 +213,127 @@ public sealed class PlanReviewServiceTests
         Assert.Equal("Reviewer role is required.", result.ErrorMessage);
     }
 
+    // ---- Display-name lookups --------------------------------------------
+
+    [Fact]
+    public async Task GetLineNames_RequestsTheLinesRoute_AndMapsTheNames()
+    {
+        var lines = new List<LineSummaryDto>
+        {
+            new(LineId, "Line A - Assembly", "Assembly", 2),
+            new(OtherLineId, "Line B - Packaging", "Packaging", 1)
+        };
+        var (service, handler) = CreateSut(HttpStatusCode.OK, lines);
+
+        var result = await service.GetLineNamesAsync();
+
+        Assert.Equal(HttpMethod.Get, handler.Method);
+        Assert.Equal("/api/lines", handler.PathAndQuery);
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(result.Data);
+        Assert.Equal("Line A - Assembly", result.Data[LineId]);
+        Assert.Equal("Line B - Packaging", result.Data[OtherLineId]);
+    }
+
+    [Fact]
+    public async Task GetLineNames_OnApiFailure_ReturnsTheProblemDetail()
+    {
+        var (service, _) = CreateSutRaw(
+            HttpStatusCode.Unauthorized,
+            """{"detail":"Session expired."}""");
+
+        var result = await service.GetLineNamesAsync();
+
+        Assert.False(result.IsSuccess);
+        Assert.Null(result.Data);
+        Assert.Equal("Session expired.", result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task GetUserNames_ResolvesEachId_AndOmitsFailedLookups()
+    {
+        var (service, handler) = CreateRoutingSut(request =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith(TechId.ToString(), StringComparison.OrdinalIgnoreCase))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(
+                        new UserDetailDto(
+                            TechId, "technician", "Technician", null, null, null, null, []),
+                        options: Json)
+                };
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        });
+
+        var result = await service.GetUserNamesAsync([TechId, ReviewerId, TechId]);
+
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(result.Data);
+        Assert.Equal("technician", result.Data[TechId]);
+        Assert.False(result.Data.ContainsKey(ReviewerId));
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.All(handler.Requests, request => Assert.Equal(HttpMethod.Get, request.Method));
+        Assert.Contains($"/api/users/{TechId}", handler.Requests.Select(request => request.PathAndQuery));
+        Assert.Contains($"/api/users/{ReviewerId}", handler.Requests.Select(request => request.PathAndQuery));
+    }
+
+    // ---- PDF export ------------------------------------------------------
+
+    [Fact]
+    public async Task ExportTablePdf_PostsTheSnapshotAndTitle_AndReturnsThePdfBytes()
+    {
+        IReadOnlyList<IReadOnlyList<string>> rows = new List<IReadOnlyList<string>>
+        {
+            new List<string> { "2026-12-10", "Approved" }
+        };
+        var snapshot = new TableSnapshot(
+            new List<string> { "Validated on", "Result" },
+            rows,
+            SortColumn: 1,
+            Descending: true);
+        var pdf = Encoding.UTF8.GetBytes("%PDF-1.4 demo");
+        var (service, handler) = CreateByteSut(HttpStatusCode.OK, pdf);
+
+        var result = await service.ExportTablePdfAsync(
+            snapshot, "Plan Review - Validation History");
+
+        Assert.Equal(HttpMethod.Post, handler.Method);
+        Assert.Equal(
+            "/api/table/pdf?title=Plan%20Review%20-%20Validation%20History",
+            handler.PathAndQuery);
+        Assert.True(result.IsSuccess);
+        Assert.Equal(pdf, result.Data);
+
+        using var body = JsonDocument.Parse(handler.Body!);
+        Assert.Equal("Validated on", body.RootElement.GetProperty("headers")[0].GetString());
+        Assert.Equal("2026-12-10", body.RootElement.GetProperty("rows")[0][0].GetString());
+        Assert.Equal(1, body.RootElement.GetProperty("sortColumn").GetInt32());
+        Assert.True(body.RootElement.GetProperty("descending").GetBoolean());
+    }
+
+    [Fact]
+    public async Task ExportTablePdf_OnApiFailure_ReturnsTheProblemDetail()
+    {
+        var snapshot = new TableSnapshot(
+            new List<string> { "Validated on" },
+            new List<IReadOnlyList<string>> { new List<string> { "2026-12-10" } },
+            null,
+            false);
+        var (service, _) = CreateSutRaw(
+            HttpStatusCode.InternalServerError,
+            """{"detail":"PDF generation failed."}""");
+
+        var result = await service.ExportTablePdfAsync(snapshot, "Validation History");
+
+        Assert.False(result.IsSuccess);
+        Assert.Null(result.Data);
+        Assert.Equal("PDF generation failed.", result.ErrorMessage);
+    }
+
     // ---- Helpers ---------------------------------------------------------
 
     private static PlanDto PendingPlan() =>
@@ -250,6 +375,23 @@ public sealed class PlanReviewServiceTests
     private static (Sut Service, StubHandler Handler) CreateFailingSut(string message)
         => Build(() => throw new HttpRequestException(message));
 
+    /// <summary>Builds the service over a stub that answers with raw bytes (for example, a PDF).</summary>
+    private static (Sut Service, StubHandler Handler) CreateByteSut(
+        HttpStatusCode status, byte[] bytes)
+        => Build(() => new HttpResponseMessage(status)
+        {
+            Content = new ByteArrayContent(bytes)
+        });
+
+    /// <summary>Builds the service over a stub that can answer differently per request.</summary>
+    private static (Sut Service, RoutingStubHandler Handler) CreateRoutingSut(
+        Func<HttpRequestMessage, HttpResponseMessage> respond)
+    {
+        var handler = new RoutingStubHandler(respond);
+        var http = new HttpClient(handler) { BaseAddress = new Uri("https://localhost/") };
+        return (new Sut(http), handler);
+    }
+
     private static (Sut Service, StubHandler Handler) Build(Func<HttpResponseMessage> respond)
     {
         var handler = new StubHandler(respond);
@@ -274,4 +416,28 @@ public sealed class PlanReviewServiceTests
             return respond();
         }
     }
+
+    /// <summary>Records every request and delegates the response to a route-aware callback.</summary>
+    private sealed class RoutingStubHandler(Func<HttpRequestMessage, HttpResponseMessage> respond)
+        : HttpMessageHandler
+    {
+        public List<RecordedRequest> Requests { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken ct)
+        {
+            var body = request.Content is null
+                ? null
+                : await request.Content.ReadAsStringAsync(ct);
+
+            Requests.Add(new RecordedRequest(
+                request.Method,
+                request.RequestUri?.PathAndQuery,
+                body));
+
+            return respond(request);
+        }
+    }
+
+    private sealed record RecordedRequest(HttpMethod Method, string? PathAndQuery, string? Body);
 }

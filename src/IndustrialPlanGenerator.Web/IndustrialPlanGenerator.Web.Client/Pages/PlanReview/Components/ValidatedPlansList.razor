@@ -1,8 +1,7 @@
 @inject IPlanReviewService PlanReviewService
-@inject IUserAdminService UserAdminService
-@inject HttpClient Http
 @inject IJSRuntime Js
 @implements IAsyncDisposable
+@using System.IO
 @using IndustrialPlanGenerator.Services.Contracts.Validations
 @using IndustrialPlanGenerator.Web.Client.Components.Table
 @using IndustrialPlanGenerator.Web.Client.Services.PlanReviewService
@@ -161,23 +160,31 @@
     }
 
     /// <summary>
-    /// Resolves reviewer ids to user names through the users API (USR-2) and
-    /// caches the result. Failed lookups fall back to the shortened id, so the
-    /// filter stays usable even with demo data.
+    /// Resolves reviewer ids to user names through the page service and caches
+    /// the result. Failed lookups fall back to the shortened id, so the filter
+    /// stays usable even with demo data.
     /// </summary>
     private async Task LoadReviewerNamesAsync()
     {
-        foreach (var reviewerId in _reviewerIds)
-        {
-            if (!_reviewerNamesRequested.Add(reviewerId))
-            {
-                continue;
-            }
+        var pendingIds = _reviewerIds
+            .Where(id => !_reviewerNamesRequested.Contains(id))
+            .ToList();
 
-            var result = await UserAdminService.GetUserByIdAsync(reviewerId);
-            _reviewerNames[reviewerId] = result.IsSuccess && result.Data is not null
-                ? result.Data.Name
-                : $"User {reviewerId.ToString()[..8]}";
+        if (pendingIds.Count == 0)
+        {
+            return;
+        }
+
+        var result = await PlanReviewService.GetUserNamesAsync(pendingIds);
+
+        foreach (var reviewerId in pendingIds)
+        {
+            _reviewerNamesRequested.Add(reviewerId);
+            _reviewerNames[reviewerId] = result.IsSuccess
+                && result.Data is not null
+                && result.Data.TryGetValue(reviewerId, out var name)
+                    ? name
+                    : $"User {reviewerId.ToString()[..8]}";
         }
     }
 
@@ -202,19 +209,22 @@
 
         try
         {
-            // QuestPDF runs on the server, so the visible table snapshot is
-            // serialized and returned as a generated PDF response.
+            // The page service sends the visible table snapshot to the
+            // server-side exporter and returns the generated PDF bytes.
             var title = _selectedReviewerId.HasValue
                 ? $"Plan Review - Validations by {GetReviewerDisplay(_selectedReviewerId.Value)}"
                 : "Plan Review - Validation History";
-            var encodedTitle = Uri.EscapeDataString(title);
 
-            using var response = await Http.PostAsJsonAsync(
-                $"api/table/pdf?title={encodedTitle}",
-                _table.GetSnapshot());
-            response.EnsureSuccessStatusCode();
+            var result = await PlanReviewService.ExportTablePdfAsync(
+                _table.GetSnapshot(), title);
 
-            await using var pdfStream = await response.Content.ReadAsStreamAsync();
+            if (!result.IsSuccess || result.Data is null)
+            {
+                _exportError = result.ErrorMessage ?? "Failed to export the PDF.";
+                return;
+            }
+
+            await using var pdfStream = new MemoryStream(result.Data);
             using var pdfReference = new DotNetStreamReference(pdfStream);
 
             _downloadModule ??= await Js.InvokeAsync<IJSObjectReference>(
