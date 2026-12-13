@@ -39,12 +39,12 @@
     else if (_plan != null)
     {
         @* ── 1. Header: identifies the plan being reviewed (context confirmation) *@
-        <h3>Plan @(_plan.Plan.creationDate.ToString("yyyy-MM-dd")) — @GetLineName(_plan.Plan.lineId)</h3>
+        <h3>Plan @(_plan.Plan.creationDate.ToString("yyyy-MM-dd")) — @_lineName</h3>
         <table class="plan-header">
             <tbody>
                 <tr>
                     <td>Created by</td>
-                    <td>@GetTechName(_plan.Plan.techId)</td>
+                    <td>@_techName</td>
                 </tr>
                 <tr>
                     <td>Criteria</td>
@@ -141,9 +141,10 @@
 </div>
 
 @code {
-    // The dossier of the selected plan, loaded by this component when the
-    // parent passes a new plan id.
+    // Dossier of the selected plan, loaded when the parent passes a new plan id.
     private PlanViewDto? _plan;
+    private string _lineName = string.Empty;
+    private string _techName = string.Empty;
 
     private bool _isLoading;
     private string? _errorMessage;
@@ -180,6 +181,8 @@
             // Parent cleared the selection (e.g. after a validation).
             _loadedPlanId = null;
             _plan = null;
+            _lineName = string.Empty;
+            _techName = string.Empty;
             return;
         }
 
@@ -196,64 +199,24 @@
         _errorMessage = null;
         ResetForm();
 
-        var result = await PlanReviewService.GetPlanByIdAsync(planId);
+        var result = await PlanReviewService.GetPlanDetailAsync(planId);
 
         if (result.IsSuccess && result.Data is not null)
         {
-            _plan = result.Data;
-            await LoadLineNamesAsync();
-            await LoadTechNameAsync(_plan.Plan.techId);
+            _plan = result.Data.Plan;
+            _lineName = result.Data.LineName;
+            _techName = result.Data.TechnicianName;
         }
         else
         {
             _plan = null;
+            _lineName = string.Empty;
+            _techName = string.Empty;
             _errorMessage = result.ErrorMessage ?? "Failed to load the plan.";
         }
 
         _isLoading = false;
     }
-
-    // Creator names, resolved through the page service and cached by id.
-    // A failed lookup falls back to the shortened id and keeps the dossier
-    // usable.
-    private readonly Dictionary<Guid, string> _techNames = new();
-
-    private async Task LoadTechNameAsync(Guid techId)
-    {
-        if (_techNames.ContainsKey(techId))
-        {
-            return;
-        }
-
-        var result = await PlanReviewService.GetUserNamesAsync([techId]);
-        if (result.IsSuccess
-            && result.Data is not null
-            && result.Data.TryGetValue(techId, out var name))
-        {
-            _techNames[techId] = name;
-        }
-    }
-
-    private string GetTechName(Guid techId) =>
-        _techNames.TryGetValue(techId, out var name)
-            ? name
-            : $"User {techId.ToString()[..8]}";
-
-    // Same display-only lookup as PlanList. If it fails, fall back to the
-    // shortened line id without breaking the panel.
-    private IReadOnlyDictionary<Guid, string> _lineNames = new Dictionary<Guid, string>();
-
-    private async Task LoadLineNamesAsync()
-    {
-        var result = await PlanReviewService.GetLineNamesAsync();
-
-        _lineNames = result.IsSuccess && result.Data is not null
-            ? result.Data
-            : new Dictionary<Guid, string>();
-    }
-
-    private string GetLineName(Guid lineId) =>
-        _lineNames.TryGetValue(lineId, out var name) ? name : $"Line {lineId.ToString()[..8]}";
 
     private void SelectResult(ValidationResult result)
     {

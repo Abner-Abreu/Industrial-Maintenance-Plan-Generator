@@ -30,22 +30,54 @@ public sealed class PlanReviewServiceTests
     private static readonly Guid ValidationId = Guid.Parse("55555555-5555-4555-8555-555555555555");
     private static readonly Guid SystemId = Guid.Parse("66666666-6666-4666-8666-666666666666");
     private static readonly Guid TaskId = Guid.Parse("77777777-7777-4777-8777-777777777777");
-    private static readonly Guid OtherLineId = Guid.Parse("88888888-8888-4888-8888-888888888888");
 
     // ---- Pending plans (RF-12) -------------------------------------------
 
     [Fact]
-    public async Task GetPendingPlans_RequestsGeneratedPlans_AndReturnsThem()
+    public async Task GetPendingPlans_RequestsPlansAndLines_AndReturnsTheCompleteView()
     {
-        var expected = new List<PlanDto> { PendingPlan() };
-        var (service, handler) = CreateSut(HttpStatusCode.OK, expected);
+        var plans = new List<PlanDto> { PendingPlan() };
+        var lines = new List<LineSummaryDto>
+        {
+            new(LineId, "Line A - Assembly", "Assembly", 2)
+        };
+        var (service, handler) = CreateRoutingSut(request =>
+            request.RequestUri!.AbsolutePath switch
+            {
+                "/api/planes" => JsonResponse(plans),
+                "/api/lines" => JsonResponse(lines),
+                _ => new HttpResponseMessage(HttpStatusCode.NotFound)
+            });
 
         var result = await service.GetPendingPlansAsync();
 
-        Assert.Equal(HttpMethod.Get, handler.Method);
-        Assert.Equal("/api/planes?status=Generated", handler.PathAndQuery);
         Assert.True(result.IsSuccess);
-        Assert.Equal(expected, result.Data);
+        Assert.NotNull(result.Data);
+        Assert.Equal(plans, result.Data.Plans);
+        Assert.Equal("Line A - Assembly", result.Data.LineNames[LineId]);
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.Contains(
+            "/api/planes?status=Generated",
+            handler.Requests.Select(request => request.PathAndQuery));
+        Assert.Contains("/api/lines", handler.Requests.Select(request => request.PathAndQuery));
+    }
+
+    [Fact]
+    public async Task GetPendingPlans_WhenALineNameIsMissing_UsesTheShortIdFallback()
+    {
+        var (service, _) = CreateRoutingSut(request =>
+            request.RequestUri!.AbsolutePath switch
+            {
+                "/api/planes" => JsonResponse(new List<PlanDto> { PendingPlan() }),
+                "/api/lines" => JsonResponse(new List<LineSummaryDto>()),
+                _ => new HttpResponseMessage(HttpStatusCode.NotFound)
+            });
+
+        var result = await service.GetPendingPlansAsync();
+
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(result.Data);
+        Assert.Equal($"Line {LineId.ToString()[..8]}", result.Data.LineNames[LineId]);
     }
 
     [Fact]
@@ -76,31 +108,71 @@ public sealed class PlanReviewServiceTests
     // ---- Plan dossier ----------------------------------------------------
 
     [Fact]
-    public async Task GetPlanById_RequestsThePlanRoute_AndReturnsTheDossier()
+    public async Task GetPlanDetail_RequestsThePlanLineAndUser_AndReturnsTheCompleteView()
     {
         var expected = PlanView();
-        var (service, handler) = CreateSut(HttpStatusCode.OK, expected);
+        var (service, handler) = CreateRoutingSut(request =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path == $"/api/planes/{PlanId}")
+            {
+                return JsonResponse(expected);
+            }
 
-        var result = await service.GetPlanByIdAsync(PlanId);
+            if (path == "/api/lines")
+            {
+                return JsonResponse(new List<LineSummaryDto>
+                {
+                    new(LineId, "Line A - Assembly", "Assembly", 2)
+                });
+            }
 
-        Assert.Equal(HttpMethod.Get, handler.Method);
-        Assert.Equal($"/api/planes/{PlanId}", handler.PathAndQuery);
+            if (path == $"/api/users/{TechId}")
+            {
+                return JsonResponse(new UserDetailDto(
+                    TechId, "technician", "Technician", null, null, null, null, []));
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        });
+
+        var result = await service.GetPlanDetailAsync(PlanId);
+
         Assert.True(result.IsSuccess);
         Assert.NotNull(result.Data);
-        Assert.Equal(expected.Plan, result.Data.Plan);
-        Assert.Equal(expected.Parameters, result.Data.Parameters);
-        Assert.Equal(expected.PlanTasks, result.Data.PlanTasks);
-        Assert.Null(result.Data.Validation);
+        Assert.Equal(expected.Plan, result.Data.Plan.Plan);
+        Assert.Equal(expected.Parameters, result.Data.Plan.Parameters);
+        Assert.Equal(expected.PlanTasks, result.Data.Plan.PlanTasks);
+        Assert.Null(result.Data.Plan.Validation);
+        Assert.Equal("Line A - Assembly", result.Data.LineName);
+        Assert.Equal("technician", result.Data.TechnicianName);
+        Assert.Equal(3, handler.Requests.Count);
     }
 
     [Fact]
-    public async Task GetPlanById_OnNotFound_ReturnsFailure()
+    public async Task GetPlanDetail_WhenNameLookupsFail_UsesTheShortIdFallbacks()
+    {
+        var (service, _) = CreateRoutingSut(request =>
+            request.RequestUri!.AbsolutePath == $"/api/planes/{PlanId}"
+                ? JsonResponse(PlanView())
+                : new HttpResponseMessage(HttpStatusCode.NotFound));
+
+        var result = await service.GetPlanDetailAsync(PlanId);
+
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(result.Data);
+        Assert.Equal($"Line {LineId.ToString()[..8]}", result.Data.LineName);
+        Assert.Equal($"User {TechId.ToString()[..8]}", result.Data.TechnicianName);
+    }
+
+    [Fact]
+    public async Task GetPlanDetail_OnNotFound_ReturnsFailure()
     {
         var (service, _) = CreateSutRaw(
             HttpStatusCode.NotFound,
             """{"title":"Plan not found."}""");
 
-        var result = await service.GetPlanByIdAsync(PlanId);
+        var result = await service.GetPlanDetailAsync(PlanId);
 
         Assert.False(result.IsSuccess);
         Assert.Equal("Plan not found.", result.ErrorMessage);
@@ -179,7 +251,7 @@ public sealed class PlanReviewServiceTests
     }
 
     [Fact]
-    public async Task GetValidations_ReturnsTheRecords()
+    public async Task GetValidations_ReturnsTheRecordsWithReviewerNames()
     {
         var expected = new List<ValidationDto>
         {
@@ -191,12 +263,55 @@ public sealed class PlanReviewServiceTests
                 "Approved after inspection.",
                 ValidationResult.Approved)
         };
-        var (service, _) = CreateSut(HttpStatusCode.OK, expected);
+        var (service, handler) = CreateRoutingSut(request =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path == "/api/validaciones")
+            {
+                return JsonResponse(expected);
+            }
+
+            if (path == $"/api/users/{ReviewerId}")
+            {
+                return JsonResponse(new UserDetailDto(
+                    ReviewerId, "plantmanager", "PlantManager", null, null, null, null, []));
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        });
 
         var result = await service.GetValidationsAsync(null, null, null);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(expected, result.Data);
+        Assert.NotNull(result.Data);
+        Assert.Equal(expected, result.Data.Validations);
+        Assert.Equal("plantmanager", result.Data.ReviewerNames[ReviewerId]);
+        Assert.Equal(2, handler.Requests.Count);
+    }
+
+    [Fact]
+    public async Task GetValidations_WhenAReviewerNameIsMissing_UsesTheShortIdFallback()
+    {
+        var expected = new List<ValidationDto>
+        {
+            new(
+                ValidationId,
+                PlanId,
+                ReviewerId,
+                new DateOnly(2026, 12, 11),
+                "Approved after inspection.",
+                ValidationResult.Approved)
+        };
+        var (service, _) = CreateRoutingSut(request =>
+            request.RequestUri!.AbsolutePath == "/api/validaciones"
+                ? JsonResponse(expected)
+                : new HttpResponseMessage(HttpStatusCode.NotFound));
+
+        var result = await service.GetValidationsAsync(null, null, null);
+
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(result.Data);
+        Assert.Equal($"User {ReviewerId.ToString()[..8]}", result.Data.ReviewerNames[ReviewerId]);
     }
 
     [Fact]
@@ -211,74 +326,6 @@ public sealed class PlanReviewServiceTests
         Assert.False(result.IsSuccess);
         Assert.Null(result.Data);
         Assert.Equal("Reviewer role is required.", result.ErrorMessage);
-    }
-
-    // ---- Display-name lookups --------------------------------------------
-
-    [Fact]
-    public async Task GetLineNames_RequestsTheLinesRoute_AndMapsTheNames()
-    {
-        var lines = new List<LineSummaryDto>
-        {
-            new(LineId, "Line A - Assembly", "Assembly", 2),
-            new(OtherLineId, "Line B - Packaging", "Packaging", 1)
-        };
-        var (service, handler) = CreateSut(HttpStatusCode.OK, lines);
-
-        var result = await service.GetLineNamesAsync();
-
-        Assert.Equal(HttpMethod.Get, handler.Method);
-        Assert.Equal("/api/lines", handler.PathAndQuery);
-        Assert.True(result.IsSuccess);
-        Assert.NotNull(result.Data);
-        Assert.Equal("Line A - Assembly", result.Data[LineId]);
-        Assert.Equal("Line B - Packaging", result.Data[OtherLineId]);
-    }
-
-    [Fact]
-    public async Task GetLineNames_OnApiFailure_ReturnsTheProblemDetail()
-    {
-        var (service, _) = CreateSutRaw(
-            HttpStatusCode.Unauthorized,
-            """{"detail":"Session expired."}""");
-
-        var result = await service.GetLineNamesAsync();
-
-        Assert.False(result.IsSuccess);
-        Assert.Null(result.Data);
-        Assert.Equal("Session expired.", result.ErrorMessage);
-    }
-
-    [Fact]
-    public async Task GetUserNames_ResolvesEachId_AndOmitsFailedLookups()
-    {
-        var (service, handler) = CreateRoutingSut(request =>
-        {
-            var path = request.RequestUri!.AbsolutePath;
-            if (path.EndsWith(TechId.ToString(), StringComparison.OrdinalIgnoreCase))
-            {
-                return new HttpResponseMessage(HttpStatusCode.OK)
-                {
-                    Content = JsonContent.Create(
-                        new UserDetailDto(
-                            TechId, "technician", "Technician", null, null, null, null, []),
-                        options: Json)
-                };
-            }
-
-            return new HttpResponseMessage(HttpStatusCode.NotFound);
-        });
-
-        var result = await service.GetUserNamesAsync([TechId, ReviewerId, TechId]);
-
-        Assert.True(result.IsSuccess);
-        Assert.NotNull(result.Data);
-        Assert.Equal("technician", result.Data[TechId]);
-        Assert.False(result.Data.ContainsKey(ReviewerId));
-        Assert.Equal(2, handler.Requests.Count);
-        Assert.All(handler.Requests, request => Assert.Equal(HttpMethod.Get, request.Method));
-        Assert.Contains($"/api/users/{TechId}", handler.Requests.Select(request => request.PathAndQuery));
-        Assert.Contains($"/api/users/{ReviewerId}", handler.Requests.Select(request => request.PathAndQuery));
     }
 
     // ---- PDF export ------------------------------------------------------
@@ -391,6 +438,11 @@ public sealed class PlanReviewServiceTests
         var http = new HttpClient(handler) { BaseAddress = new Uri("https://localhost/") };
         return (new Sut(http), handler);
     }
+
+    /// <summary>Builds a JSON response for the routing stub.</summary>
+    private static HttpResponseMessage JsonResponse(
+        object body, HttpStatusCode status = HttpStatusCode.OK) =>
+        new(status) { Content = JsonContent.Create(body, options: Json) };
 
     private static (Sut Service, StubHandler Handler) Build(Func<HttpResponseMessage> respond)
     {

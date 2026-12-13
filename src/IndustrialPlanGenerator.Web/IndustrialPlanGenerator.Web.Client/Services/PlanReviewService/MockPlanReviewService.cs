@@ -8,35 +8,25 @@ using IndustrialPlanGenerator.Web.Client.Models;
 namespace IndustrialPlanGenerator.Web.Client.Services.PlanReviewService;
 
 /// <summary>
-/// In-memory fake implementation of <see cref="IPlanReviewService"/> for UI
-/// development without a seeded database. It returns a demo dataset of
-/// hardcoded plans and keeps validated ones in memory so the review flow can
-/// be walked end to end (the validated plan leaves the pending queue). A few
-/// historical validations are seeded as well, so the validated-plans list has
-/// data to display without validating plans first.
-/// <para>State lives only for the browser session; refreshing the page resets it.</para>
+/// In-memory implementation of <see cref="IPlanReviewService"/> for UI
+/// development without a seeded database. It returns demo plans and
+/// validations and keeps state for the browser session.
 /// </summary>
 public class MockPlanReviewService : IPlanReviewService
 {
-    // Line ids match the database seeder so the mock keeps the same identifiers
-    // as the real API. Names are provided by this mock, so the page does not
-    // need to call the lines API.
+    // Line ids match the database seeder.
     private static readonly Guid Line1 = Guid.Parse("11111111-2222-3333-4444-555555555555");
     private static readonly Guid Line2 = Guid.Parse("22222222-3333-4444-5555-666666666666");
 
     private static readonly Guid TechId = Guid.Parse("22222222-2222-2222-2222-222222222222");
 
-    // Demo reviewer ids for the seeded validations. They simulate several Plant
-    // Managers so the validated-plans list shows history from different
-    // reviewers. The first id matches the Plant Manager user created by the
-    // database seeder; the other two are demo-only until the reviewers endpoint
-    // is available.
+    // Demo reviewers for the seeded validations. The first id matches the
+    // Plant Manager created by the database seeder; the other two are demo ids.
     private static readonly Guid Reviewer1 = Guid.Parse("44444444-4444-4444-4444-444444444444");
     private static readonly Guid Reviewer2 = Guid.Parse("66666666-6666-6666-6666-666666666666");
     private static readonly Guid Reviewer3 = Guid.Parse("77777777-7777-7777-7777-777777777777");
 
-    // Display names used by the mocked page. Keeping them here means the mock
-    // does not call the lines or users APIs.
+    // Display names returned by the mock.
     private static readonly IReadOnlyDictionary<Guid, string> LineNames =
         new Dictionary<Guid, string>
         {
@@ -53,8 +43,7 @@ public class MockPlanReviewService : IPlanReviewService
             [Reviewer3] = "Demo Reviewer 3"
         };
 
-    // Minimal one-page PDF returned by the mock so the export flow works
-    // without the server. The real service generates the PDF from the table.
+    // Minimal one-page PDF returned by the mock.
     private const string DemoPdfBase64 =
         "JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUg" +
         "L1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAg" +
@@ -65,10 +54,8 @@ public class MockPlanReviewService : IPlanReviewService
         "MDA5IDAwMDAwIG4gCjAwMDAwMDAwNTggMDAwMDAgbiAKMDAwMDAwMDExNSAwMDAwMCBuIAowMDAwMDAwMjQxIDAwMDAwIG4gCjAw" +
         "MDAwMDAzNDQgMDAwMDAgbiAKdHJhaWxlcgo8PCAvU2l6ZSA2IC9Sb290IDEgMCBSID4+CnN0YXJ0eHJlZgo0MTQKJSVFT0YK";
 
-    // In-memory queue: validating a plan actually removes it, so the demo
-    // behaves like the real flow (the reviewed plan leaves the list). Plan ids
-    // differ in their first characters so the short ids shown in the UI stay
-    // visually distinct.
+    // In-memory queue: validating a plan removes it from the list. Plan ids
+    // differ in their first characters so the shortened ids stay distinct.
     private readonly List<PlanDto> _plans = new()
     {
         new(Guid.Parse("a0000001-0000-0000-0000-000000000001"), Line1,
@@ -85,9 +72,8 @@ public class MockPlanReviewService : IPlanReviewService
             TechId, new DateOnly(2026, 12, 6), PlanStatus.Generated, false),
     };
 
-    // Seeded history so the validated-plans list shows data on first load.
-    // Results, dates and comment lengths vary on purpose: they exercise the
-    // sorting of every column, including empty observations.
+    // Seeded history. Results, dates and comment lengths vary to cover every
+    // column, including empty observations.
     private readonly List<ValidationDto> _validations =
     [
         new(Guid.NewGuid(), Guid.Parse("b0000001-0000-0000-0000-000000000001"), Reviewer1,
@@ -108,19 +94,26 @@ public class MockPlanReviewService : IPlanReviewService
     ];
 
     /// <inheritdoc />
-    public Task<ServiceResult<List<PlanDto>>> GetPendingPlansAsync()
+    public Task<ServiceResult<PendingPlansView>> GetPendingPlansAsync()
     {
-        return Task.FromResult(ServiceResult<List<PlanDto>>.Success(_plans.ToList()));
+        var plans = _plans.ToList();
+        var lineNames = plans
+            .Select(plan => plan.lineId)
+            .Distinct()
+            .ToDictionary(lineId => lineId, LineName);
+
+        return Task.FromResult(ServiceResult<PendingPlansView>.Success(
+            new PendingPlansView(plans, lineNames)));
     }
 
     /// <inheritdoc />
-    public Task<ServiceResult<PlanViewDto>> GetPlanByIdAsync(Guid id)
+    public Task<ServiceResult<PlanDetailView>> GetPlanDetailAsync(Guid id)
     {
         var plan = _plans.FirstOrDefault(p => p.id == id);
 
         if (plan is null)
         {
-            return Task.FromResult(ServiceResult<PlanViewDto>.Failure("Plan not found."));
+            return Task.FromResult(ServiceResult<PlanDetailView>.Failure("Plan not found."));
         }
 
         var view = new PlanViewDto(
@@ -137,7 +130,8 @@ public class MockPlanReviewService : IPlanReviewService
             },
             Validation: null);
 
-        return Task.FromResult(ServiceResult<PlanViewDto>.Success(view));
+        return Task.FromResult(ServiceResult<PlanDetailView>.Success(
+            new PlanDetailView(view, LineName(plan.lineId), UserName(plan.techId))));
     }
 
     /// <inheritdoc />
@@ -163,60 +157,54 @@ public class MockPlanReviewService : IPlanReviewService
     }
 
     /// <inheritdoc />
-    public Task<ServiceResult<List<ValidationDto>>> GetValidationsAsync(Guid? reviewerId, ValidationResult? result, DateOnly? date)
+    public Task<ServiceResult<ValidationHistoryView>> GetValidationsAsync(
+        Guid? reviewerId, ValidationResult? result, DateOnly? date)
     {
         // Start with the full list
         var query = _validations.AsEnumerable();
 
-        // Filter by reviewer (RF-19): only the validations made by the given reviewer
+        // Filter by reviewer (RF-19).
         if (reviewerId.HasValue)
         {
             query = query.Where(v => v.planManagerId == reviewerId.Value);
         }
 
-        // Filter by result (approved / rejected) if requested
+        // Filter by result if requested.
         if (result.HasValue)
         {
             query = query.Where(v => v.result == result.Value);
         }
 
-        // Filter by exact date if requested
+        // Filter by exact date if requested.
         if (date.HasValue)
         {
             query = query.Where(v => v.validationDate == date.Value);
         }
 
-        return Task.FromResult(ServiceResult<List<ValidationDto>>.Success(query.ToList()));
-    }
-
-    /// <inheritdoc />
-    public Task<ServiceResult<IReadOnlyDictionary<Guid, string>>> GetLineNamesAsync()
-    {
-        return Task.FromResult(ServiceResult<IReadOnlyDictionary<Guid, string>>.Success(
-            new Dictionary<Guid, string>(LineNames)));
-    }
-
-    /// <inheritdoc />
-    public Task<ServiceResult<IReadOnlyDictionary<Guid, string>>> GetUserNamesAsync(
-        IReadOnlyCollection<Guid> userIds)
-    {
-        ArgumentNullException.ThrowIfNull(userIds);
-
-        var names = userIds
+        var validations = query.ToList();
+        var reviewerNames = validations
+            .Select(validation => validation.planManagerId)
             .Distinct()
-            .Where(UserNames.ContainsKey)
-            .ToDictionary(id => id, id => UserNames[id]);
+            .ToDictionary(reviewer => reviewer, UserName);
 
-        return Task.FromResult(ServiceResult<IReadOnlyDictionary<Guid, string>>.Success(names));
+        return Task.FromResult(ServiceResult<ValidationHistoryView>.Success(
+            new ValidationHistoryView(validations, reviewerNames)));
     }
+
+    /// <summary>Returns the demo line name, or the shortened id.</summary>
+    private static string LineName(Guid lineId) =>
+        LineNames.TryGetValue(lineId, out var name) ? name : $"Line {lineId.ToString()[..8]}";
+
+    /// <summary>Returns the demo user name, or the shortened id.</summary>
+    private static string UserName(Guid userId) =>
+        UserNames.TryGetValue(userId, out var name) ? name : $"User {userId.ToString()[..8]}";
 
     /// <inheritdoc />
     public Task<ServiceResult<byte[]>> ExportTablePdfAsync(TableSnapshot snapshot, string title)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
 
-        // The mock returns a fixed, valid PDF; the real service builds it from
-        // the table snapshot on the server.
+        // Fixed PDF returned by the mock.
         return Task.FromResult(ServiceResult<byte[]>.Success(
             Convert.FromBase64String(DemoPdfBase64)));
     }

@@ -54,8 +54,7 @@
     // returns the API data as-is; the queue order is decided in this component).
     private List<PlanDto>? _plans;
 
-    // lineId -> line name, resolved through the page service because PlanDto
-    // only carries the line id and the queue shows the line name.
+    // Line id to display name.
     private IReadOnlyDictionary<Guid, string> _lineNames = new Dictionary<Guid, string>();
 
     private bool _isLoading = true;
@@ -88,14 +87,9 @@
         {
             // Oldest plans first, so the longest-waiting ones get reviewed first.
             // created on the same day keep the order returned by the API.
-            // NOTE: PlanDto exposes camelCase properties (creationDate, lineId)
-            // for part of its fields and PascalCase for the rest — report to
-            // backend for consistency.
-            _plans = result.Data.OrderBy(p => p.creationDate).ToList();
-
-            // Secondary lookup: line names are display-only, so if it fails the
-            // list still works showing a shortened line id (graceful degradation).
-            await LoadLineNamesAsync();
+            // NOTE: PlanDto mixes camelCase and PascalCase property names.
+            _plans = result.Data.Plans.OrderBy(p => p.creationDate).ToList();
+            _lineNames = result.Data.LineNames;
         }
         else
         {
@@ -104,16 +98,6 @@
         }
 
         _isLoading = false;
-    }
-
-    private async Task LoadLineNamesAsync()
-    {
-        var result = await PlanReviewService.GetLineNamesAsync();
-
-        // Non-fatal: fall back to the shortened line id for every row.
-        _lineNames = result.IsSuccess && result.Data is not null
-            ? result.Data
-            : new Dictionary<Guid, string>();
     }
 
     private string GetLineName(Guid lineId) =>

@@ -14,14 +14,16 @@ namespace IndustrialPlanGenerator.Web.Client.Services.PlanReviewService;
 public interface IPlanReviewService
 {
     /// <summary>
-    /// Lists the maintenance plans pending review (status = Generated).
+    /// Lists the maintenance plans pending review (status = Generated) together
+    /// with the display name of their lines.
     /// </summary>
-    Task<ServiceResult<List<PlanDto>>> GetPendingPlansAsync();
+    Task<ServiceResult<PendingPlansView>> GetPendingPlansAsync();
 
     /// <summary>
-    /// Gets the full detail of a maintenance plan (tasks and parameters included).
+    /// Gets the full detail of a maintenance plan (tasks and parameters included)
+    /// together with the display names of its line and creator.
     /// </summary>
-    Task<ServiceResult<PlanViewDto>> GetPlanByIdAsync(Guid id);
+    Task<ServiceResult<PlanDetailView>> GetPlanDetailAsync(Guid id);
 
     /// <summary>
     /// Validates a plan: approves or rejects it with observations, optionally
@@ -30,27 +32,14 @@ public interface IPlanReviewService
     Task<ServiceResult<ValidationDto>> ValidatePlanAsync(Guid planId, ValidCreateDto request);
 
     /// <summary>
-    /// Lists validations filtered by reviewer, result and/or date (RF-19).
+    /// Lists validations filtered by reviewer, result and/or date (RF-19),
+    /// together with the display name of every reviewer in the result.
     /// </summary>
-    Task<ServiceResult<List<ValidationDto>>> GetValidationsAsync(Guid? reviewerId, ValidationResult? result, DateOnly? date);
+    Task<ServiceResult<ValidationHistoryView>> GetValidationsAsync(
+        Guid? reviewerId, ValidationResult? result, DateOnly? date);
 
     /// <summary>
-    /// Resolves production line ids to their display names. Display-only
-    /// lookups go through this page service so the page does not depend on
-    /// the lines management service.
-    /// </summary>
-    Task<ServiceResult<IReadOnlyDictionary<Guid, string>>> GetLineNamesAsync();
-
-    /// <summary>
-    /// Resolves user ids to their display names. The lookup is best-effort:
-    /// ids that cannot be resolved are omitted so the page can fall back to a
-    /// shortened id without breaking.
-    /// </summary>
-    Task<ServiceResult<IReadOnlyDictionary<Guid, string>>> GetUserNamesAsync(IReadOnlyCollection<Guid> userIds);
-
-    /// <summary>
-    /// Exports the visible table snapshot to PDF. The real implementation
-    /// calls the server-side exporter; the mock returns a demo PDF.
+    /// Exports the visible table snapshot to PDF.
     /// </summary>
     Task<ServiceResult<byte[]>> ExportTablePdfAsync(TableSnapshot snapshot, string title);
 }

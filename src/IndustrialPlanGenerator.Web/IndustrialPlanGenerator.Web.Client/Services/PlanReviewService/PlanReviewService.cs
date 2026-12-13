@@ -15,51 +15,77 @@ namespace IndustrialPlanGenerator.Web.Client.Services.PlanReviewService;
 /// <para>
 /// Every method returns a <see cref="ServiceResult{T}"/> so the UI always receives
 /// either data or a user-friendly error message. HTTP failures are translated by
-/// <see cref="ApiError.HandleAsync{T}"/> (composition, no inheritance).
+/// <see cref="ApiError.HandleAsync{T}"/>.
 /// </para>
 /// </summary>
 public sealed partial class PlanReviewService(HttpClient http) : IPlanReviewService
 {
     /// <inheritdoc />
-    public async Task<ServiceResult<List<PlanDto>>> GetPendingPlansAsync()
+    public async Task<ServiceResult<PendingPlansView>> GetPendingPlansAsync()
     {
         try
         {
             // Plans pending review are the ones still in the Generated state.
-            var response = await http.GetAsync("/api/planes?status=Generated");
+            var plansResponse = await http.GetAsync("/api/planes?status=Generated");
 
-            if (response.IsSuccessStatusCode)
+            if (!plansResponse.IsSuccessStatusCode)
             {
-                var data = await response.Content.ReadFromJsonAsync<List<PlanDto>>();
-                return ServiceResult<List<PlanDto>>.Success(data!);
+                return await ApiError.HandleAsync<PendingPlansView>(plansResponse);
             }
 
-            return await ApiError.HandleAsync<List<PlanDto>>(response);
+            var plans = await plansResponse.Content.ReadFromJsonAsync<List<PlanDto>>()
+                ?? new List<PlanDto>();
+
+            // Resolve line names; missing ids use the shortened id.
+            var lineNames = await FetchLineNamesAsync();
+            var resolvedNames = plans
+                .Select(plan => plan.lineId)
+                .Distinct()
+                .ToDictionary(lineId => lineId, lineId => ResolveLineName(lineId, lineNames));
+
+            return ServiceResult<PendingPlansView>.Success(
+                new PendingPlansView(plans, resolvedNames));
         }
         catch (Exception ex)
         {
-            return ServiceResult<List<PlanDto>>.Failure(ex.Message);
+            return ServiceResult<PendingPlansView>.Failure(ex.Message);
         }
     }
 
     /// <inheritdoc />
-    public async Task<ServiceResult<PlanViewDto>> GetPlanByIdAsync(Guid id)
+    public async Task<ServiceResult<PlanDetailView>> GetPlanDetailAsync(Guid id)
     {
         try
         {
             var response = await http.GetAsync($"/api/planes/{id}");
 
-            if (response.IsSuccessStatusCode)
+            if (!response.IsSuccessStatusCode)
             {
-                var data = await response.Content.ReadFromJsonAsync<PlanViewDto>();
-                return ServiceResult<PlanViewDto>.Success(data!);
+                return await ApiError.HandleAsync<PlanDetailView>(response);
             }
 
-            return await ApiError.HandleAsync<PlanViewDto>(response);
+            var plan = await response.Content.ReadFromJsonAsync<PlanViewDto>();
+            if (plan is null)
+            {
+                return ServiceResult<PlanDetailView>.Failure("The plan could not be read.");
+            }
+
+            // Resolve both display names concurrently.
+            var lineNamesTask = FetchLineNamesAsync();
+            var userNamesTask = FetchUserNamesAsync([plan.Plan.techId]);
+            await Task.WhenAll(lineNamesTask, userNamesTask);
+
+            var lineNames = await lineNamesTask;
+            var userNames = await userNamesTask;
+
+            return ServiceResult<PlanDetailView>.Success(new PlanDetailView(
+                plan,
+                ResolveLineName(plan.Plan.lineId, lineNames),
+                ResolveUserName(plan.Plan.techId, userNames)));
         }
         catch (Exception ex)
         {
-            return ServiceResult<PlanViewDto>.Failure(ex.Message);
+            return ServiceResult<PlanDetailView>.Failure(ex.Message);
         }
     }
 
@@ -68,11 +94,9 @@ public sealed partial class PlanReviewService(HttpClient http) : IPlanReviewServ
     {
         try
         {
-            // On success the API answers 201 Created with the stored validation.
-            // A 422 means a business rule was violated (e.g. RI-32: plan without
-            // criteria met cannot be approved, or rejection without observations);
-            // the current endpoint answers it without a body, so ApiError falls
-            // back to a generic message — improvement pending on the backend.
+            // The API answers 201 Created with the stored validation. A 422 means
+            // a business rule was violated (e.g. RI-32: plan without criteria met
+            // cannot be approved, or rejection without observations).
             var response = await http.PostAsJsonAsync($"/api/planes/{planId}/validaciones", request);
 
             if (response.IsSuccessStatusCode)
@@ -90,13 +114,13 @@ public sealed partial class PlanReviewService(HttpClient http) : IPlanReviewServ
     }
 
     /// <inheritdoc />
-    public async Task<ServiceResult<List<ValidationDto>>> GetValidationsAsync(Guid? reviewerId, ValidationResult? result, DateOnly? date)
+    public async Task<ServiceResult<ValidationHistoryView>> GetValidationsAsync(
+        Guid? reviewerId, ValidationResult? result, DateOnly? date)
     {
         try
         {
-            // Optional filters are appended only when provided; enums travel as
-            // their name ("Approved"/"Rejected") and dates as ISO (yyyy-MM-dd),
-            // which is what the [AsParameters] binding on the server expects.
+            // Optional filters are appended only when provided. Enums use their
+            // name and dates use ISO format (yyyy-MM-dd).
             var query = new List<string>();
             if (reviewerId.HasValue) query.Add($"reviewerId={reviewerId}");
             if (result.HasValue) query.Add($"result={result?.ToString()}");
@@ -108,17 +132,29 @@ public sealed partial class PlanReviewService(HttpClient http) : IPlanReviewServ
 
             var response = await http.GetAsync(requestUrl);
 
-            if (response.IsSuccessStatusCode)
+            if (!response.IsSuccessStatusCode)
             {
-                var data = await response.Content.ReadFromJsonAsync<List<ValidationDto>>();
-                return ServiceResult<List<ValidationDto>>.Success(data!);
+                return await ApiError.HandleAsync<ValidationHistoryView>(response);
             }
 
-            return await ApiError.HandleAsync<List<ValidationDto>>(response);
+            var validations = await response.Content.ReadFromJsonAsync<List<ValidationDto>>()
+                ?? new List<ValidationDto>();
+
+            var userNames = await FetchUserNamesAsync(
+                validations.Select(validation => validation.planManagerId));
+            var reviewerNames = validations
+                .Select(validation => validation.planManagerId)
+                .Distinct()
+                .ToDictionary(
+                    reviewerId => reviewerId,
+                    reviewerId => ResolveUserName(reviewerId, userNames));
+
+            return ServiceResult<ValidationHistoryView>.Success(
+                new ValidationHistoryView(validations, reviewerNames));
         }
         catch (Exception ex)
         {
-            return ServiceResult<List<ValidationDto>>.Failure(ex.Message);
+            return ServiceResult<ValidationHistoryView>.Failure(ex.Message);
         }
     }
 }

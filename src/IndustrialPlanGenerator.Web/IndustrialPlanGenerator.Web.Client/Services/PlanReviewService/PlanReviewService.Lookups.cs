@@ -1,50 +1,40 @@
 using System.Net.Http.Json;
 using IndustrialPlanGenerator.Services.Contracts.Lines;
 using IndustrialPlanGenerator.Services.Contracts.Users;
-using IndustrialPlanGenerator.Web.Client.Models;
 
 namespace IndustrialPlanGenerator.Web.Client.Services.PlanReviewService;
 
-/// <summary>
-/// Display-name lookups used by the Plan Review page. They live in this page
-/// service so its components do not depend on other pages' services.
-/// </summary>
+/// <summary>Display-name helpers used by the page service.</summary>
 public sealed partial class PlanReviewService
 {
-    /// <inheritdoc />
-    public async Task<ServiceResult<IReadOnlyDictionary<Guid, string>>> GetLineNamesAsync()
+    /// <summary>Loads line names. Returns an empty dictionary when the lookup fails.</summary>
+    private async Task<IReadOnlyDictionary<Guid, string>> FetchLineNamesAsync()
     {
         try
         {
             var response = await http.GetAsync("/api/lines");
-
-            if (response.IsSuccessStatusCode)
+            if (!response.IsSuccessStatusCode)
             {
-                var data = await response.Content.ReadFromJsonAsync<List<LineSummaryDto>>();
-                IReadOnlyDictionary<Guid, string> names = (data ?? new List<LineSummaryDto>())
-                    .ToDictionary(line => line.Id, line => line.Name);
-
-                return ServiceResult<IReadOnlyDictionary<Guid, string>>.Success(names);
+                return new Dictionary<Guid, string>();
             }
 
-            return await ApiError.HandleAsync<IReadOnlyDictionary<Guid, string>>(response);
+            var data = await response.Content.ReadFromJsonAsync<List<LineSummaryDto>>();
+            return (data ?? new List<LineSummaryDto>())
+                .ToDictionary(line => line.Id, line => line.Name);
         }
-        catch (Exception ex)
+        catch
         {
-            return ServiceResult<IReadOnlyDictionary<Guid, string>>.Failure(ex.Message);
+            // Ignore lookup failures; callers use the shortened id.
+            return new Dictionary<Guid, string>();
         }
     }
 
-    /// <inheritdoc />
-    public async Task<ServiceResult<IReadOnlyDictionary<Guid, string>>> GetUserNamesAsync(
-        IReadOnlyCollection<Guid> userIds)
+    /// <summary>Resolves user ids to names. Unresolved ids are omitted.</summary>
+    private async Task<IReadOnlyDictionary<Guid, string>> FetchUserNamesAsync(
+        IEnumerable<Guid> userIds)
     {
-        ArgumentNullException.ThrowIfNull(userIds);
-
         var names = new Dictionary<Guid, string>();
 
-        // Display-only lookup: keep the names that resolve and let the page
-        // fall back to the shortened id for the rest.
         foreach (var userId in userIds.Distinct())
         {
             try
@@ -63,10 +53,24 @@ public sealed partial class PlanReviewService
             }
             catch
             {
-                // A failed lookup must not break the page.
+                // Ignore lookup failures for this id.
             }
         }
 
-        return ServiceResult<IReadOnlyDictionary<Guid, string>>.Success(names);
+        return names;
     }
+
+    /// <summary>Returns the line name, or the shortened line id.</summary>
+    private static string ResolveLineName(
+        Guid lineId, IReadOnlyDictionary<Guid, string> names) =>
+        names.TryGetValue(lineId, out var name) && !string.IsNullOrWhiteSpace(name)
+            ? name
+            : $"Line {lineId.ToString()[..8]}";
+
+    /// <summary>Returns the user name, or the shortened user id.</summary>
+    private static string ResolveUserName(
+        Guid userId, IReadOnlyDictionary<Guid, string> names) =>
+        names.TryGetValue(userId, out var name) && !string.IsNullOrWhiteSpace(name)
+            ? name
+            : $"User {userId.ToString()[..8]}";
 }
