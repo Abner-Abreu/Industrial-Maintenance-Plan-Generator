@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Blazored.LocalStorage;
 using IndustrialPlanGenerator.Domain.Entities;
 using IndustrialPlanGenerator.Services.Contracts.Common;
@@ -187,13 +188,18 @@ public sealed class AssignationsService(HttpClient http, ILocalStorageService st
     private static PlanSummary ToSummary(PlanDto plan, IReadOnlyDictionary<Guid, string> userNames)
         => new(plan.id, plan.lineId, plan.techId, userNames[plan.techId], plan.creationDate);
 
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
     /// <summary>
     /// Sends a request and deserializes the JSON response body.
+    /// An empty body is read as null instead of failing in the JSON parser.
     /// </summary>
     private async Task<T?> SendAsync<T>(HttpMethod method, string url, object? body, CancellationToken ct)
     {
         using var response = await SendCoreAsync(method, url, body, ct);
-        return await response.Content.ReadFromJsonAsync<T>(ct);
+
+        var json = await response.Content.ReadAsStringAsync(ct);
+        return string.IsNullOrWhiteSpace(json) ? default : JsonSerializer.Deserialize<T>(json, JsonOptions);
     }
 
     /// <summary>
