@@ -31,6 +31,7 @@ public class ProductionLineRepository : IProductionLineRepository
     public Task<ProductionLine?> GetWithEquipmentAsync(Guid id, CancellationToken ct = default)
     {
         return _context.ProductionLines
+            .AsSplitQuery()
             .Include(l => l.EquipmentSystems)
             .FirstOrDefaultAsync(l => l.Id == id, ct);
     }
