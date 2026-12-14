@@ -23,7 +23,10 @@ public class OperatorRepository : IOperatorRepository
     /// <inheritdoc />
     public async Task<Operator?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
-        return await _context.Operators.FirstOrDefaultAsync(o => o.Id == id, ct);
+        return await _context.Operators
+        .AsSplitQuery()
+        .Include(o => o.ReinspectionRequests)
+        .FirstOrDefaultAsync(o => o.Id == id, ct);
     }
 
     /// <inheritdoc />
