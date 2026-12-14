@@ -31,6 +31,7 @@ public class TechnicianRepository : ITechnicianRepository
     public async Task<Technician?> GetWithLineAsync(Guid id, CancellationToken ct = default)
     {
         return await _context.Technicians
+            .AsSplitQuery()
             .Include(t => t.Lines)
             .FirstOrDefaultAsync(t => t.Id == id, ct);
     }
@@ -39,6 +40,7 @@ public class TechnicianRepository : ITechnicianRepository
     public async Task<bool> IsAuthorizedInLineAsync(Guid technicianId, Guid lineId, TechnicianPermission permission, CancellationToken ct = default)
     {
         var technician = await _context.Technicians
+            .AsSplitQuery()
             .Include(t => t.Lines)
             .FirstOrDefaultAsync(t => t.Id == technicianId, ct);
 
@@ -52,6 +54,7 @@ public class TechnicianRepository : ITechnicianRepository
     public async Task<IReadOnlyList<Technician>> GetByLineAsync(Guid lineId, CancellationToken ct = default)
     {
         return await _context.Technicians
+            .AsSplitQuery()
             .Include(t => t.Lines)
             .Where(t => t.Lines.Any(l => l.LineId == lineId))
             .ToListAsync(ct);

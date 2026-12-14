@@ -23,6 +23,8 @@ public class ShiftRepository : IShiftRepository
     public async Task<Shift?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         return await _context.Shifts
+            .AsSplitQuery()
+            .Include(s => s.Operators)
             .FirstOrDefaultAsync(s => s.Id == id, ct);
     }
 

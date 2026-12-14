@@ -24,23 +24,30 @@ public class MaintenancePlanRepository : IMaintenancePlanRepository
     public async Task<MaintenancePlan?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         return await _context.Plans
-            .FirstOrDefaultAsync(t => t.Id == id, ct);
+            .AsSplitQuery()
+            .Include(p => p.PlanParameters)
+            .Include(p => p.PlanTasks).ThenInclude(pt => pt.MaintenanceTask).ThenInclude(t => t.EquipmentSystem)
+            .Include(p => p.PlanValidations)
+            .Include(p => p.PlanAssignments).ThenInclude(a => a.TaskExecutions).ThenInclude(e => e.MaintenanceTask)
+            .Include(p => p.PlanAssignments).ThenInclude(a => a.TaskExecutions).ThenInclude(e => e.ReinspectionRequests)
+            .FirstOrDefaultAsync(p => p.Id == id, ct);
     }
 
     /// <inheritdoc />
     public async Task<MaintenancePlan?> GetWithParametersAndTasksAsync(Guid id, CancellationToken ct = default)
     {
         return await _context.Plans
-            .Include(t => t.PlanParameters)
-            .Include(t => t.PlanTasks)
-            .FirstOrDefaultAsync(t => t.Id == id, ct);
+            .AsSplitQuery()
+            .Include(p => p.PlanParameters)
+            .Include(p => p.PlanTasks).ThenInclude(pt => pt.MaintenanceTask).ThenInclude(t => t.EquipmentSystem)
+            .FirstOrDefaultAsync(p => p.Id == id, ct);
     }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<MaintenancePlan>> GetByLineAsync(Guid lineId, CancellationToken ct = default)
     {
         return await _context.Plans
-            .Where(t => t.LineId == lineId)
+            .Where(p => p.LineId == lineId)
             .ToListAsync(ct);
     }
 
@@ -48,7 +55,7 @@ public class MaintenancePlanRepository : IMaintenancePlanRepository
     public async Task<IReadOnlyList<MaintenancePlan>> GetByTechnicianCreatorAsync(Guid technicianId, CancellationToken ct = default)
     {
         return await _context.Plans
-            .Where(t => t.TechnicianCreatorId == technicianId)
+            .Where(p => p.TechnicianCreatorId == technicianId)
             .ToListAsync(ct);
     }
 
