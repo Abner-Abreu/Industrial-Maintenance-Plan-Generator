@@ -3,6 +3,7 @@ using IndustrialPlanGenerator.Web.Client.Services;
 using IndustrialPlanGenerator.Web.Client.Services.CatalogsService;
 using IndustrialPlanGenerator.Web.Client.Services.EquipmentMonitoringService;
 using IndustrialPlanGenerator.Web.Client.Services.LinesManagementService;
+using IndustrialPlanGenerator.Web.Client.Services.MyPlansService;
 using IndustrialPlanGenerator.Web.Client.Services.PlanAssignationsService;
 using IndustrialPlanGenerator.Web.Client.Services.TaskBankService;
 using IndustrialPlanGenerator.Web.Client.Services.UserAdminService;
@@ -13,7 +14,7 @@ var builder = WebAssemblyHostBuilder.CreateDefault(args);
 
 builder.Services.AddScoped<AuthMessageHandler>();
 
-builder.Services.AddScoped(sp => 
+builder.Services.AddScoped(sp =>
 {
     var handler = sp.GetRequiredService<AuthMessageHandler>();
     handler.InnerHandler = new HttpClientHandler();
@@ -43,6 +44,9 @@ builder.Services.AddScoped<IEquipmentMonitoringService, EquipmentMonitoringServi
 
 builder.Services.AddScoped<IAssignationsService, AssignationsService>();
 // builder.Services.AddScoped<IAssignationsService, FakeAssignationsService>();
+
+builder.Services.AddScoped<IMyPlansService, MyPlansService>();
+//builder.Services.AddScoped<IMyPlansService, MockMyPlansService>();
 
 builder.Services.AddScoped<AuthService>();
 
