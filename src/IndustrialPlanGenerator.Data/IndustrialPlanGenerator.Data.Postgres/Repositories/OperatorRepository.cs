@@ -30,6 +30,7 @@ public class OperatorRepository : IOperatorRepository
     public async Task<Operator?> GetWithShiftAndLinesAsync(Guid id, CancellationToken ct = default)
     {
         return await _context.Operators
+            .AsSplitQuery()
             .Include(o => o.Shift)
             .Include(o => o.Lines)
             .FirstOrDefaultAsync(o => o.Id == id, ct);
@@ -39,6 +40,7 @@ public class OperatorRepository : IOperatorRepository
     public async Task<IReadOnlyList<Operator>> GetByLineAsync(Guid lineId, CancellationToken ct = default)
     {
         return await _context.Operators
+            .AsSplitQuery()
             .Include(o => o.Lines)
             .Where(o => o.Lines.Any(l => l.LineId == lineId))
             .ToListAsync(ct);
