@@ -20,11 +20,13 @@ public enum TaskExecutionState
 /// </summary>
 /// <param name="AssignmentId">Identifier used to record task executions.</param>
 /// <param name="PlanId">Identifier of the maintenance plan.</param>
+/// <param name="LineName">Display name of the line the plan belongs to.</param>
 /// <param name="AssignedOn">Date the plan was assigned.</param>
 /// <param name="Tasks">Plan tasks ordered by their sequence.</param>
 public sealed record MyPlanItem(
     Guid AssignmentId,
     Guid PlanId,
+    string LineName,
     DateOnly AssignedOn,
     IReadOnlyList<MyPlanTaskItem> Tasks)
 {
