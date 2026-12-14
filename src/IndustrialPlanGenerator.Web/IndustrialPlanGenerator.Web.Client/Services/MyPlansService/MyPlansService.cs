@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using IndustrialPlanGenerator.Services.Contracts.Lines;
 using IndustrialPlanGenerator.Services.Contracts.PlanExec;
 using IndustrialPlanGenerator.Services.Contracts.Plans;
 using IndustrialPlanGenerator.Web.Client.Components.Table;
@@ -23,6 +24,7 @@ public sealed class MyPlansService(HttpClient http) : IMyPlansService
     private const string MyAssignmentsUrl = "api/mis-asignaciones";
     private const string PlansUrl = "api/planes";
     private const string AssignmentsUrl = "api/asignaciones";
+    private const string LinesUrl = "api/lines";
 
     /// <inheritdoc />
     public async Task<ServiceResult<IReadOnlyList<MyPlanItem>>> LoadMyPlansAsync(
@@ -38,6 +40,9 @@ public sealed class MyPlansService(HttpClient http) : IMyPlansService
 
             var progress = await progressResponse.Content.ReadFromJsonAsync<List<ExecProgressDto>>(
                 cancellationToken: ct) ?? [];
+
+            // Line names are resolved once for every plan assigned to the operator.
+            var lineNames = await LoadLineNamesAsync(ct);
 
             var plans = new List<MyPlanItem>(progress.Count);
             foreach (var item in progress)
@@ -58,7 +63,7 @@ public sealed class MyPlansService(HttpClient http) : IMyPlansService
                     continue;
                 }
 
-                plans.Add(BuildPlanItem(item, plan));
+                plans.Add(BuildPlanItem(item, plan, lineNames));
             }
 
             // Newest assignments first.
@@ -129,44 +134,38 @@ public sealed class MyPlansService(HttpClient http) : IMyPlansService
     }
 
     /// <inheritdoc />
-    public async Task<ServiceResult<byte[]>> ExportExecutionsPdfAsync(
+    public Task<ServiceResult<byte[]>> ExportTasksPdfAsync(
         TableSnapshot snapshot,
         string title,
         CancellationToken ct = default)
+        => TablePdfRequest.ExportAsync(http, snapshot, title, ct);
+
+    /// <summary>
+    /// Loads the display name of every line visible to the signed-in operator (LIN-1).
+    /// When the lookup fails, plans keep a generic line name instead of blocking the list.
+    /// </summary>
+    private async Task<Dictionary<Guid, string>> LoadLineNamesAsync(CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(snapshot);
-
-        try
+        var response = await http.GetAsync(LinesUrl, ct);
+        if (!response.IsSuccessStatusCode)
         {
-            // QuestPDF runs on the server; the snapshot keeps the visible
-            // filter and sort order chosen in the table.
-            var encodedTitle = Uri.EscapeDataString(title);
-            using var response = await http.PostAsJsonAsync(
-                $"api/table/pdf?title={encodedTitle}", snapshot, ct);
+            return [];
+        }
 
-            if (response.IsSuccessStatusCode)
-            {
-                var pdf = await response.Content.ReadAsByteArrayAsync(ct);
-                return ServiceResult<byte[]>.Success(pdf);
-            }
+        var lines = await response.Content.ReadFromJsonAsync<List<LineSummaryDto>>(
+            cancellationToken: ct) ?? [];
 
-            return await ApiError.HandleAsync<byte[]>(response);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            return ServiceResult<byte[]>.Failure(ex.Message);
-        }
+        return lines.ToDictionary(line => line.Id, line => line.Name);
     }
 
     /// <summary>
     /// Merges an assignment with the detail of its plan, matching the recorded
     /// executions to each task by task id.
     /// </summary>
-    private static MyPlanItem BuildPlanItem(ExecProgressDto progress, PlanViewDto plan)
+    private static MyPlanItem BuildPlanItem(
+        ExecProgressDto progress,
+        PlanViewDto plan,
+        IReadOnlyDictionary<Guid, string> lineNames)
     {
         var executionsByTask = progress.executions
             .GroupBy(execution => execution.task.id)
@@ -182,6 +181,7 @@ public sealed class MyPlansService(HttpClient http) : IMyPlansService
         return new MyPlanItem(
             progress.assignation.id,
             progress.assignation.planId,
+            lineNames.GetValueOrDefault(plan.Plan.lineId, "Unknown line"),
             progress.assignation.date,
             tasks);
     }
