@@ -1,0 +1,87 @@
+/* Page-specific layout for Plan Review & Validation.
+   Colors, typography, form controls and action buttons are defined globally
+   in app.css; this file only adapts those patterns to the page layout. */
+
+.plan-review-container {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1rem;
+    height: 100%;
+}
+
+.plan-review-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.plan-review-header .page-title {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--color-text);
+}
+
+.plan-review-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+/* Tabs take their size and states from the shared .action-button pattern in
+   app.css; only the selected tab changes color. */
+.tab-button.active {
+    border-color: var(--color-accent);
+    background-color: var(--color-accent);
+    color: var(--color-text-secondary);
+}
+
+.tab-button.active:hover:not(:disabled) {
+    background-color: var(--color-accent-hover);
+}
+
+.plan-review-content {
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr);
+    gap: 1rem;
+    align-items: stretch;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.plan-review-left-panel,
+.plan-review-right-panel,
+.plan-review-full-panel {
+    min-width: 0;
+    padding: 1rem;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+/* The validation history is the only child in the content grid, so it spans
+   both columns and uses the full available width on desktop. */
+.plan-review-full-panel {
+    grid-column: 1 / -1;
+}
+
+/* The right panel is the fixed-size scroll boundary; PlanDetail scrolls inside
+   it so long task tables and the validation form remain reachable. */
+.plan-review-right-panel {
+    overflow: hidden;
+}
+
+@media (min-width: 768px) {
+    .plan-review-content {
+        grid-template-columns: minmax(220px, 1fr) 2fr;
+    }
+}
