@@ -25,7 +25,7 @@ public class PlanAssignmentRepository : IPlanAssignmentRepository
     {
         return await _context.PlanAssignments
             .AsSplitQuery()
-            .Include(a => a.MaintenancePlan)
+            .Include(a => a.MaintenancePlan).ThenInclude(e => e.PlanTasks)
             .Include(a => a.TaskExecutions).ThenInclude(e => e.MaintenanceTask)
             .Include(a => a.TaskExecutions).ThenInclude(e => e.ReinspectionRequests)
             .FirstOrDefaultAsync(a => a.Id == id, ct);
