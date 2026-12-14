@@ -35,13 +35,13 @@ public interface IMyPlansService
         CancellationToken ct = default);
 
     /// <summary>
-    /// Exports the executions table to PDF (RF-23).
+    /// Exports the plan tasks table to PDF (RF-23).
     /// </summary>
     /// <param name="snapshot">Visible rows and columns of the table, with its current order.</param>
     /// <param name="title">Title shown in the exported document.</param>
     /// <param name="ct">Token used to cancel the request.</param>
     /// <returns>The PDF file content.</returns>
-    Task<ServiceResult<byte[]>> ExportExecutionsPdfAsync(
+    Task<ServiceResult<byte[]>> ExportTasksPdfAsync(
         TableSnapshot snapshot,
         string title,
         CancellationToken ct = default);
