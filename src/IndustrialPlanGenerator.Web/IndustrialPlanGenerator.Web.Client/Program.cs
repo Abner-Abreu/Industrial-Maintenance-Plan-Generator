@@ -4,6 +4,7 @@ using IndustrialPlanGenerator.Web.Client.Services.CatalogsService;
 using IndustrialPlanGenerator.Web.Client.Services.EquipmentMonitoringService;
 using IndustrialPlanGenerator.Web.Client.Services.LinesManagementService;
 using IndustrialPlanGenerator.Web.Client.Services.PlanReviewService;
+using IndustrialPlanGenerator.Web.Client.Services.PlanAssignationsService;
 using IndustrialPlanGenerator.Web.Client.Services.TaskBankService;
 using IndustrialPlanGenerator.Web.Client.Services.UserAdminService;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -40,6 +41,9 @@ builder.Services.AddScoped<ITaskBankService, TaskBankService>();
 
 builder.Services.AddScoped<IEquipmentMonitoringService, EquipmentMonitoringService>();
 // builder.Services.AddScoped<IEquipmentMonitoringService, FakeEquipmentMonitoringService>();
+
+builder.Services.AddScoped<IAssignationsService, AssignationsService>();
+// builder.Services.AddScoped<IAssignationsService, FakeAssignationsService>();
 
 builder.Services.AddScoped<AuthService>();
 
