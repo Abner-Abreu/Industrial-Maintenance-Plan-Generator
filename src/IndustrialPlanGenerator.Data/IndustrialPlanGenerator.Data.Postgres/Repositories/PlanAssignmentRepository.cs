@@ -24,6 +24,10 @@ public class PlanAssignmentRepository : IPlanAssignmentRepository
     public async Task<PlanAssignment?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         return await _context.PlanAssignments
+            .AsSplitQuery()
+            .Include(a => a.MaintenancePlan)
+            .Include(a => a.TaskExecutions).ThenInclude(e => e.MaintenanceTask)
+            .Include(a => a.TaskExecutions).ThenInclude(e => e.ReinspectionRequests)
             .FirstOrDefaultAsync(a => a.Id == id, ct);
     }
 
@@ -31,14 +35,19 @@ public class PlanAssignmentRepository : IPlanAssignmentRepository
     public async Task<IReadOnlyList<PlanAssignment>> GetByOperatorAsync(Guid operatorId, CancellationToken ct = default)
     {
         return await _context.PlanAssignments
-        .Where(a => a.OperatorId == operatorId)
-        .ToListAsync(ct);
+            .AsSplitQuery()
+            .Include(a => a.MaintenancePlan)
+            .Include(a => a.TaskExecutions).ThenInclude(e => e.MaintenanceTask)
+            .Where(a => a.OperatorId == operatorId)
+            .ToListAsync(ct);
     }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<PlanAssignment>> GetByPlanAsync(Guid planId, CancellationToken ct = default)
     {
-        return await  _context.PlanAssignments
+        return await _context.PlanAssignments
+            .AsSplitQuery()
+            .Include(a => a.TaskExecutions).ThenInclude(e => e.MaintenanceTask)
             .Where(a => a.PlanId == planId)
             .ToListAsync(ct);
     }
