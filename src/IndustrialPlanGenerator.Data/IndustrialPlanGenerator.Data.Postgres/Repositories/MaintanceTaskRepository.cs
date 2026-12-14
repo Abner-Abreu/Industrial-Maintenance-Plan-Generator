@@ -27,6 +27,7 @@ public class MaintenanceTaskRepository : IMaintenanceTaskRepository
         return await _context.Tasks
             .AsSplitQuery()
             .Include(t => t.EquipmentSystem).ThenInclude(e => e.ProductionLine)
+            .Include(t => t.PlanTasks).ThenInclude(e => e.MaintenancePlan)
             .FirstOrDefaultAsync(t => t.Id == id, ct);
     }
 
