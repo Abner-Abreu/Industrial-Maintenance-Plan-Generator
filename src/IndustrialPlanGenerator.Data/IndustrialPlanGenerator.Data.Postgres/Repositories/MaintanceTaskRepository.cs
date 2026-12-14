@@ -25,6 +25,8 @@ public class MaintenanceTaskRepository : IMaintenanceTaskRepository
     public async Task<MaintenanceTask?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         return await _context.Tasks
+            .AsSplitQuery()
+            .Include(t => t.EquipmentSystem).ThenInclude(e => e.ProductionLine)
             .FirstOrDefaultAsync(t => t.Id == id, ct);
     }
 
