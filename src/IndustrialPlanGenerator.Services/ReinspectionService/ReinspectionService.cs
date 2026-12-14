@@ -26,7 +26,7 @@ public sealed class ReinspectionService(
 
         if (data.techId is Guid techId)
         {
-            var technician = await uow.Technicians.GetByIdAsync(techId);
+            var technician = await uow.Technicians.GetWithLineAsync(techId);
             if (technician != null && technician.Lines.Where(l => l.LineId == task.EquipmentSystem.LineId).Any(l => l.Permission != TechnicianPermission.Validate))
             {
                 return (null, false, true, false);
@@ -71,7 +71,7 @@ public sealed class ReinspectionService(
         }
         else if (userInfo.isTech)
         {
-            var technician = await uow.Technicians.GetByIdAsync(userInfo.userId);
+            var technician = await uow.Technicians.GetWithLineAsync(userInfo.userId);
             if (technician == null) return new List<ReinspectionDto>();
             
             return filteredReinsp
