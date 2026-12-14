@@ -29,7 +29,11 @@ public class EquipmentSystemRepository : IEquipmentSystemRepository
     /// <inheritdoc />
     public async Task<EquipmentSystem?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
-        return await _db.EquipmentSystems.FirstOrDefaultAsync(e => e.Id == id, ct);
+        return await _db.EquipmentSystems
+            .AsSplitQuery()
+            .Include(e => e.Sensors)
+            .Include(e => e.MaintenanceTasks)
+            .FirstOrDefaultAsync(e => e.Id == id, ct);
     }
 
     /// <inheritdoc />
