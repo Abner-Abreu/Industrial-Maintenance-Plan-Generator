@@ -25,6 +25,9 @@ public class ReinspectionRequestRepository : IReinspectionRequestRepository
     public async Task<ReinspectionRequest?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         return await _context.ReinspectionRequests
+            .AsSplitQuery()
+            .Include(r => r.TaskExecution).ThenInclude(e => e.MaintenanceTask).ThenInclude(t => t.EquipmentSystem)
+            .Include(r => r.TaskExecution).ThenInclude(e => e.PlanAssignment).ThenInclude(a => a.MaintenancePlan)
             .FirstOrDefaultAsync(r => r.Id == id, ct);
     }
 
@@ -32,35 +35,37 @@ public class ReinspectionRequestRepository : IReinspectionRequestRepository
     public async Task<IReadOnlyList<ReinspectionRequest>> GetByOperatorAsync(Guid operatorId, CancellationToken ct = default)
     {
         return await _context.ReinspectionRequests
+            .AsSplitQuery()
+            .Include(r => r.TaskExecution).ThenInclude(e => e.MaintenanceTask)
             .Where(r => r.OperatorId == operatorId)
             .ToListAsync(ct);
     }
-    
+
     public async Task<IReadOnlyList<ReinspectionRequest>> FindAsync(Guid? lineId, Guid? operatorId, Guid? techId, ReinspectionStatus? status, CancellationToken ct = default)
     {
-        var reinspection = _context.ReinspectionRequests.AsQueryable();
+        var query = _context.ReinspectionRequests.AsQueryable();
 
         if (lineId.HasValue)
         {
-            reinspection.Where(r => r.TaskExecution.PlanAssignment.MaintenancePlan.LineId == lineId);
+            query = query.Where(r => r.TaskExecution.PlanAssignment.MaintenancePlan.LineId == lineId);
         }
 
         if (operatorId.HasValue)
         {
-            reinspection.Where(r => r.OperatorId == operatorId);
+            query = query.Where(r => r.OperatorId == operatorId);
         }
 
         if (techId.HasValue)
         {
-            reinspection.Where(r => r.SupportTechnicianId == techId);
+            query = query.Where(r => r.SupportTechnicianId == techId);
         }
 
         if (status.HasValue)
         {
-            reinspection.Where(r => r.Status == status);
+            query = query.Where(r => r.Status == status);
         }
 
-        return await reinspection.ToListAsync(ct);
+        return await query.ToListAsync(ct);
     }
 
     /// <inheritdoc />

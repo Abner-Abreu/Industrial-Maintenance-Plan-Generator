@@ -1,0 +1,121 @@
+@inject IPlanReviewService PlanReviewService
+@using IndustrialPlanGenerator.Services.Contracts.Plans
+@using IndustrialPlanGenerator.Web.Client.Services.PlanReviewService
+
+@* ─────────────────────────────────────────────────────────────────────────────
+   PlanList (issue #45) — left panel of the Plan Review & Validation page.
+   Lists the maintenance plans pending review, oldest plans first so the
+   longest-waiting ones get reviewed first. Selecting a plan notifies the
+   parent page via OnPlanSelected, so it can show the plan detail on the
+   right panel.
+   ───────────────────────────────────────────────────────────────────────────── *@
+
+<div class="plan-list-container">
+    @if (_isLoading)
+    {
+        <div class="loading-state">
+            <p>Loading pending plans...</p>
+        </div>
+    }
+    else if (_errorMessage != null)
+    {
+        <div class="error-state">
+            <p>@_errorMessage</p>
+        </div>
+    }
+    else if (_plans is null || _plans.Count == 0)
+    {
+        <div class="empty-state">
+            <p>No pending plans to review.</p>
+        </div>
+    }
+    else
+    {
+        @* Flat list (no grouping): every pending plan shares the same status.
+           Row order: creation date (oldest first), line name, criteria met. *@
+        <table class="plan-table">
+            <tbody>
+                @foreach (var plan in _plans)
+                {
+                    <tr class="plan-row @(plan.id == _selectedPlanId ? "selected" : "")"
+                        @onclick="() => SelectPlan(plan.id)">
+                        <td>@plan.creationDate.ToString("yyyy-MM-dd")</td>
+                        <td>@GetLineName(plan.lineId)</td>
+                        <td>@(plan.AllCriteriaMet ? "Criteria met" : "Criteria not met")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@code {
+    // Pending plans sorted oldest-first (presentation concern: the service
+    // returns the API data as-is; the queue order is decided in this component).
+    private List<PlanDto>? _plans;
+
+    // Line id to display name.
+    private IReadOnlyDictionary<Guid, string> _lineNames = new Dictionary<Guid, string>();
+
+    private bool _isLoading = true;
+    private string? _errorMessage;
+    private Guid? _selectedPlanId;
+
+    /// <summary>
+    /// Notifies the parent page which plan was selected, so it can load the
+    /// plan detail on the right panel.
+    /// </summary>
+    [Parameter]
+    public EventCallback<Guid> OnPlanSelected { get; set; }
+
+    /// <summary>
+    /// Loads the pending plans and the line names for display.
+    /// </summary>
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadPlansAsync();
+    }
+
+    private async Task LoadPlansAsync()
+    {
+        _isLoading = true;
+        _errorMessage = null;
+
+        var result = await PlanReviewService.GetPendingPlansAsync();
+
+        if (result.IsSuccess && result.Data is not null)
+        {
+            // Oldest plans first, so the longest-waiting ones get reviewed first.
+            // created on the same day keep the order returned by the API.
+            // NOTE: PlanDto mixes camelCase and PascalCase property names.
+            _plans = result.Data.Plans.OrderBy(p => p.creationDate).ToList();
+            _lineNames = result.Data.LineNames;
+        }
+        else
+        {
+            _plans = null;
+            _errorMessage = result.ErrorMessage ?? "Failed to load pending plans.";
+        }
+
+        _isLoading = false;
+    }
+
+    private string GetLineName(Guid lineId) =>
+        _lineNames.TryGetValue(lineId, out var name) ? name : $"Line {lineId.ToString()[..8]}";
+
+    private async Task SelectPlan(Guid planId)
+    {
+        _selectedPlanId = planId;
+        await OnPlanSelected.InvokeAsync(planId);
+    }
+
+    /// <summary>
+    /// Reloads the pending plans. Called by the parent page after a plan is
+    /// validated, so the reviewed plan leaves the queue.
+    /// </summary>
+    public async Task RefreshAsync()
+    {
+        await LoadPlansAsync();
+        StateHasChanged();
+    }
+}
