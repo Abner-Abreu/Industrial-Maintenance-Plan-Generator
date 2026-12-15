@@ -56,7 +56,7 @@ public sealed class PlansService(
 
     public async Task<(PlanDto? plan, bool notAuth, bool noTasks, bool badrequest)> CreatePlan(PlanUserTechInfo techInfo, PlanPrevDto planPrev)
     {
-        var userTech = await uow.Technicians.GetByIdAsync(techInfo.techId);
+        var userTech = await uow.Technicians.GetWithLineAsync(techInfo.techId);
         if (userTech == null)
         {
             return (null, true, false, false);
@@ -145,7 +145,7 @@ public sealed class PlansService(
         var techLineIds = new List<Guid>();
         if (techInfo.isTech)
         {
-            var userTech = await uow.Technicians.GetByIdAsync(techInfo.techId);
+            var userTech = await uow.Technicians.GetWithLineAsync(techInfo.techId);
             if (userTech == null) return (new List<PlanDto>(), true);
             techLineIds = userTech.Lines.Select(l => l.LineId).ToList();
         }
@@ -185,15 +185,15 @@ public sealed class PlansService(
 
         if (userInfo.isTech)
         {
-            var userTech = await uow.Technicians.GetByIdAsync(userInfo.userId);
+            var userTech = await uow.Technicians.GetWithLineAsync(userInfo.userId);
             var techLines = userTech?.Lines.Select(l => l.LineId).ToList() ?? [];
             if (!techLines.Contains(plan.LineId)) return (null, false, true);
         }
 
         if (userInfo.isOperator)
         {
-            var userOperator = await uow.Operators.GetByIdAsync(userInfo.userId);
-            var assigs = userOperator?.Plans.Select(a => a.PlanId).ToList() ?? [];
+            var operatorAssignments = await uow.PlanAssignments.GetByOperatorAsync(userInfo.userId);
+            var assigs = operatorAssignments.Select(a => a.PlanId).ToList();
             if (!assigs.Contains(plan.Id)) return (null, false, true);
         }
 

@@ -15,7 +15,7 @@ public sealed class ReportService(
 
         if (user.isTech)
         {
-            var technician = await uow.Technicians.GetByIdAsync(user.userId);
+            var technician = await uow.Technicians.GetWithLineAsync(user.userId);
             if (technician == null || !technician.Lines.Select(l => l.LineId).Contains(lineId))
             {
                 return (report, true);
@@ -47,7 +47,7 @@ public sealed class ReportService(
 
         if (user.isTech)
         {
-            var technician = await uow.Technicians.GetByIdAsync(user.userId);
+            var technician = await uow.Technicians.GetWithLineAsync(user.userId);
             if (technician == null || !technician.Lines.Select(l => l.LineId).Contains(lineId))
             {
                 return (report, true);
@@ -81,7 +81,7 @@ public sealed class ReportService(
     public async Task<List<ReportPlanValidationDto>> GetValidPlans(Guid reviewerId, ReportUserInfoDto user)
     {
         var report = new List<ReportPlanValidationDto>();
-        var technician = await uow.Technicians.GetByIdAsync(user.userId);
+        var technician = await uow.Technicians.GetWithLineAsync(user.userId);
 
         var plans = (await uow.Plans.FindAsync(null, null, null, null)).ToList();
         
@@ -121,7 +121,7 @@ public sealed class ReportService(
     public async Task<(List<ReportOperatorPerformanceDto> report, bool techNoAuth)> GetPerformance(Guid planId, ReportUserInfoDto user)
     {
         var report = new List<ReportOperatorPerformanceDto>();
-        var technician = await uow.Technicians.GetByIdAsync(user.userId);
+        var technician = await uow.Technicians.GetWithLineAsync(user.userId);
         var plan = await uow.Plans.GetByIdAsync(planId);
 
         if (plan == null)
@@ -154,7 +154,7 @@ public sealed class ReportService(
     public async Task<(List<ReportComparativaPlanDto> report, bool techNoAuth)> GetPlansinLines(List<Guid> lineIds, ReportUserInfoDto user)
     {
         var report = new List<ReportComparativaPlanDto>();
-        var technician = await uow.Technicians.GetByIdAsync(user.userId);
+        var technician = await uow.Technicians.GetWithLineAsync(user.userId);
 
         if (user.isTech && (technician == null || lineIds.Any(rl => !technician.Lines.Select(l => l.LineId).Contains(rl))))
         {
@@ -185,7 +185,7 @@ public sealed class ReportService(
     public async Task<(List<ReportLineAvgPerfDto> report, bool techNoAuth)> GetCorrelation(Guid lineId, ReportUserInfoDto user)
     {
         var report = new List<ReportLineAvgPerfDto>();
-        var technician = await uow.Technicians.GetByIdAsync(user.userId);
+        var technician = await uow.Technicians.GetWithLineAsync(user.userId);
 
         if (user.isTech && (technician == null || !technician.Lines.Select(l => l.LineId).Contains(lineId)))
         {
@@ -220,7 +220,7 @@ public sealed class ReportService(
     public async Task<(List<ReportNonComplianceTasksDto> report, bool techNoAuth)> GetNonComplianceTasks(Guid lineId, ReportUserInfoDto user)
     {
         var report = new List<ReportNonComplianceTasksDto>();
-        var technician = await uow.Technicians.GetByIdAsync(user.userId);
+        var technician = await uow.Technicians.GetWithLineAsync(user.userId);
 
         if (user.isTech && (technician == null || !technician.Lines.Select(l => l.LineId).Contains(lineId)))
         {
@@ -254,7 +254,7 @@ public sealed class ReportService(
     public async Task<(List<ReportReinspection> report, bool techNoAuth)> GetReinspVsTurn(Guid lineId, ReportUserInfoDto user)
     {
         var report = new List<ReportReinspection>();
-        var technician = await uow.Technicians.GetByIdAsync(user.userId);
+        var technician = await uow.Technicians.GetWithLineAsync(user.userId);
 
         if (user.isTech && (technician == null || !technician.Lines.Select(l => l.LineId).Contains(lineId)))
         {
