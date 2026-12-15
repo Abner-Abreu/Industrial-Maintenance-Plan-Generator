@@ -49,9 +49,11 @@ builder.Services.AddScoped<IAssignationsService, AssignationsService>();
 builder.Services.AddScoped<AuthService>();
 
 builder.Services.AddScoped<IUserAdminService, UserAdminService>();
+
 builder.Services.AddScoped<IPlanReviewService, PlanReviewService>();
 //builder.Services.AddScoped<IPlanReviewService, MockPlanReviewService>();
 
-builder.Services.AddScoped<IReInspectionsService, MockReInspectionsService>();
+builder.Services.AddScoped<IReInspectionsService, ReInspectionsService>();
+// builder.Services.AddScoped<IReInspectionsService, MockReInspectionsService>();
 
 await builder.Build().RunAsync();

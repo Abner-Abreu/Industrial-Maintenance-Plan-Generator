@@ -80,7 +80,8 @@ public interface IReInspectionsService
     /// </summary>
     /// <remarks>
     /// Backend gap: this operation is required, but the API does not implement it yet
-    /// (reported to the backend owner). Only the mock service supports it for now.
+    /// (reported to the backend owner). Only the mock service supports it for now;
+    /// the HTTP service throws <see cref="NotSupportedException"/>.
     /// </remarks>
     Task UpdateStatusAsync(
         Guid reinspectionId, ReinspectionStatus status, CancellationToken ct = default);
