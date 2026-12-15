@@ -69,9 +69,15 @@
         }
     </section>
 
-    @* ── Right column: parameters. GenerationParameters will replace this placeholder. ── *@
+    @* ── Right column: strategy, proportions, coverage, total count and threshold. ── *@
     <section class="split-panel" aria-labelledby="parameters-heading">
         <h3 id="parameters-heading" class="page-subtitle">Generation parameters</h3>
+
+        <GenerationParametersPanel Parameters="_parameters"
+                                   Strategy="_strategy"
+                                   Disabled="_context is null"
+                                   ParametersChanged="OnParametersChangedAsync"
+                                   StrategyChanged="OnStrategyChangedAsync" />
     </section>
 
     @* ── Full-width preview. PreviewPanel will replace this placeholder. ── *@
@@ -94,6 +100,11 @@
     // Checked tasks restrict the generator's candidate pool. The page owns the
     // selection so it can build the request later.
     private HashSet<Guid> _checkedTaskIds = [];
+
+    // Defaults: a 50/30/20 mix, ten tasks, full system coverage and a medium
+    // criticality threshold. The technician can tune all of them.
+    private GenerationParameters _parameters = new(50, 30, 20, 10, 100, Criticality.Medium);
+    private GenerationStrategy _strategy = GenerationStrategy.TypeAndCoverage;
 
     protected override Task OnInitializedAsync() => LoadLinesAsync();
 
@@ -182,6 +193,18 @@
     private Task OnTaskSelectionChangedAsync(IReadOnlyCollection<Guid> taskIds)
     {
         _checkedTaskIds = taskIds.ToHashSet();
+        return Task.CompletedTask;
+    }
+
+    private Task OnParametersChangedAsync(GenerationParameters parameters)
+    {
+        _parameters = parameters;
+        return Task.CompletedTask;
+    }
+
+    private Task OnStrategyChangedAsync(GenerationStrategy strategy)
+    {
+        _strategy = strategy;
         return Task.CompletedTask;
     }
 }

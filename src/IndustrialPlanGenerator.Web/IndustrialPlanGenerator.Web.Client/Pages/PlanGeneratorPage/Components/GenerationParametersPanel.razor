@@ -1,0 +1,199 @@
+@using IndustrialPlanGenerator.Web.Client.Services.PlanGeneratorService.Models
+@using IndustrialPlanGenerator.Domain.Enums
+
+@* GenerationParametersPanel (issue #43) — right column of the Plan Generator page.
+   The page owns the parameter record; this component only renders the inputs and
+   raises the updated record. Preventive and corrective are independent sliders:
+   moving one reduces the other when their sum would exceed 100%. Predictive is
+   the remainder, so the three proportions always add up to 100%. *@
+
+<div class="parameter-group">
+    <span class="form-label">Strategy</span>
+
+    <label class="radio-option">
+        <input type="radio"
+               name="generation-strategy"
+               checked="@(Strategy == GenerationStrategy.TypeAndCoverage)"
+               disabled="@Disabled"
+               @onchange="@(() => OnStrategyChangedAsync(GenerationStrategy.TypeAndCoverage))" />
+        Type and coverage
+    </label>
+
+    <label class="radio-option">
+        <input type="radio"
+               name="generation-strategy"
+               checked="@(Strategy == GenerationStrategy.CriticalityPriority)"
+               disabled="@Disabled"
+               @onchange="@(() => OnStrategyChangedAsync(GenerationStrategy.CriticalityPriority))" />
+        Criticality priority
+    </label>
+</div>
+
+<div class="parameter-field">
+    <div class="parameter-heading">
+        <label for="preventive-percent" class="form-label">Preventive</label>
+        <span>@Parameters.PreventivePercent%</span>
+    </div>
+    <input id="preventive-percent"
+           type="range"
+           min="0"
+           max="100"
+           step="5"
+           value="@Parameters.PreventivePercent"
+           disabled="@MixDisabled"
+           @oninput="OnPreventiveChangedAsync" />
+</div>
+
+<div class="parameter-field">
+    <div class="parameter-heading">
+        <label for="corrective-percent" class="form-label">Corrective</label>
+        <span>@Parameters.CorrectivePercent%</span>
+    </div>
+    <input id="corrective-percent"
+           type="range"
+           min="0"
+           max="100"
+           step="5"
+           value="@Parameters.CorrectivePercent"
+           disabled="@MixDisabled"
+           @oninput="OnCorrectiveChangedAsync" />
+</div>
+
+<div class="parameter-field">
+    <div class="parameter-heading">
+        <span class="form-label">Predictive</span>
+        <span>@PredictivePercent%</span>
+    </div>
+</div>
+
+<div class="parameter-field">
+    <div class="parameter-heading">
+        <label for="coverage-percent" class="form-label">System coverage</label>
+        <span>@Parameters.SystemCoveragePercent%</span>
+    </div>
+    <input id="coverage-percent"
+           type="range"
+           min="0"
+           max="100"
+           step="5"
+           value="@Parameters.SystemCoveragePercent"
+           disabled="@MixDisabled"
+           @oninput="OnCoverageChangedAsync" />
+</div>
+
+<div class="parameter-field">
+    <label for="total-tasks" class="form-label">Total tasks</label>
+    <input id="total-tasks"
+           type="number"
+           min="1"
+           class="form-control"
+           value="@Parameters.TotalTasks"
+           disabled="@Disabled"
+           @onchange="OnTotalTasksChangedAsync" />
+</div>
+
+<div class="parameter-field">
+    <label for="min-criticality" class="form-label">Minimum criticality (criterion)</label>
+    <select id="min-criticality"
+            class="form-control"
+            value="@Parameters.MinCriticality"
+            disabled="@Disabled"
+            @onchange="OnMinCriticalityChangedAsync">
+        @foreach (var criticality in Enum.GetValues<Criticality>())
+        {
+            <option value="@criticality">@criticality</option>
+        }
+    </select>
+</div>
+
+@code {
+    /// <summary>Parameters currently owned by the page.</summary>
+    [Parameter, EditorRequired]
+    public GenerationParameters Parameters { get; set; } = new(0, 0, 100, 1, 100, Criticality.Low);
+
+    /// <summary>Task selection strategy.</summary>
+    [Parameter]
+    public GenerationStrategy Strategy { get; set; }
+
+    /// <summary>True while no line is selected or its context is still loading.</summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    /// <summary>Raised with the updated record whenever an input changes.</summary>
+    [Parameter]
+    public EventCallback<GenerationParameters> ParametersChanged { get; set; }
+
+    /// <summary>Raised when the technician switches the strategy.</summary>
+    [Parameter]
+    public EventCallback<GenerationStrategy> StrategyChanged { get; set; }
+
+    /// <summary>
+    /// Proportions and coverage only take part in the type-and-coverage strategy;
+    /// the criticality strategy ignores them.
+    /// </summary>
+    private bool MixDisabled =>
+        Disabled || Strategy == GenerationStrategy.CriticalityPriority;
+
+    /// <summary>Predictive proportion, computed as the remainder of the other two.</summary>
+    private int PredictivePercent =>
+        100 - Parameters.PreventivePercent - Parameters.CorrectivePercent;
+
+    private Task OnStrategyChangedAsync(GenerationStrategy strategy) =>
+        StrategyChanged.InvokeAsync(strategy);
+
+    private Task OnPreventiveChangedAsync(ChangeEventArgs args)
+    {
+        var preventive = ReadPercent(args);
+        var corrective = Math.Min(Parameters.CorrectivePercent, 100 - preventive);
+
+        return UpdateAsync(preventive, corrective);
+    }
+
+    private Task OnCorrectiveChangedAsync(ChangeEventArgs args)
+    {
+        var corrective = ReadPercent(args);
+        var preventive = Math.Min(Parameters.PreventivePercent, 100 - corrective);
+
+        return UpdateAsync(preventive, corrective);
+    }
+
+    private Task OnCoverageChangedAsync(ChangeEventArgs args) =>
+        ParametersChanged.InvokeAsync(Parameters with
+        {
+            SystemCoveragePercent = ReadPercent(args)
+        });
+
+    private Task OnTotalTasksChangedAsync(ChangeEventArgs args)
+    {
+        if (!int.TryParse(args.Value?.ToString(), out var totalTasks) || totalTasks < 1)
+        {
+            return Task.CompletedTask;
+        }
+
+        return ParametersChanged.InvokeAsync(Parameters with { TotalTasks = totalTasks });
+    }
+
+    private Task OnMinCriticalityChangedAsync(ChangeEventArgs args)
+    {
+        if (!Enum.TryParse<Criticality>(args.Value?.ToString(), out var criticality))
+        {
+            return Task.CompletedTask;
+        }
+
+        return ParametersChanged.InvokeAsync(Parameters with { MinCriticality = criticality });
+    }
+
+    /// <summary>Rebuilds the record keeping the proportions valid.</summary>
+    private Task UpdateAsync(int preventive, int corrective) =>
+        ParametersChanged.InvokeAsync(Parameters with
+        {
+            PreventivePercent = preventive,
+            CorrectivePercent = corrective,
+            PredictivePercent = 100 - preventive - corrective
+        });
+
+    private static int ReadPercent(ChangeEventArgs args) =>
+        int.TryParse(args.Value?.ToString(), out var value)
+            ? Math.Clamp(value, 0, 100)
+            : 0;
+}
