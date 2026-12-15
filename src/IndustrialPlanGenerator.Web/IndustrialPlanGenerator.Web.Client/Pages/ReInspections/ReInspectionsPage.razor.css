@@ -1,0 +1,80 @@
+/* Page-specific styles. Shared patterns come from app.css. */
+
+.page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.header-action {
+    margin: 1rem 1rem 0;
+}
+
+.filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin: 1rem 1rem 0;
+}
+
+.filter {
+    display: flex;
+    flex-direction: column;
+    flex: 0 1 16rem;
+}
+
+.filter-error,
+.state-message {
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+}
+
+.state-message {
+    margin: 0 0 0.75rem;
+}
+
+.state-message:last-child {
+    margin-bottom: 0;
+}
+
+.state-message.error {
+    color: var(--color-danger);
+}
+
+.link-button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-accent);
+    text-decoration: underline;
+}
+
+.detail-title {
+    font-size: 1.25rem;
+    overflow-wrap: anywhere;
+}
+
+.detail-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: 1rem;
+    margin: 1rem 0 0;
+}
+
+.detail-fields .wide {
+    grid-column: 1 / -1;
+}
+
+.detail-fields dt {
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+    font-weight: 500;
+}
+
+.detail-fields dd {
+    margin: 0.25rem 0 0;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
