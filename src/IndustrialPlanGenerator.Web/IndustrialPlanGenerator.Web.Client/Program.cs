@@ -4,6 +4,7 @@ using IndustrialPlanGenerator.Web.Client.Services.CatalogsService;
 using IndustrialPlanGenerator.Web.Client.Services.EquipmentMonitoringService;
 using IndustrialPlanGenerator.Web.Client.Services.LinesManagementService;
 using IndustrialPlanGenerator.Web.Client.Services.PlanReviewService;
+using IndustrialPlanGenerator.Web.Client.Services.PlanGeneratorService;
 using IndustrialPlanGenerator.Web.Client.Services.PlanAssignationsService;
 using IndustrialPlanGenerator.Web.Client.Services.TaskBankService;
 using IndustrialPlanGenerator.Web.Client.Services.UserAdminService;
@@ -48,7 +49,10 @@ builder.Services.AddScoped<IAssignationsService, AssignationsService>();
 builder.Services.AddScoped<AuthService>();
 
 builder.Services.AddScoped<IUserAdminService, UserAdminService>();
-builder.Services.AddScoped<IPlanReviewService, PlanReviewService>();
-//builder.Services.AddScoped<IPlanReviewService, MockPlanReviewService>();
+//builder.Services.AddScoped<IPlanReviewService, PlanReviewService>();
+builder.Services.AddScoped<IPlanReviewService, MockPlanReviewService>();
+
+//builder.Services.AddScoped<IPlanGeneratorService, PlanGeneratorService>();
+builder.Services.AddScoped<IPlanGeneratorService, MockPlanGeneratorService>();
 
 await builder.Build().RunAsync();
