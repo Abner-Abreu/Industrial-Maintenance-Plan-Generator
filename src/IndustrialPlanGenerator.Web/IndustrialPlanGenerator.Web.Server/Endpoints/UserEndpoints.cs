@@ -113,6 +113,20 @@ public static class UserEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+       
+    app.MapGet("/api/lines/{lineId:guid}/operators", ListLineOperators)
+        .WithTags("Users")
+        .RequireAuthorization(policy => policy.RequireRole(
+            Policies.Administrator, Policies.PlantManager, Policies.Technician))
+        .WithName("ListLineOperators")
+        .WithSummary("Operators assigned to a line.")
+        .WithDescription("Administrator and plant manager can view any line; technicians, only their own. " +
+                         "Operators cannot call it. Used to filter reinspections by operator.")
+        .Produces<IReadOnlyList<LineOperatorDto>>(StatusCodes.Status200OK)
+        .ProducesProblem(StatusCodes.Status401Unauthorized)
+        .ProducesProblem(StatusCodes.Status403Forbidden)
+        .ProducesProblem(StatusCodes.Status404NotFound);
+
         return app;
     }
 
@@ -157,4 +171,8 @@ public static class UserEndpoints
     private static async Task<Ok<IReadOnlyList<LineTechnicianDto>>> ListLineTechnicians(
         Guid lineId, IUserService users, CancellationToken ct, [FromQuery] string? permission = null)
         => TypedResults.Ok(await users.ListLineTechniciansAsync(lineId, permission, ct));
+    
+    private static async Task<Ok<IReadOnlyList<LineOperatorDto>>> ListLineOperators(
+        Guid lineId, IUserService users, CancellationToken ct)
+        => TypedResults.Ok(await users.ListLineOperatorsAsync(lineId, ct));
 }
