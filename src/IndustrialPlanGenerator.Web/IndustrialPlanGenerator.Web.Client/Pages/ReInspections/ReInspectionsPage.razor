@@ -3,6 +3,7 @@
 
 @using System.Globalization
 @using IndustrialPlanGenerator.Services.Contracts.Reinspection
+@using IndustrialPlanGenerator.Web.Client.Pages.ReInspections.Components
 @using IndustrialPlanGenerator.Web.Client.Services.ReInspectionsService
 @using IndustrialPlanGenerator.Web.Client.Services.ReInspectionsService.Models
 
@@ -10,7 +11,7 @@
 @inject IReInspectionsService ReInspections
 @inject NavigationManager Navigation
 
-@* Reinspections page (RF-15, RF-16). Iteration 1: list, detail and filters. *@
+@* Reinspections page (RF-15, RF-16). List, detail, filters and operator requests. *@
 
 <PageTitle>Reinspections</PageTitle>
 
@@ -18,8 +19,8 @@
     <h2 class="page-title">Reinspections</h2>
 
     <AuthorizeView Roles="Operator">
-        <button type="button" class="action-button header-action" disabled
-                title="Available in the next iteration">
+        <button type="button" class="action-button header-action"
+                disabled="@_isRequesting" @onclick="() => _isRequesting = true">
             Request reinspection
         </button>
     </AuthorizeView>
@@ -78,8 +79,8 @@
                 {
                     <li @key="item.Id">
                         <button type="button"
-                                class="list-item @(item.Id == SelectedId ? "selected" : null)"
-                                aria-current="@(item.Id == SelectedId ? "true" : null)"
+                                class="list-item @(!_isRequesting && item.Id == SelectedId ? "selected" : null)"
+                                aria-current="@(!_isRequesting && item.Id == SelectedId ? "true" : null)"
                                 @onclick="() => Select(item.Id)">
                             <span class="list-item-content">
                                 <span class="list-item-title">@TaskText(item)</span>
@@ -94,7 +95,15 @@
     </section>
 
     <section class="split-panel" aria-label="Reinspection detail">
-        @if (SelectedId is null)
+        @if (_isRequesting)
+        {
+            <AuthorizeView Roles="Operator">
+                <RequestReinspectionForm Lines="_lines"
+                                         OnCancel="() => _isRequesting = false"
+                                         OnCreated="OnReinspectionCreatedAsync" />
+            </AuthorizeView>
+        }
+        else if (SelectedId is null)
         {
             <p class="state-message">Select a reinspection.</p>
         }
@@ -164,6 +173,7 @@
     private ReinspectionStatus? _status;
     private Guid? _lineId;
 
+    private bool _isRequesting;
     private bool _loadingList = true;
     private bool _loadingDetail;
     private bool _linesError;
@@ -274,15 +284,27 @@
     {
         await LoadListAsync();
 
-        if (!_loadingList && _listError is null &&
+        if (!_isRequesting && !_loadingList && _listError is null &&
             SelectedId is not null && _items.All(item => item.Id != SelectedId))
         {
             Select(null);
         }
     }
 
-    private void Select(Guid? id) =>
+    private void Select(Guid? id)
+    {
+        _isRequesting = false;
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("id", id));
+    }
+
+    private Task OnReinspectionCreatedAsync(ReinspectionItem created)
+    {
+        // Clear the filters so the new reinspection is visible in the list.
+        _status = null;
+        _lineId = null;
+        Select(created.Id);
+        return LoadListAsync();
+    }
 
     private static string TaskText(ReinspectionItem item) =>
         item.TaskDescription ?? "Task not available";
