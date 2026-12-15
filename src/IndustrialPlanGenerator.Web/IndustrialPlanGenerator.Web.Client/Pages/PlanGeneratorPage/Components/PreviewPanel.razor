@@ -62,29 +62,31 @@
         </div>
     </div>
 
-    <table class="preview-table">
-        <thead>
-            <tr>
-                <th scope="col">#</th>
-                <th scope="col">Task</th>
-                <th scope="col">System</th>
-                <th scope="col">Type</th>
-                <th scope="col">Criticality</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var task in Preview.Tasks)
-            {
+    <div class="preview-table-wrap">
+        <table class="preview-table">
+            <thead>
                 <tr>
-                    <td>@task.Order</td>
-                    <td>@task.Description</td>
-                    <td>@task.SystemName</td>
-                    <td>@task.Type</td>
-                    <td>@task.Criticality</td>
+                    <th scope="col">#</th>
+                    <th scope="col">Task</th>
+                    <th scope="col">System</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Criticality</th>
                 </tr>
-            }
-        </tbody>
-    </table>
+            </thead>
+            <tbody>
+                @foreach (var task in Preview.Tasks)
+                {
+                    <tr>
+                        <td>@task.Order</td>
+                        <td>@task.Description</td>
+                        <td>@task.SystemName</td>
+                        <td>@task.Type</td>
+                        <td>@task.Criticality</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
 
     <div class="preview-footer">
         <button type="button"

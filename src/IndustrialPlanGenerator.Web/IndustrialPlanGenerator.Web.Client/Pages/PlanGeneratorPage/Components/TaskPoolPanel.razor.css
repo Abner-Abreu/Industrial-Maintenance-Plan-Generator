@@ -1,0 +1,91 @@
+/* Task pool of the Plan Generator page.
+   The list scrolls inside the panel so a long line does not push the
+   parameters column or the preview further down the page. */
+
+.task-pool {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.task-pool-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+/* The counter stays on the left, the buttons to the right. */
+.task-pool-toolbar .list-item-meta {
+    margin-left: 0;
+    margin-right: auto;
+}
+
+.task-pool > p {
+    margin: 0;
+    color: var(--color-text-muted);
+}
+
+.task-pool ul {
+    max-height: 26rem;
+    margin: 0;
+    padding: 0.25rem;
+    overflow-y: auto;
+    list-style: none;
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+}
+
+.task-pool li + li {
+    border-top: 1px solid var(--color-border);
+}
+
+.task-pool .list-item {
+    gap: 0.75rem;
+}
+
+.task-pool label {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+    cursor: pointer;
+}
+
+.task-pool input[type="checkbox"] {
+    flex: 0 0 auto;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: 0;
+    accent-color: var(--color-accent);
+    cursor: pointer;
+}
+
+.task-pool input[type="checkbox"]:disabled {
+    cursor: not-allowed;
+}
+
+.task-pool .list-item-content {
+    gap: 0.125rem;
+}
+
+.task-pool .list-item-title {
+    overflow-wrap: anywhere;
+}
+
+.task-pool .list-item-meta {
+    flex: 0 0 auto;
+    margin-left: 0;
+    white-space: nowrap;
+}
+
+/* Disabled while the plan is being saved: no pointer feedback. */
+.task-pool label:has(input:disabled) {
+    cursor: not-allowed;
+    opacity: 0.65;
+}
+
+.task-pool li:hover:has(input:disabled) {
+    background: none;
+}

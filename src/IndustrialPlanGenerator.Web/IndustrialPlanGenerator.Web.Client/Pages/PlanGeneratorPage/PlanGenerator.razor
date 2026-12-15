@@ -10,8 +10,8 @@
 
 <h2 class="page-title">Plan Generator</h2>
 
-@* The global .split-layout provides the page margin. The preview spans both
-   columns; the CSS step will replace this inline span with a class. *@
+@* The global .split-layout provides the page grid; the page CSS adjusts the
+   columns and makes the preview span both. *@
 <div class="split-layout">
 
     @* ── Left column: line selector, tasks and the optional checked subset. ── *@
@@ -35,7 +35,7 @@
         }
         else
         {
-            <div>
+            <div class="line-field">
                 <label for="generator-line" class="form-label">Line</label>
                 <select id="generator-line"
                         class="form-control"
@@ -83,7 +83,7 @@
     </section>
 
     @* ── Full-width preview: criteria, selected tasks and save action. ── *@
-    <section class="split-panel" style="grid-column: 1 / -1;" aria-labelledby="preview-heading">
+    <section class="split-panel span-all" aria-labelledby="preview-heading">
         <h3 id="preview-heading" class="page-subtitle">Preview</h3>
 
         <PreviewPanel Preview="_preview"

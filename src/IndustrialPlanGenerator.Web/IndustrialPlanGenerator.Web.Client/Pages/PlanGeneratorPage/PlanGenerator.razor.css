@@ -1,0 +1,54 @@
+/* Page-specific layout for the Plan Generator.
+   Colors, typography, form controls and action buttons are defined globally
+   in app.css; this file only adapts those patterns to the page layout. */
+
+/* Task pool and parameters share the width; the global 1fr/2fr split would
+   leave the parameters column too wide. */
+.split-layout {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+}
+
+.span-all {
+    grid-column: 1 / -1;
+}
+
+@media (max-width: 767.98px) {
+    .split-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.split-panel > .page-subtitle {
+    margin: 0 0 0.75rem;
+    font-size: 1rem;
+}
+
+.line-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+}
+
+.line-field .form-control {
+    width: 100%;
+    font-family: var(--font-body);
+}
+
+.line-field .form-control:disabled {
+    background-color: var(--color-surface);
+    opacity: 0.6;
+}
+
+/* Functional states inside the panels: loading, empty and errors. */
+.split-panel > p {
+    margin: 0.5rem 0 0;
+    color: var(--color-text-muted);
+}
+
+.split-panel > p[role="alert"] {
+    color: var(--color-danger);
+}
+
+.split-panel > .action-button {
+    margin-top: 0.5rem;
+}

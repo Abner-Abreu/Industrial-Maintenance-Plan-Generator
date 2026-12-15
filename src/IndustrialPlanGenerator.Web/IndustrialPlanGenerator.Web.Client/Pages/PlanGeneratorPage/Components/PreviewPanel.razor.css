@@ -1,0 +1,114 @@
+/* Preview of the Plan Generator page.
+   Criteria cards on top, the selected tasks below and the save action at the
+   bottom. Success and failure colors match the status badges used elsewhere. */
+
+.preview-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 0.75rem;
+}
+
+.preview-error {
+    margin: 0.5rem 0 0;
+    color: var(--color-danger);
+    font-size: 0.875rem;
+}
+
+.criteria {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.criterion {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+}
+
+.criterion-label {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.criterion-value {
+    font-size: 0.9375rem;
+    font-weight: 500;
+}
+
+.criterion-status {
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+.criterion-status.met {
+    color: #17633a;
+}
+
+.criterion-status.failed {
+    color: var(--color-danger);
+}
+
+/* Horizontal scroll on narrow screens instead of squashing the columns. */
+.preview-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+}
+
+.preview-table {
+    width: 100%;
+    min-width: 32rem;
+    margin: 0;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+}
+
+.preview-table th,
+.preview-table td {
+    padding: 0.5rem 0.75rem;
+    text-align: left;
+    vertical-align: top;
+}
+
+.preview-table th {
+    background-color: rgba(23, 104, 229, 0.06);
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.preview-table tbody tr + tr td {
+    border-top: 1px solid var(--color-border);
+}
+
+.preview-table td:first-child {
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.preview-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--color-border);
+}
+
+.preview-warning {
+    color: #7a5300;
+    font-size: 0.875rem;
+}
+
+.preview-saved {
+    color: #17633a;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
