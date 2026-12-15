@@ -1,5 +1,6 @@
 @page "/plan-generator"
 @attribute [Authorize(Roles = "Technician")]
+@using IndustrialPlanGenerator.Web.Client.Pages.PlanGeneratorPage.Components
 @using IndustrialPlanGenerator.Web.Client.Services.PlanGeneratorService
 @using IndustrialPlanGenerator.Web.Client.Services.PlanGeneratorService.Models
 @inject IPlanGeneratorService PlanGeneratorService
@@ -7,19 +8,18 @@
 <PageTitle>Plan Generator</PageTitle>
 
 <h2 class="page-title">Plan Generator</h2>
-<p>Choose one of your lines, tune the generation parameters and preview the plan before saving it.</p>
 
-@* The global .split-layout provides the page margin. The first and last panels
-   span both columns; the CSS step will replace these inline spans with classes. *@
+@* The global .split-layout provides the page margin. The preview spans both
+   columns; the CSS step will replace this inline span with a class. *@
 <div class="split-layout">
 
-    @* ── Line selection: the page owns it because every panel depends on it ── *@
-    <section class="split-panel" style="grid-column: 1 / -1;" aria-labelledby="line-heading">
-        <h3 id="line-heading" class="page-subtitle">Line</h3>
+    @* ── Left column: line selector, tasks and the optional checked subset. ── *@
+    <section class="split-panel" aria-labelledby="tasks-heading">
+        <h3 id="tasks-heading" class="page-subtitle">Task pool</h3>
 
         @if (_isLoadingLines)
         {
-            <p>Loading your generation lines...</p>
+            <p>Loading lines...</p>
         }
         else if (_linesError is not null)
         {
@@ -30,12 +30,12 @@
         }
         else if (_lines.Count == 0)
         {
-            <p>You do not have any line with generation permission.</p>
+            <p>No lines available.</p>
         }
         else
         {
             <div>
-                <label for="generator-line" class="form-label">Production line</label>
+                <label for="generator-line" class="form-label">Line</label>
                 <select id="generator-line"
                         class="form-control"
                         value="@_selectedLineId"
@@ -48,55 +48,35 @@
                     }
                 </select>
             </div>
-        }
-    </section>
 
-    @* ── Left column: task pool. TaskPoolPanel will replace this placeholder. ── *@
-    <section class="split-panel" aria-labelledby="tasks-heading">
-        <h3 id="tasks-heading" class="page-subtitle">Task pool</h3>
-
-        @if (_selectedLineId is null)
-        {
-            <p>Select a line to load its tasks and systems.</p>
-        }
-        else if (_isLoadingContext)
-        {
-            <p>Loading tasks and systems...</p>
-        }
-        else if (_contextError is not null)
-        {
-            <p role="alert">@_contextError</p>
-            <button type="button" class="action-button secondary" @onclick="ReloadContextAsync">
-                Retry
-            </button>
-        }
-        else if (_context is not null)
-        {
-            <p>
-                @_context.Tasks.Count task(s) across @_context.Systems.Count system(s)
-                in the selected line.
-            </p>
-            <p>The selectable task pool will be connected here.</p>
+            @if (_isLoadingContext)
+            {
+                <p>Loading tasks...</p>
+            }
+            else if (_contextError is not null)
+            {
+                <p role="alert">@_contextError</p>
+                <button type="button" class="action-button secondary" @onclick="ReloadContextAsync">
+                    Retry
+                </button>
+            }
+            else if (_context is not null)
+            {
+                <TaskPoolPanel Tasks="_context.Tasks"
+                               SelectedTaskIds="_checkedTaskIds"
+                               SelectedTaskIdsChanged="OnTaskSelectionChangedAsync" />
+            }
         }
     </section>
 
     @* ── Right column: parameters. GenerationParameters will replace this placeholder. ── *@
     <section class="split-panel" aria-labelledby="parameters-heading">
         <h3 id="parameters-heading" class="page-subtitle">Generation parameters</h3>
-        <p>
-            Configure the preventive, corrective and predictive proportions, the system
-            coverage, the total number of tasks and the minimum criticality here.
-        </p>
-        <p>The parameter form will be connected here.</p>
     </section>
 
     @* ── Full-width preview. PreviewPanel will replace this placeholder. ── *@
     <section class="split-panel" style="grid-column: 1 / -1;" aria-labelledby="preview-heading">
         <h3 id="preview-heading" class="page-subtitle">Preview</h3>
-        <p>
-            After generating, the selected tasks, the criteria verdict and the save action
-            will be shown here.
-        </p>
     </section>
 </div>
 
@@ -110,6 +90,10 @@
     private LineContext? _context;
     private bool _isLoadingContext;
     private string? _contextError;
+
+    // Checked tasks restrict the generator's candidate pool. The page owns the
+    // selection so it can build the request later.
+    private HashSet<Guid> _checkedTaskIds = [];
 
     protected override Task OnInitializedAsync() => LoadLinesAsync();
 
@@ -132,6 +116,7 @@
                 _selectedLineId = null;
                 _context = null;
                 _contextError = null;
+                _checkedTaskIds.Clear();
             }
         }
         else
@@ -152,6 +137,7 @@
 
         _context = null;
         _contextError = null;
+        _checkedTaskIds.Clear();
 
         // Clearing the selection cancels the visible loading state; a late response
         // from the previous line is discarded by the guard in LoadContextAsync.
@@ -191,4 +177,11 @@
 
     private Task ReloadContextAsync() =>
         _selectedLineId is { } lineId ? LoadContextAsync(lineId) : Task.CompletedTask;
+
+    /// <summary>Keeps the checked subset owned by the page.</summary>
+    private Task OnTaskSelectionChangedAsync(IReadOnlyCollection<Guid> taskIds)
+    {
+        _checkedTaskIds = taskIds.ToHashSet();
+        return Task.CompletedTask;
+    }
 }

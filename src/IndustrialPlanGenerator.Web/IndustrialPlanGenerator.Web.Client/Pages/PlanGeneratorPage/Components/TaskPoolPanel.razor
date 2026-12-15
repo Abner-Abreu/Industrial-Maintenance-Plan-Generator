@@ -1,0 +1,98 @@
+@using IndustrialPlanGenerator.Web.Client.Services.PlanGeneratorService.Models
+
+@* TaskPoolPanel (issue #43) — left column of the Plan Generator page.
+   Lists the tasks of the selected line and lets the technician check the subset
+   that should restrict the candidate pool. Leaving every task unchecked tells
+   the generator to choose from the whole line. The component is presentational:
+   the page owns the selection and the service calls. *@
+
+<div class="task-pool">
+    <div class="task-pool-toolbar">
+        <span class="list-item-meta">
+            @SelectedCount of @Tasks.Count selected
+        </span>
+
+        <button type="button"
+                class="action-button secondary"
+                disabled="@(Tasks.Count == 0 || SelectedCount == Tasks.Count)"
+                @onclick="SelectAllAsync">
+            Select all
+        </button>
+
+        <button type="button"
+                class="action-button secondary"
+                disabled="@(SelectedCount == 0)"
+                @onclick="ClearAsync">
+            Clear
+        </button>
+    </div>
+
+    @if (Tasks.Count == 0)
+    {
+        <p>This line has no tasks.</p>
+    }
+    else
+    {
+        <ul>
+            @foreach (var task in Tasks)
+            {
+                <li class="list-item" @key="task.Id">
+                    <label>
+                        <input type="checkbox"
+                               class="form-check-input"
+                               checked="@IsSelected(task.Id)"
+                               @onchange="args => ToggleAsync(task.Id, args.Value is true)" />
+                        <span class="list-item-content">
+                            <span class="list-item-title">@task.Description</span>
+                            <span class="list-item-subtitle">@task.SystemName</span>
+                        </span>
+                    </label>
+
+                    <span class="list-item-meta">
+                        @task.Type · @task.Criticality criticality
+                    </span>
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    /// <summary>Tasks available in the selected line.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<GeneratorTask> Tasks { get; set; } = [];
+
+    /// <summary>Identifiers of the tasks currently checked by the technician.</summary>
+    [Parameter]
+    public IReadOnlyCollection<Guid> SelectedTaskIds { get; set; } = [];
+
+    /// <summary>Raised with the new selection whenever a task is checked or unchecked.</summary>
+    [Parameter]
+    public EventCallback<IReadOnlyCollection<Guid>> SelectedTaskIdsChanged { get; set; }
+
+    private int SelectedCount => Tasks.Count(task => SelectedTaskIds.Contains(task.Id));
+
+    private bool IsSelected(Guid taskId) => SelectedTaskIds.Contains(taskId);
+
+    private async Task ToggleAsync(Guid taskId, bool isSelected)
+    {
+        var next = SelectedTaskIds.ToHashSet();
+
+        if (isSelected)
+        {
+            next.Add(taskId);
+        }
+        else
+        {
+            next.Remove(taskId);
+        }
+
+        await SelectedTaskIdsChanged.InvokeAsync(next.ToList());
+    }
+
+    private Task SelectAllAsync() =>
+        SelectedTaskIdsChanged.InvokeAsync(Tasks.Select(task => task.Id).ToList());
+
+    private Task ClearAsync() =>
+        SelectedTaskIdsChanged.InvokeAsync(Array.Empty<Guid>());
+}
