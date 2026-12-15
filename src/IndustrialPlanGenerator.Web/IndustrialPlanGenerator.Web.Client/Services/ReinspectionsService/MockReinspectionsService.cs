@@ -133,18 +133,6 @@ public sealed class MockReInspectionsService : IReInspectionsService
         return Technicians.Where(t => t.LineId == lineId).Select(t => t.Technician).ToList();
     }
 
-    public async Task<IReadOnlyList<UserSummaryDto>> LoadOperatorsAsync(
-        Guid? lineId = null, CancellationToken ct = default)
-    {
-        await Task.Delay(_delay, ct);
-
-        return Operators
-            .Where(o => lineId is null || o.LineId == lineId)
-            .Select(o => o.User)
-            .DistinctBy(u => u.Id)
-            .ToList();
-    }
-
     public async Task<ReinspectionItem> CreateReinspectionAsync(
         ReinspectionCreateDto request, CancellationToken ct = default)
     {

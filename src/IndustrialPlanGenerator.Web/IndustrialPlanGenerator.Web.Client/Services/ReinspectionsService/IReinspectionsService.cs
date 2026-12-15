@@ -59,16 +59,6 @@ public interface IReInspectionsService
         Guid lineId, CancellationToken ct = default);
 
     /// <summary>
-    /// Loads the operators for the operator filter (USR-1 filtered by role and line).
-    /// Administrator only.
-    /// Throws <see cref="HttpRequestException"/> with 403 for any other role.
-    /// </summary>
-    /// <param name="lineId">Optional line; when null, operators of all lines are returned.</param>
-    /// <param name="ct"></param>
-    Task<IReadOnlyList<UserSummaryDto>> LoadOperatorsAsync(
-        Guid? lineId = null, CancellationToken ct = default);
-
-    /// <summary>
     /// Requests a reinspection (REI-1, RF-15). Operator only.
     /// Throws <see cref="HttpRequestException"/> with 404 when the execution or task does not exist,
     /// or 422 when the request is rejected (the execution does not belong to the operator,
