@@ -1,0 +1,161 @@
+@using IndustrialPlanGenerator.Domain.Enums
+@using IndustrialPlanGenerator.Services.Contracts.Plans
+@using IndustrialPlanGenerator.Web.Client.Services.PlanGeneratorService.Models
+
+@* PreviewPanel (issue #43) — full-width section of the Plan Generator page.
+   Shows the criteria verdict and the tasks selected by the algorithm, then lets
+   the technician save the exact snapshot that produced the preview. The page
+   owns the service calls and the preview state. *@
+
+<div class="preview-toolbar">
+    <button type="button"
+            class="action-button"
+            disabled="@(!CanGenerate || IsGenerating || IsSaving)"
+            @onclick="GenerateRequested">
+        @(IsGenerating ? "Generating..." : Preview is null ? "Generate preview" : "Regenerate")
+    </button>
+</div>
+
+@if (ErrorMessage is not null)
+{
+    <p class="preview-error" role="alert">@ErrorMessage</p>
+}
+
+@if (Preview is not null)
+{
+    var criteria = Preview.Criteria;
+
+    <div class="criteria">
+        <div class="criterion">
+            <span class="criterion-label">Tasks</span>
+            <span class="criterion-value">@criteria.TotalTasks of @Parameters.TotalTasks</span>
+            <span class="criterion-status @(criteria.InsufficientTasks ? "failed" : "met")">
+                @(criteria.InsufficientTasks ? "Not met" : "Met")
+            </span>
+        </div>
+
+        <div class="criterion">
+            <span class="criterion-label">Minimum criticality</span>
+            <span class="criterion-value">@Parameters.MinCriticality</span>
+            <span class="criterion-status @(criteria.MinCriticalityMet ? "met" : "failed")">
+                @(criteria.MinCriticalityMet ? "Met" : "Not met")
+            </span>
+        </div>
+
+        <div class="criterion">
+            <span class="criterion-label">System coverage</span>
+            <span class="criterion-value">
+                @criteria.SystemCoveragePercent.ToString("0.#")% of @Parameters.SystemCoveragePercent%
+            </span>
+            <span class="criterion-status @(criteria.MinSystemCoverageMet ? "met" : "failed")">
+                @(criteria.MinSystemCoverageMet ? "Met" : "Not met")
+            </span>
+        </div>
+
+        <div class="criterion">
+            <span class="criterion-label">Mix</span>
+            <span class="criterion-value">
+                @TypeCount(MaintenanceType.Preventive) preventive ·
+                @TypeCount(MaintenanceType.Corrective) corrective ·
+                @TypeCount(MaintenanceType.Predictive) predictive
+            </span>
+        </div>
+    </div>
+
+    <table class="preview-table">
+        <thead>
+            <tr>
+                <th scope="col">#</th>
+                <th scope="col">Task</th>
+                <th scope="col">System</th>
+                <th scope="col">Type</th>
+                <th scope="col">Criticality</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var task in Preview.Tasks)
+            {
+                <tr>
+                    <td>@task.Order</td>
+                    <td>@task.Description</td>
+                    <td>@task.SystemName</td>
+                    <td>@task.Type</td>
+                    <td>@task.Criticality</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <div class="preview-footer">
+        <button type="button"
+                class="action-button"
+                disabled="@(IsSaving || IsGenerating || SavedPlan is not null || Preview.Tasks.Count == 0)"
+                @onclick="SaveRequested">
+            @(IsSaving ? "Saving..." : "Save plan")
+        </button>
+
+        @if (!criteria.AllCriteriaMet)
+        {
+            <span class="preview-warning">
+                Some criteria are not met. The plan will be saved as non-compliant.
+            </span>
+        }
+
+        @if (SavedPlan is not null)
+        {
+            <span class="preview-saved" role="status">Plan saved.</span>
+        }
+    </div>
+
+    @if (SaveError is not null)
+    {
+        <p class="preview-error" role="alert">@SaveError</p>
+    }
+}
+
+@code {
+    /// <summary>Preview returned by PLN-1, or null before the first successful run.</summary>
+    [Parameter]
+    public PlanPreview? Preview { get; set; }
+
+    /// <summary>Parameters that produced the current preview, shown alongside the verdict.</summary>
+    [Parameter]
+    public GenerationParameters Parameters { get; set; } = new(0, 0, 100, 1, 100, Criticality.Low);
+
+    /// <summary>True when a line is selected and its tasks are loaded.</summary>
+    [Parameter]
+    public bool CanGenerate { get; set; }
+
+    /// <summary>True while the preview request is running.</summary>
+    [Parameter]
+    public bool IsGenerating { get; set; }
+
+    /// <summary>True while the create request is running.</summary>
+    [Parameter]
+    public bool IsSaving { get; set; }
+
+    /// <summary>Preview failure, or null.</summary>
+    [Parameter]
+    public string? ErrorMessage { get; set; }
+
+    /// <summary>Save failure, or null.</summary>
+    [Parameter]
+    public string? SaveError { get; set; }
+
+    /// <summary>Created plan, or null while the preview has not been saved.</summary>
+    [Parameter]
+    public PlanDto? SavedPlan { get; set; }
+
+    /// <summary>Raised when the technician asks for a preview or a regeneration.</summary>
+    [Parameter]
+    public EventCallback GenerateRequested { get; set; }
+
+    /// <summary>Raised when the technician saves the previewed plan.</summary>
+    [Parameter]
+    public EventCallback SaveRequested { get; set; }
+
+    private int TypeCount(MaintenanceType type) =>
+        Preview is not null && Preview.Criteria.TypeCounts.TryGetValue(type, out var count)
+            ? count
+            : 0;
+}

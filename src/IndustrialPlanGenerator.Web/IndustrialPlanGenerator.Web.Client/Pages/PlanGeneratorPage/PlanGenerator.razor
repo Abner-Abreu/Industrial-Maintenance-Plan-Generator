@@ -1,5 +1,6 @@
 @page "/plan-generator"
 @attribute [Authorize(Roles = "Technician")]
+@using IndustrialPlanGenerator.Services.Contracts.Plans
 @using IndustrialPlanGenerator.Web.Client.Pages.PlanGeneratorPage.Components
 @using IndustrialPlanGenerator.Web.Client.Services.PlanGeneratorService
 @using IndustrialPlanGenerator.Web.Client.Services.PlanGeneratorService.Models
@@ -39,7 +40,7 @@
                 <select id="generator-line"
                         class="form-control"
                         value="@_selectedLineId"
-                        disabled="@_isLoadingContext"
+                        disabled="@(_isLoadingContext || _isSaving)"
                         @onchange="OnLineChangedAsync">
                     <option value="">Select a line...</option>
                     @foreach (var line in _lines)
@@ -64,7 +65,8 @@
             {
                 <TaskPoolPanel Tasks="_context.Tasks"
                                SelectedTaskIds="_checkedTaskIds"
-                               SelectedTaskIdsChanged="OnTaskSelectionChangedAsync" />
+                               SelectedTaskIdsChanged="OnTaskSelectionChangedAsync"
+                               Disabled="_isSaving" />
             }
         }
     </section>
@@ -75,14 +77,25 @@
 
         <GenerationParametersPanel Parameters="_parameters"
                                    Strategy="_strategy"
-                                   Disabled="_context is null"
+                                   Disabled="_context is null || _isSaving"
                                    ParametersChanged="OnParametersChangedAsync"
                                    StrategyChanged="OnStrategyChangedAsync" />
     </section>
 
-    @* ── Full-width preview. PreviewPanel will replace this placeholder. ── *@
+    @* ── Full-width preview: criteria, selected tasks and save action. ── *@
     <section class="split-panel" style="grid-column: 1 / -1;" aria-labelledby="preview-heading">
         <h3 id="preview-heading" class="page-subtitle">Preview</h3>
+
+        <PreviewPanel Preview="_preview"
+                      Parameters="_parameters"
+                      CanGenerate="_context is not null"
+                      IsGenerating="_isPreviewing"
+                      IsSaving="_isSaving"
+                      ErrorMessage="_previewError"
+                      SaveError="_saveError"
+                      SavedPlan="_savedPlan"
+                      GenerateRequested="GeneratePreviewAsync"
+                      SaveRequested="SavePlanAsync" />
     </section>
 </div>
 
@@ -106,6 +119,22 @@
     private GenerationParameters _parameters = new(50, 30, 20, 10, 100, Criticality.Medium);
     private GenerationStrategy _strategy = GenerationStrategy.TypeAndCoverage;
 
+    // Preview and save state. The request is kept next to the preview so the
+    // plan is created from the exact snapshot the technician approved.
+    private PlanPreview? _preview;
+    private PlanGenerationRequest? _previewRequest;
+    private bool _isPreviewing;
+    private string? _previewError;
+
+    private bool _isSaving;
+    private string? _saveError;
+    private PlanDto? _savedPlan;
+
+    // Every input change bumps these tokens, so late responses from a previous
+    // line, parameter set or save attempt are ignored.
+    private int _previewToken;
+    private int _saveToken;
+
     protected override Task OnInitializedAsync() => LoadLinesAsync();
 
     /// <summary>Loads the lines where the technician can generate plans (LIN-1 + USR-2).</summary>
@@ -128,6 +157,7 @@
                 _context = null;
                 _contextError = null;
                 _checkedTaskIds.Clear();
+                InvalidatePreview();
             }
         }
         else
@@ -149,6 +179,7 @@
         _context = null;
         _contextError = null;
         _checkedTaskIds.Clear();
+        InvalidatePreview();
 
         // Clearing the selection cancels the visible loading state; a late response
         // from the previous line is discarded by the guard in LoadContextAsync.
@@ -193,18 +224,117 @@
     private Task OnTaskSelectionChangedAsync(IReadOnlyCollection<Guid> taskIds)
     {
         _checkedTaskIds = taskIds.ToHashSet();
+        InvalidatePreview();
         return Task.CompletedTask;
     }
 
     private Task OnParametersChangedAsync(GenerationParameters parameters)
     {
         _parameters = parameters;
+        InvalidatePreview();
         return Task.CompletedTask;
     }
 
     private Task OnStrategyChangedAsync(GenerationStrategy strategy)
     {
         _strategy = strategy;
+        InvalidatePreview();
         return Task.CompletedTask;
+    }
+
+    /// <summary>Runs PLN-1 with the current inputs and keeps the request that produced the result.</summary>
+    private async Task GeneratePreviewAsync()
+    {
+        if (_selectedLineId is not { } lineId || _context is null)
+        {
+            return;
+        }
+
+        var token = ++_previewToken;
+        var request = BuildRequest(lineId);
+
+        _preview = null;
+        _previewRequest = null;
+        _previewError = null;
+        _saveError = null;
+        _savedPlan = null;
+        _isPreviewing = true;
+
+        var result = await PlanGeneratorService.PreviewAsync(request);
+
+        // A line, task or parameter change while the call was running wins.
+        if (token != _previewToken)
+        {
+            return;
+        }
+
+        if (result.IsSuccess && result.Data is not null)
+        {
+            _preview = result.Data;
+            _previewRequest = request;
+        }
+        else
+        {
+            _previewError = result.ErrorMessage ?? "Failed to generate the preview.";
+        }
+
+        _isPreviewing = false;
+    }
+
+    /// <summary>Saves the exact snapshot that produced the visible preview (PLN-2).</summary>
+    private async Task SavePlanAsync()
+    {
+        if (_previewRequest is not { } request || _savedPlan is not null)
+        {
+            return;
+        }
+
+        var token = ++_saveToken;
+        _isSaving = true;
+        _saveError = null;
+
+        var result = await PlanGeneratorService.CreateAsync(request);
+
+        if (token != _saveToken)
+        {
+            return;
+        }
+
+        if (result.IsSuccess && result.Data is not null)
+        {
+            _savedPlan = result.Data;
+        }
+        else
+        {
+            _saveError = result.ErrorMessage ?? "Failed to save the plan.";
+        }
+
+        _isSaving = false;
+    }
+
+    /// <summary>Builds the request from the line, the checked subset and the parameters.</summary>
+    private PlanGenerationRequest BuildRequest(Guid lineId)
+    {
+        var selectedTasks = _context?.Tasks
+            .Where(task => _checkedTaskIds.Contains(task.Id))
+            .ToList() ?? [];
+
+        return new PlanGenerationRequest(lineId, _parameters, selectedTasks, _strategy);
+    }
+
+    /// <summary>Drops the preview and any saved result when an input changes.</summary>
+    private void InvalidatePreview()
+    {
+        _previewToken++;
+        _saveToken++;
+
+        _preview = null;
+        _previewRequest = null;
+        _previewError = null;
+        _saveError = null;
+        _savedPlan = null;
+
+        _isPreviewing = false;
+        _isSaving = false;
     }
 }

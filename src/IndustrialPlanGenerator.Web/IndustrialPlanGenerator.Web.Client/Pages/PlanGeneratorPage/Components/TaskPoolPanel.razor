@@ -14,14 +14,14 @@
 
         <button type="button"
                 class="action-button secondary"
-                disabled="@(Tasks.Count == 0 || SelectedCount == Tasks.Count)"
+                disabled="@(Disabled || Tasks.Count == 0 || SelectedCount == Tasks.Count)"
                 @onclick="SelectAllAsync">
             Select all
         </button>
 
         <button type="button"
                 class="action-button secondary"
-                disabled="@(SelectedCount == 0)"
+                disabled="@(Disabled || SelectedCount == 0)"
                 @onclick="ClearAsync">
             Clear
         </button>
@@ -41,6 +41,7 @@
                         <input type="checkbox"
                                class="form-check-input"
                                checked="@IsSelected(task.Id)"
+                               disabled="@Disabled"
                                @onchange="args => ToggleAsync(task.Id, args.Value is true)" />
                         <span class="list-item-content">
                             <span class="list-item-title">@task.Description</span>
@@ -69,6 +70,10 @@
     /// <summary>Raised with the new selection whenever a task is checked or unchecked.</summary>
     [Parameter]
     public EventCallback<IReadOnlyCollection<Guid>> SelectedTaskIdsChanged { get; set; }
+
+    /// <summary>True while the page is saving and the selection must stay frozen.</summary>
+    [Parameter]
+    public bool Disabled { get; set; }
 
     private int SelectedCount => Tasks.Count(task => SelectedTaskIds.Contains(task.Id));
 
