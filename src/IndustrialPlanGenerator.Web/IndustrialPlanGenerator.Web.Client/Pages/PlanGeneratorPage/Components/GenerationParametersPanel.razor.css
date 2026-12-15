@@ -66,6 +66,10 @@
 }
 
 .parameter-field .form-control {
+    /* Border-box keeps width 100% from overflowing the panel: the Bootstrap
+       reset of app.css is not loaded, so the default content-box would add
+       the padding and border on top of the width. */
+    box-sizing: border-box;
     width: 100%;
     font-family: var(--font-body);
 }

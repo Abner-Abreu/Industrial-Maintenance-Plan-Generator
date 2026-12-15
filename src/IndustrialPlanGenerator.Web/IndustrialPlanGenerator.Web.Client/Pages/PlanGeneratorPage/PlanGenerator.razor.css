@@ -2,6 +2,14 @@
    Colors, typography, form controls and action buttons are defined globally
    in app.css; this file only adapts those patterns to the page layout. */
 
+/* Status colors for criterion verdict and save states.
+   Defined here to avoid hardcoding in component CSS, following the pattern
+   of other pages (e.g., TaskBank defines its own tag colors). */
+:root {
+    --color-success: #17633a;
+    --color-warning: #7a5300;
+}
+
 /* Task pool and parameters share the width; the global 1fr/2fr split would
    leave the parameters column too wide. */
 .split-layout {
@@ -29,7 +37,11 @@
     gap: 0.375rem;
 }
 
+/* Border-box keeps width 100% from overflowing the panel: the app.css reset
+   of Bootstrap is not loaded, so the default content-box would add the
+   padding and border on top of the width. */
 .line-field .form-control {
+    box-sizing: border-box;
     width: 100%;
     font-family: var(--font-body);
 }

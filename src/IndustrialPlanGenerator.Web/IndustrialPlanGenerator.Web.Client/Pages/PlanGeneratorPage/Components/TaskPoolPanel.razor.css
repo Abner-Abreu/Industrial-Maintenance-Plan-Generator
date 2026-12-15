@@ -8,11 +8,13 @@
     gap: 0.75rem;
 }
 
+/* Keeps the toolbar apart from the line selector rendered above the panel. */
 .task-pool-toolbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
+    margin-top: 0.5rem;
 }
 
 /* The counter stays on the left, the buttons to the right. */
@@ -30,7 +32,7 @@
     max-height: 26rem;
     margin: 0;
     padding: 0.25rem;
-    overflow-y: auto;
+    overflow: hidden auto;
     list-style: none;
     border: 1px solid var(--color-border);
     border-radius: 0.5rem;
@@ -41,22 +43,28 @@
 }
 
 .task-pool .list-item {
-    gap: 0.75rem;
+    /* Border-box keeps width 100% from overflowing the panel: the Bootstrap
+       reset of app.css is not loaded, so the default content-box would add
+       the padding on top of the width and clip the end of each row. */
+    box-sizing: border-box;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+    padding: 0.5rem 0.5rem;
 }
 
 .task-pool label {
     display: flex;
     flex: 1 1 auto;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.5rem;
     min-width: 0;
     cursor: pointer;
 }
 
 .task-pool input[type="checkbox"] {
     flex: 0 0 auto;
-    width: 1.125rem;
-    height: 1.125rem;
+    width: 1rem;
+    height: 1rem;
     margin: 0;
     accent-color: var(--color-accent);
     cursor: pointer;
@@ -74,10 +82,14 @@
     overflow-wrap: anywhere;
 }
 
+/* The type and criticality hint shrinks and wraps instead of widening the
+   row, so a long line never forces a horizontal scroll. */
 .task-pool .list-item-meta {
-    flex: 0 0 auto;
-    margin-left: 0;
-    white-space: nowrap;
+    flex: 0 1 auto;
+    margin: 0 0 0 auto;
+    font-size: 0.75rem;
+    text-align: right;
+    overflow-wrap: anywhere;
 }
 
 /* Disabled while the plan is being saved: no pointer feedback. */

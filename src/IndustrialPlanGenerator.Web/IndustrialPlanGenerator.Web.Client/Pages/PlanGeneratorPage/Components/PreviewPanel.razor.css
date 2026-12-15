@@ -1,6 +1,6 @@
 /* Preview of the Plan Generator page.
    Criteria cards on top, the selected tasks below and the save action at the
-   bottom. Success and failure colors match the status badges used elsewhere. */
+   bottom. Status colors use CSS variables for consistency with global theme. */
 
 .preview-toolbar {
     display: flex;
@@ -47,7 +47,7 @@
 }
 
 .criterion-status.met {
-    color: #17633a;
+    color: var(--color-success);
 }
 
 .criterion-status.failed {
@@ -103,12 +103,12 @@
 }
 
 .preview-warning {
-    color: #7a5300;
+    color: var(--color-warning);
     font-size: 0.875rem;
 }
 
 .preview-saved {
-    color: #17633a;
+    color: var(--color-success);
     font-size: 0.875rem;
     font-weight: 600;
 }
