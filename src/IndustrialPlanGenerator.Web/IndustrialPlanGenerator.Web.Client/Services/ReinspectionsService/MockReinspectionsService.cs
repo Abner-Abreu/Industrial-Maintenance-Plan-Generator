@@ -174,6 +174,27 @@ public sealed class MockReInspectionsService : IReInspectionsService
         return created.Item;
     }
 
+    /// <remarks>
+    /// Backend gap: this operation is required, but the API does not implement it yet
+    /// (reported to the backend owner). The behavior here, moving only forward,
+    /// is an assumption to be checked against the endpoint once it exists.
+    /// </remarks>
+    public async Task UpdateStatusAsync(
+        Guid reinspectionId, ReinspectionStatus status, CancellationToken ct = default)
+    {
+        await Task.Delay(_delay, ct);
+
+        var index = IndexOf(reinspectionId);
+        var current = _reinspections[index];
+
+        if (status <= current.Item.Status)
+        {
+            throw Error(HttpStatusCode.UnprocessableEntity, "The status can only move forward.");
+        }
+
+        _reinspections[index] = current with { Item = current.Item with { Status = status } };
+    }
+
     public async Task RecordResultAsync(
         Guid reinspectionId, ReinspectionResultDto result, CancellationToken ct = default)
     {

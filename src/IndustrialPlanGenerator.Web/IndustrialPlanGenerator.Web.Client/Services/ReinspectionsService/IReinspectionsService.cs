@@ -1,3 +1,4 @@
+using IndustrialPlanGenerator.Domain.Enums;
 using IndustrialPlanGenerator.Services.Contracts.Lines;
 using IndustrialPlanGenerator.Services.Contracts.Reinspection;
 using IndustrialPlanGenerator.Services.Contracts.Users;
@@ -80,6 +81,19 @@ public interface IReInspectionsService
     /// <returns>The newly created reinspection.</returns>
     Task<ReinspectionItem> CreateReinspectionAsync(
         ReinspectionCreateDto request, CancellationToken ct = default);
+
+    /// <summary>
+    /// Updates the status of a reinspection. The status can only move forward:
+    /// Pending, InProgress, Completed.
+    /// Throws <see cref="HttpRequestException"/> with 404 when the reinspection does not exist,
+    /// or 422 when the status change is not allowed.
+    /// </summary>
+    /// <remarks>
+    /// Backend gap: this operation is required, but the API does not implement it yet
+    /// (reported to the backend owner). Only the mock service supports it for now.
+    /// </remarks>
+    Task UpdateStatusAsync(
+        Guid reinspectionId, ReinspectionStatus status, CancellationToken ct = default);
 
     /// <summary>
     /// Records the manual result of a reinspection (REI-4, RF-16). Technician only.
