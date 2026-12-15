@@ -133,12 +133,10 @@
                     <dt>Support technician</dt>
                     <dd>@(_detail.SupportTechnicianId is null ? "Not requested" : _detail.SupportTechnicianName ?? "Name not available")</dd>
                 </div>
-                <AuthorizeView Roles="Operator">
-                    <div>
-                        <dt>Line</dt>
-                        <dd>@(_detail.LineName ?? "Not available")</dd>
-                    </div>
-                </AuthorizeView>
+                <div>
+                    <dt>Line</dt>
+                    <dd>@(_detail.LineName ?? _foundLineName ?? (_findingLine ? "Loading…" : "Not available"))</dd>
+                </div>
                 <div class="wide">
                     <dt>Comments</dt>
                     <dd>@(string.IsNullOrWhiteSpace(_detail.Comments) ? "No comments" : _detail.Comments)</dd>
@@ -163,6 +161,8 @@
     private Guid? _lineId;
 
     private bool _isRequesting;
+    private bool _findingLine;
+    private string? _foundLineName;
     private bool _loadingList = true;
     private bool _loadingDetail;
     private bool _linesError;
@@ -233,6 +233,8 @@
         var id = _requestedDetailId = SelectedId;
         _detail = null;
         _detailError = null;
+        _foundLineName = null;
+        _findingLine = false;
         _loadingDetail = id is not null;
 
         if (id is null) return;
@@ -255,6 +257,42 @@
         }
 
         _loadingDetail = false;
+
+        // The service only resolves the line for operators.
+        if (_detail is { LineName: null })
+        {
+            _findingLine = true;
+            StateHasChanged();
+
+            var lineName = await FindLineNameAsync(id.Value, cts.Token);
+            if (cts.IsCancellationRequested) return;
+
+            _foundLineName = lineName;
+            _findingLine = false;
+        }
+    }
+
+    /// <summary>
+    /// Finds the line of a reinspection using the line filter of the list, one query per line.
+    /// Workaround until the API returns the line in the detail.
+    /// </summary>
+    private async Task<string?> FindLineNameAsync(Guid reinspectionId, CancellationToken ct)
+    {
+        try
+        {
+            var matches = await Task.WhenAll(_lines.Select(async line =>
+            {
+                var filter = new ReinspectionFilterDto(null, line.Id, OperatorId: null, TechId: null);
+                var items = await ReInspections.LoadReinspectionsAsync(filter, ct);
+                return items.Any(item => item.Id == reinspectionId) ? line.Name : null;
+            }));
+
+            return matches.FirstOrDefault(name => name is not null);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     private Task OnStatusChangedAsync(ChangeEventArgs e)
