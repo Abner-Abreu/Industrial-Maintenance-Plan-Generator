@@ -160,12 +160,12 @@ public sealed class PlansService(
                 filteredPlans.AddRange(filtered);
             }
 
-            return (filteredPlans.Select(p => new PlanDto(p.Id, p.LineId, p.TechnicianCreatorId, p.CreationDate, p.Status, p.AllCriteriaMet)).ToList(), false);
+            return (filteredPlans.Select(p => new PlanDto(p.Id, p.LineId, p.TechnicianCreatorId, p.CreationDate, p.Status, p.AllCriteriaMet, GetPlanParametersDto(p.PlanParameters))).ToList(), false);
         }
         else if (filter.LineId == null && !techInfo.isTech)
         {
             var filteredPlans = await uow.Plans.FindAsync(null, filter.Status, filter.CreatorId, filter.CreationDate);
-            return (filteredPlans.Select(p => new PlanDto(p.Id, p.LineId, p.TechnicianCreatorId, p.CreationDate, p.Status, p.AllCriteriaMet)).ToList(), false);
+            return (filteredPlans.Select(p => new PlanDto(p.Id, p.LineId, p.TechnicianCreatorId, p.CreationDate, p.Status, p.AllCriteriaMet, GetPlanParametersDto(p.PlanParameters))).ToList(), false);
         }
         else if (techInfo.isTech && filter.LineId != null && !techLineIds.Contains(filter.LineId.Value))
         {
@@ -174,8 +174,21 @@ public sealed class PlansService(
         else
         {
             var filteredPlans = await uow.Plans.FindAsync(filter.LineId, filter.Status, filter.CreatorId, filter.CreationDate);
-            return (filteredPlans.Select(p => new PlanDto(p.Id, p.LineId, p.TechnicianCreatorId, p.CreationDate, p.Status, p.AllCriteriaMet)).ToList(), false);
+            return (filteredPlans.Select(p => new PlanDto(p.Id, p.LineId, p.TechnicianCreatorId, p.CreationDate, p.Status, p.AllCriteriaMet, GetPlanParametersDto(p.PlanParameters))).ToList(), false);
         }
+    }
+
+    private PlanParametersDto? GetPlanParametersDto(PlanParameters? planParameters)
+    {
+        if (planParameters == null) return null;
+
+        return new PlanParametersDto(
+            PreventiveProportion: planParameters.PreventiveProportion,
+            PredictiveProportion: planParameters.PredictiveProportion,
+            CorrectiveProportion: planParameters.CorrectiveProportion,
+            TotalTasks: planParameters.TotalTasks,
+            SystemCoverage: planParameters.SystemCoverage
+        );
     }
 
     public async Task<(PlanViewDto? result, bool notFound, bool Unauthorized)> ViewPlan(Guid id, PlanViewUserInfo userInfo)
