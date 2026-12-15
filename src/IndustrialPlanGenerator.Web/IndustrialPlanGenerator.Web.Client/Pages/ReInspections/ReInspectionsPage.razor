@@ -11,7 +11,7 @@
 @inject IReInspectionsService ReInspections
 @inject NavigationManager Navigation
 
-@* Reinspections page (RF-15, RF-16). List, detail, filters and operator requests. *@
+@* Reinspections page (RF-15, RF-16). List, detail, filters, operator requests and technician results. *@
 
 <PageTitle>Reinspections</PageTitle>
 
@@ -143,20 +143,9 @@
                     <dt>Comments</dt>
                     <dd>@(string.IsNullOrWhiteSpace(_detail.Comments) ? "No comments" : _detail.Comments)</dd>
                 </div>
-                <div class="wide">
-                    <dt>Manual result</dt>
-                    <dd>@(_detail.ManualResult ?? "Not recorded yet")</dd>
-                </div>
             </dl>
 
-            <AuthorizeView Roles="Technician">
-                <div class="detail-actions">
-                    <button type="button" class="action-button" disabled
-                            title="Available in the next iteration">
-                        Record result
-                    </button>
-                </div>
-            </AuthorizeView>
+            <ManualResultSection @key="_detail.Id" Item="_detail" OnChanged="OnReinspectionChangedAsync" />
         }
     </section>
 </div>
@@ -304,6 +293,17 @@
         _lineId = null;
         Select(created.Id);
         return LoadListAsync();
+    }
+
+    private async Task OnReinspectionChangedAsync(Guid id)
+    {
+        // Reload to show the state returned by the API.
+        await LoadListAsync();
+
+        if (SelectedId == id)
+        {
+            await LoadDetailAsync();
+        }
     }
 
     private static string TaskText(ReinspectionItem item) =>

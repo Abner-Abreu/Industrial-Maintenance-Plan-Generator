@@ -78,9 +78,3 @@
     white-space: pre-line;
     overflow-wrap: anywhere;
 }
-
-.detail-actions {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 1.25rem;
-}
