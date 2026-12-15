@@ -160,12 +160,12 @@ public sealed class PlansService(
                 filteredPlans.AddRange(filtered);
             }
 
-            return (filteredPlans.Select(p => new PlanDto(p.Id, p.LineId, p.TechnicianCreatorId, p.CreationDate, p.Status, p.AllCriteriaMet, GetPlanParametersDto(p.PlanParameters))).ToList(), false);
+            return (filteredPlans.Select(p => new PlanDto(p.Id, p.LineId, p.TechnicianCreatorId, p.CreationDate, p.Status, p.AllCriteriaMet, GetPlanParametersDto(p.PlanParameters), GetCreatorName(p.Technician))).ToList(), false);
         }
         else if (filter.LineId == null && !techInfo.isTech)
         {
             var filteredPlans = await uow.Plans.FindAsync(null, filter.Status, filter.CreatorId, filter.CreationDate);
-            return (filteredPlans.Select(p => new PlanDto(p.Id, p.LineId, p.TechnicianCreatorId, p.CreationDate, p.Status, p.AllCriteriaMet, GetPlanParametersDto(p.PlanParameters))).ToList(), false);
+            return (filteredPlans.Select(p => new PlanDto(p.Id, p.LineId, p.TechnicianCreatorId, p.CreationDate, p.Status, p.AllCriteriaMet, GetPlanParametersDto(p.PlanParameters), GetCreatorName(p.Technician))).ToList(), false);
         }
         else if (techInfo.isTech && filter.LineId != null && !techLineIds.Contains(filter.LineId.Value))
         {
@@ -174,7 +174,7 @@ public sealed class PlansService(
         else
         {
             var filteredPlans = await uow.Plans.FindAsync(filter.LineId, filter.Status, filter.CreatorId, filter.CreationDate);
-            return (filteredPlans.Select(p => new PlanDto(p.Id, p.LineId, p.TechnicianCreatorId, p.CreationDate, p.Status, p.AllCriteriaMet, GetPlanParametersDto(p.PlanParameters))).ToList(), false);
+            return (filteredPlans.Select(p => new PlanDto(p.Id, p.LineId, p.TechnicianCreatorId, p.CreationDate, p.Status, p.AllCriteriaMet, GetPlanParametersDto(p.PlanParameters), GetCreatorName(p.Technician))).ToList(), false);
         }
     }
 
@@ -189,6 +189,16 @@ public sealed class PlansService(
             TotalTasks: planParameters.TotalTasks,
             SystemCoverage: planParameters.SystemCoverage
         );
+    }
+    private string? GetCreatorName(Technician? technician)
+    {
+        if (technician == null) return null;
+
+        User? creator = uow.Users.GetByIdAsync(technician.Id).Result;
+
+        if (creator == null) return null;
+        
+        return creator.Name;
     }
 
     public async Task<(PlanViewDto? result, bool notFound, bool Unauthorized)> ViewPlan(Guid id, PlanViewUserInfo userInfo)
