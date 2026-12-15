@@ -50,7 +50,7 @@ public static class PlanExecEndpoints
     /// <param name="user"> user's info</param>
     /// <param name="service"> Interface that implement the logic of Executions</param>
     /// <returns> Http Results: Ok (List of assignation and progress), Unauthorized (if can't obtain user Id )</returns>
-    public static async Task<Results<Ok<List<ExecProgressDto>>, UnauthorizedHttpResult>> MyAssigs(Guid lineaid, ClaimsPrincipal user, IPlanExecutionService service)
+    public static async Task<Results<Ok<List<ExecProgressDto>>, UnauthorizedHttpResult>> MyAssigs(Guid? lineaid, ClaimsPrincipal user, IPlanExecutionService service)
     {
         var userIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value
         ?? user.FindFirst("sub")?.Value;
