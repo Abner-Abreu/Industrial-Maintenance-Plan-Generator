@@ -187,7 +187,7 @@ public sealed class ReInspectionsServiceTests
 
     private static PlanExecutionsDto Execution(
         Guid id, Guid taskId, string description, bool compliance, string? comments = null) =>
-        new(id, new ExecTaskDto(taskId, description, Criticality.High, SystemId), compliance, comments);
+        new(id, new ExecTaskDto(taskId, description, Criticality.High, SystemId), compliance, comments, DateOnly.FromDateTime(DateTime.Now.AddDays(-7)));
 
     private static int CountRequests(StubHandler handler, string path) =>
         handler.Requests.Count(r => r.Uri.AbsolutePath == path);
