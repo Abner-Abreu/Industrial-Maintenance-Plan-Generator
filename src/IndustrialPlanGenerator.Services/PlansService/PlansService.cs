@@ -192,8 +192,8 @@ public sealed class PlansService(
 
         if (userInfo.isOperator)
         {
-            var userOperator = await uow.Operators.GetByIdAsync(userInfo.userId);
-            var assigs = userOperator?.Plans.Select(a => a.PlanId).ToList() ?? [];
+            var operatorAssignments = await uow.PlanAssignments.GetByOperatorAsync(userInfo.userId);
+            var assigs = operatorAssignments.Select(a => a.PlanId).ToList();
             if (!assigs.Contains(plan.Id)) return (null, false, true);
         }
 
