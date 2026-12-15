@@ -13,7 +13,7 @@ public sealed class TaskBankService(
     {
         if (filter.LineId == null && techInfo.isTech)
         {
-            var techLineIds = (await uow.Technicians.GetByIdAsync(techInfo.techId))?.Lines.Select(l => l.LineId).ToList() ?? [];
+            var techLineIds = (await uow.Technicians.GetWithLineAsync(techInfo.techId))?.Lines.Select(l => l.LineId).ToList() ?? [];
 
             var filteredTasks = new List<MaintenanceTask>();
             foreach (var lineId in techLineIds)
@@ -31,7 +31,7 @@ public sealed class TaskBankService(
         }
         else if (techInfo.isTech && filter.LineId != null)
         {
-            var techLineIds = (await uow.Technicians.GetByIdAsync(techInfo.techId))?.Lines.Select(l => l.LineId).ToList() ?? [];
+           var techLineIds = (await uow.Technicians.GetWithLineAsync(techInfo.techId))?.Lines.Select(l => l.LineId).ToList() ?? [];
             if (!techLineIds.Contains(filter.LineId.Value))
             {
                 return (new List<TaskDto>(), true);
@@ -53,7 +53,7 @@ public sealed class TaskBankService(
 
         if (techInfo.isTech)
         {
-            var techLineIds = (await uow.Technicians.GetByIdAsync(techInfo.techId))?.Lines.Select(l => l.LineId).ToList() ?? [];
+           var techLineIds = (await uow.Technicians.GetWithLineAsync(techInfo.techId))?.Lines.Select(l => l.LineId).ToList() ?? [];
             if (!techLineIds.Contains(task.EquipmentSystem.LineId))
             {
                 return (null, false, true);
@@ -70,7 +70,7 @@ public sealed class TaskBankService(
             return (null, false, true, false);
         }
 
-        var technician = await uow.Technicians.GetByIdAsync(techInfo.techId);
+        var technician = await uow.Technicians.GetWithLineAsync(techInfo.techId);
         if (technician == null) return (null, false, true, false);
 
         var techLineIds = technician.Lines.Select(l => l.LineId).ToList();

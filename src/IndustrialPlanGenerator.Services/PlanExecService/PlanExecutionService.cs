@@ -54,7 +54,7 @@ public sealed class PlanExecutionService(
         }
         else if (userInfo.isTech)
         {
-            var technician = await uow.Technicians.GetByIdAsync(userInfo.userId);
+            var technician = await uow.Technicians.GetWithLineAsync(userInfo.userId);
             if (technician == null || !technician.Lines.Select(l => l.LineId).Contains(assignment.MaintenancePlan.LineId))
             {
                 return (new List<PlanExecutionsDto>(), false, true);
