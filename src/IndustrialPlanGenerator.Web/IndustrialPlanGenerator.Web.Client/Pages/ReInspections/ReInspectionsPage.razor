@@ -1,0 +1,364 @@
+@page "/re-inspections"
+@attribute [Authorize(Roles = "Operator,Technician")]
+
+@using System.Globalization
+@using IndustrialPlanGenerator.Services.Contracts.Reinspection
+@using IndustrialPlanGenerator.Web.Client.Pages.ReInspections.Components
+@using IndustrialPlanGenerator.Web.Client.Services.ReInspectionsService
+@using IndustrialPlanGenerator.Web.Client.Services.ReInspectionsService.Models
+
+@implements IDisposable
+@inject IReInspectionsService ReInspections
+@inject NavigationManager Navigation
+
+@* Reinspections page (RF-15, RF-16). List, detail, filters, operator requests and technician results. *@
+
+<PageTitle>Reinspections</PageTitle>
+
+<header class="page-header">
+    <h2 class="page-title">Reinspections</h2>
+
+    <AuthorizeView Roles="Operator">
+        <button type="button" class="action-button header-action"
+                disabled="@_isRequesting" @onclick="() => _isRequesting = true">
+            Request reinspection
+        </button>
+    </AuthorizeView>
+</header>
+
+<div class="filters">
+    <div class="filter">
+        <label class="form-label" for="status-filter">Status</label>
+        <select id="status-filter" class="form-control" value="@_status" @onchange="OnStatusChangedAsync">
+            <option value="">All</option>
+            @foreach (var status in Enum.GetValues<ReinspectionStatus>())
+            {
+                <option value="@status">@StatusText(status)</option>
+            }
+        </select>
+    </div>
+
+    <div class="filter">
+        <label class="form-label" for="line-filter">Line</label>
+        <select id="line-filter" class="form-control" value="@_lineId" @onchange="OnLineChangedAsync">
+            <option value="">All lines</option>
+            @foreach (var line in _lines)
+            {
+                <option value="@line.Id">@line.Name</option>
+            }
+        </select>
+        @if (_linesError)
+        {
+            <span class="filter-error">
+                Lines could not be loaded.
+                <button type="button" class="link-button" @onclick="LoadLinesAsync">Retry</button>
+            </span>
+        }
+    </div>
+</div>
+
+<div class="split-layout">
+    <section class="split-panel" aria-label="Requested reinspections">
+        @if (_loadingList)
+        {
+            <p class="state-message" role="status">Loading reinspections…</p>
+        }
+        else if (_listError is not null)
+        {
+            <p class="state-message error" role="alert">@_listError</p>
+            <button type="button" class="action-button secondary" @onclick="LoadListAsync">Retry</button>
+        }
+        else if (_items.Count == 0)
+        {
+            <p class="state-message">No reinspections match these filters.</p>
+        }
+        else
+        {
+            <ul>
+                @foreach (var item in _items)
+                {
+                    <li @key="item.Id">
+                        <button type="button"
+                                class="list-item @(!_isRequesting && item.Id == SelectedId ? "selected" : null)"
+                                aria-current="@(!_isRequesting && item.Id == SelectedId ? "true" : null)"
+                                @onclick="() => Select(item.Id)">
+                            <span class="list-item-content">
+                                <span class="list-item-title">@TaskText(item)</span>
+                                <span class="list-item-subtitle">@item.Date.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)</span>
+                            </span>
+                            <span class="list-item-meta">@StatusText(item.Status)</span>
+                        </button>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+
+    <section class="split-panel" aria-label="Reinspection detail">
+        @if (_isRequesting)
+        {
+            <AuthorizeView Roles="Operator">
+                <RequestReinspectionForm Lines="_lines"
+                                         OnCancel="() => _isRequesting = false"
+                                         OnCreated="OnReinspectionCreatedAsync" />
+            </AuthorizeView>
+        }
+        else if (SelectedId is null)
+        {
+            <p class="state-message">Select a reinspection.</p>
+        }
+        else if (_loadingDetail)
+        {
+            <p class="state-message" role="status">Loading detail…</p>
+        }
+        else if (_detailError is not null)
+        {
+            <p class="state-message error" role="alert">@_detailError</p>
+            <button type="button" class="action-button secondary" @onclick="LoadDetailAsync">Retry</button>
+        }
+        else if (_detail is not null)
+        {
+            <h2 class="detail-title">@TaskText(_detail)</h2>
+
+            <dl class="detail-fields">
+                <div>
+                    <dt>Status</dt>
+                    <dd>@StatusText(_detail.Status)</dd>
+                </div>
+                <div>
+                    <dt>Request date</dt>
+                    <dd>@_detail.Date.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)</dd>
+                </div>
+                <div>
+                    <dt>Support technician</dt>
+                    <dd>@(_detail.SupportTechnicianId is null ? "Not requested" : _detail.SupportTechnicianName ?? "Name not available")</dd>
+                </div>
+                <div>
+                    <dt>Line</dt>
+                    <dd>@(_detail.LineName ?? _foundLineName ?? (_findingLine ? "Loading…" : "Not available"))</dd>
+                </div>
+                <div class="wide">
+                    <dt>Comments</dt>
+                    <dd>@(string.IsNullOrWhiteSpace(_detail.Comments) ? "No comments" : _detail.Comments)</dd>
+                </div>
+            </dl>
+
+            <ManualResultSection @key="_detail.Id" Item="_detail" OnChanged="OnReinspectionChangedAsync" />
+        }
+    </section>
+</div>
+
+@code {
+    /// <summary>Selected reinspection, kept in the URL (?id=...).</summary>
+    [SupplyParameterFromQuery(Name = "id")]
+    public Guid? SelectedId { get; set; }
+
+    private IReadOnlyList<LineSummaryDto> _lines = [];
+    private IReadOnlyList<ReinspectionItem> _items = [];
+    private ReinspectionItem? _detail;
+
+    private ReinspectionStatus? _status;
+    private Guid? _lineId;
+
+    private bool _isRequesting;
+    private bool _findingLine;
+    private string? _foundLineName;
+    private bool _loadingList = true;
+    private bool _loadingDetail;
+    private bool _linesError;
+    private string? _listError;
+    private string? _detailError;
+
+    private Guid? _requestedDetailId;
+    private CancellationTokenSource? _listCts;
+    private CancellationTokenSource? _detailCts;
+    private readonly CancellationTokenSource _pageCts = new();
+
+    protected override Task OnInitializedAsync() =>
+        Task.WhenAll(LoadLinesAsync(), LoadListAsync());
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (SelectedId != _requestedDetailId)
+        {
+            await LoadDetailAsync();
+        }
+    }
+
+    private async Task LoadLinesAsync()
+    {
+        _linesError = false;
+        try
+        {
+            _lines = await ReInspections.LoadLinesAsync(_pageCts.Token);
+        }
+        catch (Exception)
+        {
+            _linesError = !_pageCts.IsCancellationRequested;
+        }
+    }
+
+    private async Task LoadListAsync()
+    {
+        _listCts?.Cancel();
+        var cts = _listCts = new CancellationTokenSource();
+
+        _loadingList = true;
+        _listError = null;
+
+        try
+        {
+            var filter = new ReinspectionFilterDto(_status, _lineId, OperatorId: null, TechId: null);
+            var items = await ReInspections.LoadReinspectionsAsync(filter, cts.Token);
+
+            // A newer request replaced this one.
+            if (cts.IsCancellationRequested) return;
+
+            _items = items.OrderByDescending(item => item.Date).ToList();
+        }
+        catch (Exception)
+        {
+            if (cts.IsCancellationRequested) return;
+            _listError = "Reinspections could not be loaded.";
+        }
+
+        _loadingList = false;
+    }
+
+    private async Task LoadDetailAsync()
+    {
+        _detailCts?.Cancel();
+        var cts = _detailCts = new CancellationTokenSource();
+
+        var id = _requestedDetailId = SelectedId;
+        _detail = null;
+        _detailError = null;
+        _foundLineName = null;
+        _findingLine = false;
+        _loadingDetail = id is not null;
+
+        if (id is null) return;
+
+        try
+        {
+            var detail = await ReInspections.LoadReinspectionAsync(id.Value, cts.Token);
+            if (cts.IsCancellationRequested) return;
+            _detail = detail;
+        }
+        catch (Exception ex)
+        {
+            if (cts.IsCancellationRequested) return;
+            _detailError = (ex as HttpRequestException)?.StatusCode switch
+            {
+                HttpStatusCode.NotFound => "This reinspection does not exist.",
+                HttpStatusCode.Unauthorized => "You are not allowed to view this reinspection.",
+                _ => "The detail could not be loaded."
+            };
+        }
+
+        _loadingDetail = false;
+
+        // The service only resolves the line for operators.
+        if (_detail is { LineName: null })
+        {
+            _findingLine = true;
+            StateHasChanged();
+
+            var lineName = await FindLineNameAsync(id.Value, cts.Token);
+            if (cts.IsCancellationRequested) return;
+
+            _foundLineName = lineName;
+            _findingLine = false;
+        }
+    }
+
+    /// <summary>
+    /// Finds the line of a reinspection using the line filter of the list, one query per line.
+    /// Workaround until the API returns the line in the detail.
+    /// </summary>
+    private async Task<string?> FindLineNameAsync(Guid reinspectionId, CancellationToken ct)
+    {
+        try
+        {
+            var matches = await Task.WhenAll(_lines.Select(async line =>
+            {
+                var filter = new ReinspectionFilterDto(null, line.Id, OperatorId: null, TechId: null);
+                var items = await ReInspections.LoadReinspectionsAsync(filter, ct);
+                return items.Any(item => item.Id == reinspectionId) ? line.Name : null;
+            }));
+
+            return matches.FirstOrDefault(name => name is not null);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private Task OnStatusChangedAsync(ChangeEventArgs e)
+    {
+        _status = Enum.TryParse<ReinspectionStatus>(e.Value?.ToString(), out var status) ? status : null;
+        return ApplyFiltersAsync();
+    }
+
+    private Task OnLineChangedAsync(ChangeEventArgs e)
+    {
+        _lineId = Guid.TryParse(e.Value?.ToString(), out var lineId) ? lineId : null;
+        return ApplyFiltersAsync();
+    }
+
+    private async Task ApplyFiltersAsync()
+    {
+        await LoadListAsync();
+
+        if (!_isRequesting && !_loadingList && _listError is null &&
+            SelectedId is not null && _items.All(item => item.Id != SelectedId))
+        {
+            Select(null);
+        }
+    }
+
+    private void Select(Guid? id)
+    {
+        _isRequesting = false;
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("id", id));
+    }
+
+    private Task OnReinspectionCreatedAsync(ReinspectionItem created)
+    {
+        // Clear the filters so the new reinspection is visible in the list.
+        _status = null;
+        _lineId = null;
+        Select(created.Id);
+        return LoadListAsync();
+    }
+
+    private async Task OnReinspectionChangedAsync(Guid id)
+    {
+        // Reload to show the state returned by the API.
+        await LoadListAsync();
+
+        if (SelectedId == id)
+        {
+            await LoadDetailAsync();
+        }
+    }
+
+    private static string TaskText(ReinspectionItem item) =>
+        item.TaskDescription ?? "Task not available";
+
+    private static string StatusText(ReinspectionStatus status) => status switch
+    {
+        ReinspectionStatus.Pending => "Pending",
+        ReinspectionStatus.InProgress => "In progress",
+        ReinspectionStatus.Completed => "Completed",
+        _ => status.ToString()
+    };
+
+    public void Dispose()
+    {
+        _pageCts.Cancel();
+        _listCts?.Cancel();
+        _detailCts?.Cancel();
+    }
+}

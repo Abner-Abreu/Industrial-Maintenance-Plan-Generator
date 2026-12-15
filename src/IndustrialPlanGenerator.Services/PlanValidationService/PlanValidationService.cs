@@ -71,7 +71,8 @@ public sealed class PlanValidationService(
     {
         var plans = (await uow.Plans.FindAsync(null, null, null, null)).ToList();
         var validations = new List<ValidationDto>();
-        var technician = await uow.Technicians.GetByIdAsync(userInfo.techId);
+        var technician = await uow.Technicians.GetWithLineAsync(userInfo.techId);
+ 
 
         foreach (var plan in plans)
         {

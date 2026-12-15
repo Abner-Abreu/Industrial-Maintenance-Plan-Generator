@@ -1,0 +1,41 @@
+/* Styles for the manual result section. Shared patterns come from app.css. */
+
+.result {
+    margin-top: 1rem;
+}
+
+.result-label {
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+    font-weight: 500;
+}
+
+.result .form-control {
+    display: block;
+    width: 100%;
+    margin-top: 0.25rem;
+}
+
+.result-value {
+    margin: 0.25rem 0 0;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.message {
+    margin: 0.75rem 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+}
+
+.message.error {
+    color: var(--color-danger);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 1.25rem;
+}
