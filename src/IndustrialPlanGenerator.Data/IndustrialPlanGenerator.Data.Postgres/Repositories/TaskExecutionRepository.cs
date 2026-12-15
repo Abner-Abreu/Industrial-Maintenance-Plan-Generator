@@ -23,14 +23,20 @@ public class TaskExecutionRepository : ITaskExecutionRepository
     public async Task<TaskExecution?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         return await _context.TaskExecutions
-            .FirstOrDefaultAsync(t => t.Id == id, ct);
+            .AsSplitQuery()
+            .Include(e => e.MaintenanceTask).ThenInclude(t => t.EquipmentSystem)
+            .Include(e => e.ReinspectionRequests)
+            .FirstOrDefaultAsync(e => e.Id == id, ct);
     }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<TaskExecution>> GetByAssigmentAsync(Guid assignmentId, CancellationToken ct = default)
     {
         return await _context.TaskExecutions
-            .Where(t => t.AssignmentId == assignmentId)
+            .AsSplitQuery()
+            .Include(e => e.MaintenanceTask).ThenInclude(t => t.EquipmentSystem)
+            .Include(e => e.ReinspectionRequests)
+            .Where(e => e.AssignmentId == assignmentId)
             .ToListAsync(ct);
     }
 
@@ -44,7 +50,9 @@ public class TaskExecutionRepository : ITaskExecutionRepository
     public async Task<IReadOnlyList<TaskExecution>> GetByLineAsync(Guid lineId, CancellationToken ct = default)
     {
         return await _context.TaskExecutions
-            .Where(t => t.PlanAssignment.MaintenancePlan.LineId == lineId)
+            .AsSplitQuery()
+            .Include(e => e.MaintenanceTask).ThenInclude(t => t.EquipmentSystem)
+            .Where(e => e.PlanAssignment.MaintenancePlan.LineId == lineId)
             .ToListAsync(ct);
     }
 

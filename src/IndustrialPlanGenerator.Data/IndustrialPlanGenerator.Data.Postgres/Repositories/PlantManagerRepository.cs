@@ -22,7 +22,10 @@ public class PlantManagerRepository : IPlantManagerRepository
     /// <inheritdoc />
     public Task<PlantManager?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
-        return _context.PlantManagers.FirstOrDefaultAsync(pm => pm.Id == id, ct);
+        return _context.PlantManagers
+            .AsSplitQuery()
+            .Include(pm => pm.PlanValidations)
+            .FirstOrDefaultAsync(pm => pm.Id == id, ct);
     }
 
     /// <inheritdoc />
