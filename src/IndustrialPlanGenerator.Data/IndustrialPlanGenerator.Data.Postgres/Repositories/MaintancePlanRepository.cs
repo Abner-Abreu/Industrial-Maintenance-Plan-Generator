@@ -48,6 +48,12 @@ public class MaintenancePlanRepository : IMaintenancePlanRepository
     {
         return await _context.Plans
             .Where(p => p.LineId == lineId)
+            .AsSplitQuery()
+            .Include(p => p.PlanParameters)
+            .Include(p => p.PlanTasks).ThenInclude(pt => pt.MaintenanceTask).ThenInclude(t => t.EquipmentSystem)
+            .Include(p => p.PlanValidations)
+            .Include(p => p.PlanAssignments).ThenInclude(a => a.TaskExecutions).ThenInclude(e => e.MaintenanceTask)
+            .Include(p => p.PlanAssignments).ThenInclude(a => a.TaskExecutions).ThenInclude(e => e.ReinspectionRequests)
             .ToListAsync(ct);
     }
 
@@ -86,7 +92,14 @@ public class MaintenancePlanRepository : IMaintenancePlanRepository
             query = query.Where(p => p.CreationDate == creationDate);
         }
 
-        return await query.ToListAsync(ct);
+        return await query
+        .AsSplitQuery()
+            .Include(p => p.PlanParameters)
+            .Include(p => p.PlanTasks).ThenInclude(pt => pt.MaintenanceTask).ThenInclude(t => t.EquipmentSystem)
+            .Include(p => p.PlanValidations)
+            .Include(p => p.PlanAssignments).ThenInclude(a => a.TaskExecutions).ThenInclude(e => e.MaintenanceTask)
+            .Include(p => p.PlanAssignments).ThenInclude(a => a.TaskExecutions).ThenInclude(e => e.ReinspectionRequests)
+        .ToListAsync(ct);
     }
 
     public async Task AddAsync(MaintenancePlan plan, CancellationToken ct = default)
