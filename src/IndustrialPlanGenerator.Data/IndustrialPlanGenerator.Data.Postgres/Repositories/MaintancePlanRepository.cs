@@ -25,6 +25,7 @@ public class MaintenancePlanRepository : IMaintenancePlanRepository
     {
         return await _context.Plans
             .AsSplitQuery()
+            .Include(p => p.Technician)
             .Include(p => p.PlanParameters)
             .Include(p => p.PlanTasks).ThenInclude(pt => pt.MaintenanceTask).ThenInclude(t => t.EquipmentSystem)
             .Include(p => p.PlanValidations)
@@ -50,6 +51,7 @@ public class MaintenancePlanRepository : IMaintenancePlanRepository
             .Where(p => p.LineId == lineId)
             .AsSplitQuery()
             .Include(p => p.PlanParameters)
+            .Include(p => p.Technician)
             .Include(p => p.PlanTasks).ThenInclude(pt => pt.MaintenanceTask).ThenInclude(t => t.EquipmentSystem)
             .Include(p => p.PlanValidations)
             .Include(p => p.PlanAssignments).ThenInclude(a => a.TaskExecutions).ThenInclude(e => e.MaintenanceTask)
@@ -94,6 +96,7 @@ public class MaintenancePlanRepository : IMaintenancePlanRepository
 
         return await query
         .AsSplitQuery()
+            .Include(p => p.Technician)
             .Include(p => p.PlanParameters)
             .Include(p => p.PlanTasks).ThenInclude(pt => pt.MaintenanceTask).ThenInclude(t => t.EquipmentSystem)
             .Include(p => p.PlanValidations)
