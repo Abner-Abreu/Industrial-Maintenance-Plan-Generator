@@ -49,10 +49,10 @@ builder.Services.AddScoped<IAssignationsService, AssignationsService>();
 builder.Services.AddScoped<AuthService>();
 
 builder.Services.AddScoped<IUserAdminService, UserAdminService>();
-//builder.Services.AddScoped<IPlanReviewService, PlanReviewService>();
-builder.Services.AddScoped<IPlanReviewService, MockPlanReviewService>();
+builder.Services.AddScoped<IPlanReviewService, PlanReviewService>();
+//builder.Services.AddScoped<IPlanReviewService, MockPlanReviewService>();
 
-//builder.Services.AddScoped<IPlanGeneratorService, PlanGeneratorService>();
-builder.Services.AddScoped<IPlanGeneratorService, MockPlanGeneratorService>();
+builder.Services.AddScoped<IPlanGeneratorService, PlanGeneratorService>();
+//builder.Services.AddScoped<IPlanGeneratorService, MockPlanGeneratorService>();
 
 await builder.Build().RunAsync();
