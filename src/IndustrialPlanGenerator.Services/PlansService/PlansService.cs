@@ -180,21 +180,20 @@ public sealed class PlansService(
 
     public async Task<(PlanViewDto? result, bool notFound, bool Unauthorized)> ViewPlan(Guid id, PlanViewUserInfo userInfo)
     {
-        var plan = await uow.Plans.GetByIdAsync(id);
+        var plan = await uow.Plans.GetWithParametersAndTasksAsync(id);
         if (plan == null) return (null, true, false);
 
         if (userInfo.isTech)
         {
-            var userTech = await uow.Technicians.GetByIdAsync(userInfo.userId);
+            var userTech = await uow.Technicians.GetWithLineAsync(userInfo.userId);
             var techLines = userTech?.Lines.Select(l => l.LineId).ToList() ?? [];
             if (!techLines.Contains(plan.LineId)) return (null, false, true);
         }
 
-        if (userInfo.isOperator)
+        if (userInfo.isOperator &&
+            !await uow.PlanAssignments.IsThereAssignmentAsync(id, userInfo.userId))
         {
-            var userOperator = await uow.Operators.GetByIdAsync(userInfo.userId);
-            var assigs = userOperator?.Plans.Select(a => a.PlanId).ToList() ?? [];
-            if (!assigs.Contains(plan.Id)) return (null, false, true);
+            return (null, false, true);
         }
 
         var parameters = plan.PlanParameters;

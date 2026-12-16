@@ -21,7 +21,7 @@ public sealed class PlanExecutionService(
                 continue;
             }
 
-            var taskExec = (await uow.TaskExecutions.GetByAssigmentAsync(assignment.Id)).ToList();
+            var taskExec = assignment.TaskExecutions;
             var assigDto = new MyAssigDto(assignment.Id, assignment.PlanId, assignment.AssignmentDate);
             var executions = new List<PlanExecutionsDto>();
 

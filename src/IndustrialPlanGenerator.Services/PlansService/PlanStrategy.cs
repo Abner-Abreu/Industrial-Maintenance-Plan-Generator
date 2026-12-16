@@ -1,3 +1,4 @@
+using System.Collections;
 using IndustrialPlanGenerator.Domain.Entities;
 using IndustrialPlanGenerator.Domain.Enums;
 using IndustrialPlanGenerator.Services.Contracts.Plans;
@@ -46,7 +47,7 @@ public sealed class SelectionbyTypeAndCoverage : ISelectionTask
             MaintenanceTask First = remainingTasks
             .OrderByDescending(t => CalculateType(t.Type, typeCounter, parameters, selected.Count))
             .ThenByDescending(t => !systemCoverage.Contains(t.SystemId)? 1 : 0)
-            .ThenByDescending(t => t.Criticality)
+            .ThenByDescending(t => TranslateCriticality(t.Criticality))
             .ThenBy(t => t.Id)
             .First();
             
@@ -79,6 +80,24 @@ public sealed class SelectionbyTypeAndCoverage : ISelectionTask
 
         return desiredValue - actualProp;
     }
+
+    private int TranslateCriticality(Criticality criticality)
+    {
+        switch (criticality)
+        {
+            case Criticality.High:
+                return 3;
+            
+            case Criticality.Medium:
+                return 2;
+            
+            case Criticality.Low:
+                return 1;
+            
+            default:
+                return 0;
+        }
+    }
 }
 
 public class SelectbyCriticality : ISelectionTask
@@ -90,7 +109,7 @@ public class SelectbyCriticality : ISelectionTask
         List<MaintenanceTask> selected = new List<MaintenanceTask>();
 
         List<MaintenanceTask> sortedTasks = candidates
-        .OrderByDescending(t => t.Criticality)
+        .OrderByDescending(t => TranslateCriticality(t.Criticality))
         .ThenBy(t => t.Id)
         .ToList();
 
@@ -104,6 +123,24 @@ public class SelectbyCriticality : ISelectionTask
             sortedTasks.Remove(First);
         }
         return selected;
+    }
+
+    private int TranslateCriticality(Criticality criticality)
+    {
+        switch (criticality)
+        {
+            case Criticality.High:
+                return 3;
+            
+            case Criticality.Medium:
+                return 2;
+            
+            case Criticality.Low:
+                return 1;
+            
+            default:
+                return 0;
+        }
     }
 }
 
@@ -140,7 +177,7 @@ public sealed class CriteriaCheck
         }
 
         // minCriticality = true when ALL tasks meet minimum criticality (NO task below MinCrit)
-        if (!tasks.Any(t => t.Criticality < parameters.MinCrit))
+        if (!tasks.Any(t => TranslateCriticality(t.Criticality) < TranslateCriticality(parameters.MinCrit)))
         {
             minCriticality = true;
         }
@@ -168,6 +205,24 @@ public sealed class CriteriaCheck
         if (totalSystemsInLine > 0 && systemCoverage >= parameters.SystemCoverage)
         {
             minSysCoverage = true;
+        }
+    }
+
+    private int TranslateCriticality(Criticality criticality)
+    {
+        switch (criticality)
+        {
+            case Criticality.High:
+                return 3;
+            
+            case Criticality.Medium:
+                return 2;
+            
+            case Criticality.Low:
+                return 1;
+            
+            default:
+                return 0;
         }
     }
 }
