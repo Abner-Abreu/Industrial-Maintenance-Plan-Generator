@@ -65,7 +65,11 @@ public class ReinspectionRequestRepository : IReinspectionRequestRepository
             query = query.Where(r => r.Status == status);
         }
 
-        return await query.ToListAsync(ct);
+        return await query
+        .AsSplitQuery()
+        .Include(r => r.TaskExecution).ThenInclude(e => e.MaintenanceTask).ThenInclude(t => t.EquipmentSystem)
+        .Include(r => r.TaskExecution).ThenInclude(e => e.PlanAssignment).ThenInclude(a => a.MaintenancePlan)
+        .ToListAsync(ct);
     }
 
     /// <inheritdoc />
