@@ -353,6 +353,28 @@ public sealed class UserService(
             .ToList();
     }
 
+    public async Task<IReadOnlyList<LineOperatorDto>> ListLineOperatorsAsync(
+    Guid lineId, CancellationToken ct = default)
+    {
+        // Primero el acceso y después la existencia, para no revelar qué líneas existen a quien no las ve.
+        if (!await lineAccess.CanViewAsync(lineId, ct))
+            throw new ForbiddenException();
+    
+        _ = await uow.Line.GetByIdAsync(lineId, ct)
+            ?? throw new EntityNotFoundException(typeof(ProductionLine), lineId);
+    
+        var operators = await uow.Operators.GetByLineAsync(lineId, ct);
+    
+        var users = await uow.Users.GetByIdsAsync(operators.Select(o => o.Id).ToList(), ct);
+        var names = users.ToDictionary(u => u.Id, u => u.Name);
+    
+        return operators
+            .Where(o => names.ContainsKey(o.Id))
+            .Select(o => new LineOperatorDto(o.Id, names[o.Id], o.Age))
+            .OrderBy(d => d.Name)
+            .ToList();
+    }
+
     // ======================= auxiliares =======================
 
     private async Task<UserDetailDto> BuildDetailAsync(User user, CancellationToken ct)
