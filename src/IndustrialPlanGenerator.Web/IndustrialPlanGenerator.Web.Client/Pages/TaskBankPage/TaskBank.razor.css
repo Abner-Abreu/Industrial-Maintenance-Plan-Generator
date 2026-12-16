@@ -183,3 +183,10 @@
 .task-message.error {
     color: var(--color-danger);
 }
+
+.task-bank-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
