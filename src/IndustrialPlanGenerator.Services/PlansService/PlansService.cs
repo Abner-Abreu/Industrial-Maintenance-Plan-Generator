@@ -203,7 +203,7 @@ public sealed class PlansService(
 
     public async Task<(PlanViewDto? result, bool notFound, bool Unauthorized)> ViewPlan(Guid id, PlanViewUserInfo userInfo)
     {
-        var plan = await uow.Plans.GetByIdAsync(id);
+        var plan = await uow.Plans.GetWithParametersAndTasksAsync(id);
         if (plan == null) return (null, true, false);
 
         if (userInfo.isTech)
@@ -213,11 +213,10 @@ public sealed class PlansService(
             if (!techLines.Contains(plan.LineId)) return (null, false, true);
         }
 
-        if (userInfo.isOperator)
+        if (userInfo.isOperator &&
+            !await uow.PlanAssignments.IsThereAssignmentAsync(id, userInfo.userId))
         {
-            var operatorAssignments = await uow.PlanAssignments.GetByOperatorAsync(userInfo.userId);
-            var assigs = operatorAssignments.Select(a => a.PlanId).ToList();
-            if (!assigs.Contains(plan.Id)) return (null, false, true);
+            return (null, false, true);
         }
 
         var parameters = plan.PlanParameters;

@@ -2,14 +2,16 @@ using IndustrialPlanGenerator.Domain.Entities;
 using IndustrialPlanGenerator.Domain.Enums;
 using IndustrialPlanGenerator.Services.Contracts.Reinspection;
 using IndustrialPlanGenerator.Domain.Persistence;
+using IndustrialPlanGenerator.Services.Auth;
 
 namespace IndustrialPlanGenerator.Services.Reinspection;
 
 /// <inheritdoc cref="IReinspectionService"/>
 public sealed class ReinspectionService(
-    IUnitOfWork uow) : IReinspectionService
+    IUnitOfWork uow,
+    ICurrentUser currentUser) : IReinspectionService
 {
-    public async Task<(ReinspectionDto? reinspection, bool notBelongExec, bool TechUnauthorize, bool NotFound)> GenerateReinspection(ReinspectionCreateDto data, Guid userId)
+    public async Task<(ReinspectionDto? reinspection, bool notBelongExec, bool TechUnauthorize, bool NotFound)> GenerateReinspection(ReinspectionCreateDto data)
     {
         var execution = await uow.TaskExecutions.GetByIdAsync(data.execution.executionId);
         var task = await uow.Tasks.GetByIdAsync(data.execution.taskId);
@@ -19,7 +21,7 @@ public sealed class ReinspectionService(
             return (null, false, false, true);
         }
 
-        if (execution.PlanAssignment.OperatorId != userId)
+        if (execution.PlanAssignment.OperatorId != currentUser.Id)
         {
             return (null, true, false, false);
         }
@@ -37,7 +39,7 @@ public sealed class ReinspectionService(
         {
             Id = Guid.CreateVersion7(),
             ExecutionId = data.execution.executionId,
-            OperatorId = userId,
+            OperatorId = currentUser.Id,
             SupportTechnicianId = data.techId,
             RequestDate = DateOnly.FromDateTime(DateTime.UtcNow),
             Status = ReinspectionStatus.Pending,
@@ -53,14 +55,14 @@ public sealed class ReinspectionService(
         return (reinspectionDto, false, false, false);
     }
 
-    public async Task<List<ReinspectionDto>> GetReinspections(ReinspectionUserInfo userInfo, ReinspectionFilterDto filter)
+    public async Task<List<ReinspectionDto>> GetReinspections(ReinspectionFilterDto filter)
     {
         var filteredReinsp = (await uow.ReinspectionRequests.FindAsync(filter.LineId, filter.OperatorId, filter.TechId, filter.Status)).ToList();
 
-        if (userInfo.isOperator)
+        if (currentUser.Role == UserRole.Operator)
         {
             return filteredReinsp
-                .Where(r => r.OperatorId == userInfo.userId)
+                .Where(r => r.OperatorId == currentUser.Id)
                 .Select(r => new ReinspectionDto(
                     r.Id,
                     new ReinspectionExecDto(r.TaskExecution.Id, r.TaskExecution.TaskId, r.TaskExecution.Observations),
@@ -70,9 +72,9 @@ public sealed class ReinspectionService(
                     r.ManualResult,
                     r.ResultDate)).ToList();
         }
-        else if (userInfo.isTech)
+        else if (currentUser.Role == UserRole.Technician)
         {
-            var technician = await uow.Technicians.GetWithLineAsync(userInfo.userId);
+            var technician = await uow.Technicians.GetWithLineAsync(currentUser.Id);
             if (technician == null) return new List<ReinspectionDto>();
             
             return filteredReinsp
@@ -100,7 +102,7 @@ public sealed class ReinspectionService(
         }
     }
 
-    public async Task<(ReinspectionDto? reinspection, bool notFound, bool Unauthorized)> GetReinspectionsbyId(Guid id, ReinspectionUserInfo userInfo)
+    public async Task<(ReinspectionDto? reinspection, bool notFound, bool Unauthorized)> GetReinspectionsbyId(Guid id)
     {
         var reinspection = await uow.ReinspectionRequests.GetByIdAsync(id);
 
@@ -117,18 +119,18 @@ public sealed class ReinspectionService(
             reinspection.ManualResult,
             reinspection.ResultDate);
 
-        if (userInfo.isOperator)
+        if (currentUser.Role == UserRole.Operator)
         {
-            if (reinspection.OperatorId != userInfo.userId)
+            if (reinspection.OperatorId != currentUser.Id)
             {
                 return (null, false, true);
             }
             return (reinspectionDto, false, false);
         }
-        else if (userInfo.isTech)
+        else if (currentUser.Role == UserRole.Technician)
         {
             var lineId = reinspection.TaskExecution.PlanAssignment.MaintenancePlan.LineId;
-            if (!await uow.Technicians.IsAuthorizedInLineAsync(userInfo.userId, lineId, TechnicianPermission.Validate))
+            if (!await uow.Technicians.IsAuthorizedInLineAsync(currentUser.Id, lineId, TechnicianPermission.Validate))
             {
                 return (null, false, true);
             }
@@ -141,29 +143,23 @@ public sealed class ReinspectionService(
         }
     }
 
-    public async Task<(bool notFound, bool Unauthorized)> PutReinspectionResult(Guid id, ReinspectionUserInfo userInfo, ReinspectionResultDto result)
+    public async Task<(bool notFound, bool Unauthorized, bool unprocessableEntity)> PutReinspectionResult(Guid id, ReinspectionResultDto result)
     {
         var reinspection = await uow.ReinspectionRequests.GetByIdAsync(id);
 
         if (reinspection == null)
         {
-            return (true, false);
+            return (true, false, false);
         }
 
-        var lineId = reinspection.TaskExecution.PlanAssignment.MaintenancePlan.LineId;
-
-        var technicians = (await uow.Technicians.GetByLineAsync(lineId))
-            .Where(t => t.Lines.Any(l => l.LineId == lineId && l.Permission == TechnicianPermission.Validate))
-            .ToList();
-
-        if (reinspection.SupportTechnicianId != null && userInfo.userId != reinspection.SupportTechnicianId)
+        if(reinspection.Status != ReinspectionStatus.InProgress)
         {
-            return (false, true);
+            return (false, false, true);
         }
 
-        else if (reinspection.SupportTechnicianId == null && !technicians.Select(t => t.Id).Contains(userInfo.userId))
+        if (reinspection.SupportTechnicianId != null && currentUser.Id != reinspection.SupportTechnicianId)
         {
-            return (false, true);
+            return (false, true, false);
         }
 
         reinspection.ManualResult = result.ManualResult;
@@ -173,6 +169,46 @@ public sealed class ReinspectionService(
         uow.ReinspectionRequests.Update(reinspection);
         await uow.SaveChangesAsync();
 
-        return (false, false);
+        return (false, false, false);
+    }
+
+    public async Task<(bool notFound, bool Unauthorized, bool unprocessableEntity)> PutReinspectionStatus(Guid id)
+    {
+        var reinspection = await uow.ReinspectionRequests.GetByIdAsync(id);
+
+        if (reinspection == null)
+        {
+            return (true, false, false);
+        }
+
+        if(reinspection.Status != ReinspectionStatus.Pending)
+        {
+            return (false, false, true);
+        }
+
+        var lineId = reinspection.TaskExecution.PlanAssignment.MaintenancePlan.LineId;
+
+        if (reinspection.SupportTechnicianId != null && currentUser.Id != reinspection.SupportTechnicianId)
+        {
+            return (false, true, false);
+        }
+
+        else if (reinspection.SupportTechnicianId == null && !await uow.Technicians.IsAuthorizedInLineAsync(currentUser.Id, lineId, TechnicianPermission.Validate))
+        {
+            return (false, true, false);
+        }
+
+        if (reinspection.SupportTechnicianId == null)
+        {
+            reinspection.SupportTechnicianId = currentUser.Id;
+            reinspection.Technician = (await uow.Technicians.GetByIdAsync(currentUser.Id))!;
+        }
+
+        reinspection.Status = ReinspectionStatus.InProgress;
+
+        uow.ReinspectionRequests.Update(reinspection);
+        await uow.SaveChangesAsync();
+
+        return (false, false, false);
     }
 }

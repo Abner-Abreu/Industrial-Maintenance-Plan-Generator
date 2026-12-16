@@ -70,23 +70,12 @@ public static class TaskBankEndpoints
     /// <summary>
     /// Call the Service of Tasks Bank to obtain information of tasks that complain with certain properties
     /// </summary>
-    /// <param name="user"> Info of the user</param>
     /// <param name="filter"> Parameters to filter</param>
     /// <param name="service"> Interface that implement the logic of Tasks Bank</param>
     /// <returns> `Http results: Ok (with a list of tasks), Unauthorized (if Tech want see tasks that he can't)</returns>
     private static async Task<Results<Ok<List<TaskDto>>, UnauthorizedHttpResult>> GetTaskwithFilter(ClaimsPrincipal user, [AsParameters] TaskFilterDto filter, ITaskBankService service)
     {
-        var userIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value
-        ?? user.FindFirst("sub")?.Value;
-
-        if(!Guid.TryParse(userIdClaim, out var userId))
-        {
-            return TypedResults.Unauthorized();
-        }
-
-        TaskUserTechInfo userInfo = new TaskUserTechInfo(user.IsInRole(Policies.Technician),userId);
-
-        var (result, notAuthorized) = await service.FilterTasks(userInfo, filter);
+        var (result, notAuthorized) = await service.FilterTasks(filter);
         if (notAuthorized)
         {
             return TypedResults.Unauthorized();
@@ -98,30 +87,19 @@ public static class TaskBankEndpoints
     /// <summary>
     /// Call the Service of Tasks Bank to obtain information of a task by Id
     /// </summary>
-    /// <param name="user"> Info of the user</param>
     /// <param name="id"> Identifier of the task</param>
     /// <param name="service"> Interface that implement the logic of Tasks Bank</param>
     /// <returns> Http results: Ok (with the task), NotFound (if there is not a task with that id),  Unauthorized (if Tech want see tasks that he can't)</returns>
     private static async Task<Results<Ok<TaskDto>, NotFound, UnauthorizedHttpResult>> GetTaskbyId(Guid id, ClaimsPrincipal user, ITaskBankService service)
     {
-        var userIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value
-        ?? user.FindFirst("sub")?.Value;
-
-        if(!Guid.TryParse(userIdClaim, out var userId))
+        var (result, notFound, notAuthorized) = await service.GetTaskbyId(id);
+        if(notAuthorized)
         {
             return TypedResults.Unauthorized();
         }
-        
-        TaskUserTechInfo userInfo = new TaskUserTechInfo(user.IsInRole(Policies.Technician),userId);
-
-        var (result, notFound, notAuthorized) = await service.GetTaskbyId(userInfo, id);
-        if(notFound || result == null)
+        else if (notFound || result == null)
         {
             return TypedResults.NotFound();
-        }
-        else if (notAuthorized)
-        {
-            return TypedResults.Unauthorized();
         }
         return TypedResults.Ok(result);
     }
@@ -137,17 +115,7 @@ public static class TaskBankEndpoints
     /// <returns> Http results: Created (with the task), Conflict (if there is an equal task. Return the existent task),  Unauthorized (if Tech want create a task in a line that he can't), BadRequest (If the is not a system with this systemId)</returns>
     private static async Task<Results<Created<TaskDto>, Conflict<TaskDto>, UnauthorizedHttpResult, BadRequest>> CreateTask(ClaimsPrincipal user, TaskCreateDto info, ITaskBankService service)
     {
-        var userIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value
-        ?? user.FindFirst("sub")?.Value;
-
-        if(!Guid.TryParse(userIdClaim, out var userId))
-        {
-            return TypedResults.Unauthorized();
-        }
-        
-        TaskUserTechInfo userInfo = new TaskUserTechInfo(user.IsInRole(Policies.Technician),userId);
-
-        var (result, exist, notAuthorized, badRequest) = await service.CreateTask(userInfo, info);
+        var (result, exist, notAuthorized, badRequest) = await service.CreateTask(info);
         if (exist)
         {
             return TypedResults.Conflict(result);
@@ -160,7 +128,7 @@ public static class TaskBankEndpoints
         {
             return TypedResults.BadRequest();
         }
-        return TypedResults.Created("", result);
+        return TypedResults.Created($"/api/tareas{result.id}", result);
     }
 
 
@@ -174,17 +142,8 @@ public static class TaskBankEndpoints
     /// <returns> Http results: Ok, UnprocessableEntity (if the task is in a valid plan), NotFound (if there isn't a task with that id) , Unauthorized (if task don't own to the user or change the task line to an authorized one)</returns>
     private static async Task<Results<Ok, UnprocessableEntity, NotFound, UnauthorizedHttpResult>> ReclassifyTask(Guid id, ClaimsPrincipal user, TaskUpdateDto updates, ITaskBankService service)
     {
-        var userIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value
-        ?? user.FindFirst("sub")?.Value;
 
-        if(!Guid.TryParse(userIdClaim, out var userId))
-        {
-            return TypedResults.Unauthorized();
-        }
-        
-        TaskUserTechInfo userInfo = new TaskUserTechInfo(user.IsInRole(Policies.Technician),userId);
-
-        var (inValidPlan, notFound, notAuthorized) = await service.ReclassifyTask(id, userInfo, updates);
+        var (inValidPlan, notFound, notAuthorized) = await service.ReclassifyTask(id, updates);
         if (inValidPlan)
         {
             return TypedResults.UnprocessableEntity();
