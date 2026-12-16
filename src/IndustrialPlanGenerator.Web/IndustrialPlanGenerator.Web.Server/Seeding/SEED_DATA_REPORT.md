@@ -76,6 +76,136 @@ curl -X POST http://localhost:5101/api/auth/login \
 
 ---
 
+## Equipment Systems
+
+| ID | Name | Description | Line | State |
+|----|------|-------------|------|-------|
+| `aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa` | Hydraulic Press #1 | Main hydraulic press for chassis forming | Line A | Operational |
+| `bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb` | Conveyor Belt #A1 | Main assembly line conveyor | Line A | Operational |
+| `cccccccc-cccc-cccc-cccc-cccccccccccc` | Welding Robot #R1 | 6-axis welding robot for frame assembly | Line A | Operational |
+| `dddddddd-dddd-dddd-dddd-dddddddddddd` | Shrink Wrapper #W1 | Automatic shrink wrapping machine | Line B | Operational |
+| `eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee` | Label Applicator #L1 | High-speed label applicator | Line B | Operational |
+
+---
+
+## Sensors
+
+| ID | Equipment | Type |
+|----|-----------|------|
+| `11111111-1111-1111-1111-111111111111` | Hydraulic Press #1 | Pressure |
+| `22222222-2222-2222-2222-222222222222` | Hydraulic Press #1 | Temperature |
+| `33333333-3333-3333-3333-333333333333` | Hydraulic Press #1 | Vibration |
+| `44444444-4444-4444-4444-444444444444` | Conveyor Belt #A1 | Pressure |
+| `55555555-5555-5555-5555-555555555555` | Conveyor Belt #A1 | Temperature |
+| `66666666-6666-6666-6666-666666666666` | Welding Robot #R1 | Temperature |
+| `77777777-7777-7777-7777-777777777777` | Welding Robot #R1 | Vibration |
+| `88888888-8888-8888-8888-888888888888` | Shrink Wrapper #W1 | Pressure |
+| `99999999-9999-9999-9999-999999999999` | Shrink Wrapper #W1 | Temperature |
+| `aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee` | Label Applicator #L1 | Pressure |
+| `bbbbbbbb-cccc-dddd-eeee-ffffffffffff` | Label Applicator #L1 | Vibration |
+
+---
+
+## Maintenance Tasks
+
+| ID | Description | Equipment | Type | Criticality | Creator |
+|----|-------------|-----------|------|-------------|---------|
+| `11111111-2222-3333-4444-555555555555` | Check hydraulic pressure levels | Hydraulic Press #1 | Preventive | High | technician |
+| `22222222-3333-4444-5555-666666666666` | Inspect hydraulic fluid temperature | Hydraulic Press #1 | Preventive | Medium | technician |
+| `33333333-4444-5555-6666-777777777777` | Vibration analysis on main cylinder | Hydraulic Press #1 | Predictive | High | supporttech |
+| `44444444-5555-6666-7777-888888888888` | Check belt tension and alignment | Conveyor Belt #A1 | Preventive | Medium | technician |
+| `55555555-6666-7777-8888-999999999999` | Monitor motor bearing temperature | Conveyor Belt #A1 | Preventive | Medium | technician |
+| `66666666-7777-8888-9999-aaaaaaaaaaaa` | Check servo motor temperatures | Welding Robot #R1 | Preventive | High | supporttech |
+| `77777777-8888-9999-aaaa-bbbbbbbbbbbb` | Vibration analysis on robot joints | Welding Robot #R1 | Predictive | Medium | supporttech |
+| `88888888-9999-aaaa-bbbb-cccccccccccc` | Check sealing bar pressure | Shrink Wrapper #W1 | Preventive | High | technician |
+| `99999999-aaaa-bbbb-cccc-dddddddddddd` | Monitor heating element temperature | Shrink Wrapper #W1 | Preventive | Medium | technician |
+| `aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee` | Verify label application pressure | Label Applicator #L1 | Preventive | Medium | technician |
+| `bbbbbbbb-cccc-dddd-eeee-ffffffffffff` | Vibration check on feed rollers | Label Applicator #L1 | Predictive | Medium | supporttech |
+
+---
+
+## Maintenance Plans
+
+| ID | Line | Creator | Date | Status | Criteria Met |
+|----|------|---------|------|--------|--------------|
+| `11111111-1111-2222-3333-444444444444` | Line A | technician | 2026-06-01 | Generated | ✅ |
+| `22222222-2222-3333-4444-555555555555` | Line A | supporttech | 2026-06-15 | Validated | ✅ |
+| `33333333-3333-4444-5555-666666666666` | Line B | technician | 2026-06-10 | Generated | ✅ |
+
+---
+
+## Plan Parameters
+
+| ID | Plan | Preventive | Corrective | Predictive | Total Tasks | Coverage |
+|----|------|------------|------------|------------|-------------|----------|
+| `aaaaaaaa-1111-2222-3333-444444444444` | Plan 1 | 60% | 20% | 20% | 5 | 80% |
+| `bbbbbbbb-2222-3333-4444-555555555555` | Plan 2 | 50% | 30% | 20% | 6 | 100% |
+| `cccccccc-3333-4444-5555-666666666666` | Plan 3 | 70% | 10% | 20% | 4 | 75% |
+
+---
+
+## Plan Tasks
+
+| Plan | Order | Task | Equipment |
+|------|-------|------|-----------|
+| Plan 1 | 1 | Check hydraulic pressure levels | Hydraulic Press #1 |
+| Plan 1 | 2 | Inspect hydraulic fluid temperature | Hydraulic Press #1 |
+| Plan 1 | 3 | Vibration analysis on main cylinder | Hydraulic Press #1 |
+| Plan 1 | 4 | Check belt tension and alignment | Conveyor Belt #A1 |
+| Plan 1 | 5 | Monitor motor bearing temperature | Conveyor Belt #A1 |
+| Plan 2 | 1 | Check hydraulic pressure levels | Hydraulic Press #1 |
+| Plan 2 | 2 | Inspect hydraulic fluid temperature | Hydraulic Press #1 |
+| Plan 2 | 3 | Vibration analysis on main cylinder | Hydraulic Press #1 |
+| Plan 2 | 4 | Check servo motor temperatures | Welding Robot #R1 |
+| Plan 2 | 5 | Vibration analysis on robot joints | Welding Robot #R1 |
+| Plan 2 | 6 | Check belt tension and alignment | Conveyor Belt #A1 |
+| Plan 3 | 1 | Check sealing bar pressure | Shrink Wrapper #W1 |
+| Plan 3 | 2 | Monitor heating element temperature | Shrink Wrapper #W1 |
+| Plan 3 | 3 | Verify label application pressure | Label Applicator #L1 |
+| Plan 3 | 4 | Vibration check on feed rollers | Label Applicator #L1 |
+
+---
+
+## Plan Validations
+
+| ID | Plan | Reviewer | Date | Result | Observations |
+|----|------|----------|------|--------|--------------|
+| `11111111-2222-aaaa-bbbb-cccccccccccc` | Plan 2 | plantmanager | 2026-06-16 | Approved | All criteria met. Plan approved for execution. |
+
+---
+
+## Plan Assignments
+
+| ID | Plan | Operator | Date |
+|----|------|----------|------|
+| `aaaaaaaa-1111-bbbb-cccc-dddddddddddd` | Plan 1 | operator | 2026-06-02 |
+| `bbbbbbbb-2222-cccc-dddd-eeeeeeeeeeee` | Plan 2 | operator | 2026-06-17 |
+| `cccccccc-3333-dddd-eeee-ffffffffffff` | Plan 3 | operator | 2026-06-11 |
+
+---
+
+## Task Executions
+
+| ID | Assignment | Task | Date | Completed | Observations |
+|----|------------|------|------|-----------|--------------|
+| `11111111-aaaa-bbbb-cccc-dddddddddddd` | Plan 1 | Check hydraulic pressure levels | 2026-06-03 | ✅ | Pressure within normal range (120 bar) |
+| `22222222-bbbb-cccc-dddd-eeeeeeeeeeee` | Plan 1 | Inspect hydraulic fluid temperature | 2026-06-03 | ✅ | Temperature normal (45°C) |
+| `33333333-cccc-dddd-eeee-ffffffffffff` | Plan 1 | Vibration analysis on main cylinder | 2026-06-03 | ❌ | Elevated vibration on cylinder 2 - needs reinspection |
+| `44444444-dddd-eeee-ffff-aaaaaaaaaaaa` | Plan 2 | Check hydraulic pressure levels | 2026-06-18 | ✅ | Pressure check passed |
+| `55555555-eeee-ffff-aaaa-bbbbbbbbbbbb` | Plan 2 | Inspect hydraulic fluid temperature | 2026-06-18 | ✅ | Temperature normal |
+| `66666666-ffff-aaaa-bbbb-cccccccccccc` | Plan 3 | Check sealing bar pressure | 2026-06-12 | ✅ | Sealing pressure optimal |
+
+---
+
+## Reinspection Requests
+
+| ID | Execution | Operator | Support Tech | Date | Status | Result |
+|----|-----------|----------|--------------|------|--------|--------|
+| `11111111-2222-aaaa-bbbb-cccccccccccc` | Vibration analysis (Plan 1) | operator | supporttech | 2026-06-04 | Completed | Vibration reduced after bearing lubrication. Cleared. |
+| `22222222-3333-bbbb-cccc-dddddddddddd` | Vibration analysis (Plan 1) | operator | technician | 2026-06-05 | Pending | — |
+
+---
+
 ## Database Relationships Created
 
 ### ✅ Seeded (Core Identity & Authorization)
@@ -84,19 +214,17 @@ curl -X POST http://localhost:5101/api/auth/login \
 - `TechnicianLine` (TechnicianId, LineId, Permission)
 - `OperatorLine` (OperatorId, LineId)
 
-### ❌ Not Seeded (Maintenance Domain — Empty Tables)
-| Table | Status |
-|-------|--------|
-| `equipment_systems` | Empty |
-| `sensors` | Empty |
-| `maintenance_tasks` | Empty |
-| `maintenance_plans` | Empty |
-| `plan_parameters` | Empty |
-| `plan_tasks` | Empty |
-| `plan_validations` | Empty |
-| `plan_assignments` | Empty |
-| `task_executions` | Empty |
-| `reinspection_requests` | Empty |
+### ✅ Seeded (Maintenance Domain)
+- `EquipmentSystem` (5 systems across 2 lines)
+- `Sensor` (11 sensors across 5 equipment systems)
+- `MaintenanceTask` (11 tasks with types, criticalities, creators)
+- `MaintenancePlan` (3 plans: 2 Generated, 1 Validated)
+- `PlanParameters` (proportions, totals, coverage per plan)
+- `PlanTask` (15 plan-task links with execution order)
+- `PlanValidation` (1 validation with approval)
+- `PlanAssignment` (3 assignments to operator)
+- `TaskExecution` (6 executions: 5 completed, 1 pending)
+- `ReinspectionRequest` (2 requests: 1 completed, 1 pending)
 
 ---
 
@@ -125,6 +253,48 @@ SELECT u.name AS operator, pl.name AS line
 FROM operator_lines ol
 JOIN users u ON u.id = ol.operator_id
 JOIN production_lines pl ON pl.id = ol.line_id;
+
+-- Check equipment systems
+SELECT es.id, es.name, es.description, es.operative_state, pl.name AS line
+FROM equipment_systems es
+JOIN production_lines pl ON pl.id = es.line_id;
+
+-- Check sensors
+SELECT s.id, s.type, es.name AS equipment
+FROM sensors s
+JOIN equipment_systems es ON es.id = s.equipment_id;
+
+-- Check maintenance tasks
+SELECT mt.id, mt.description, mt.type, mt.criticality, es.name AS equipment
+FROM maintenance_tasks mt
+JOIN equipment_systems es ON es.id = mt.system_id;
+
+-- Check maintenance plans
+SELECT mp.id, pl.name AS line, u.name AS creator, mp.status, mp.all_criteria_met
+FROM maintenance_plans mp
+JOIN production_lines pl ON pl.id = mp.line_id
+JOIN users u ON u.id = mp.technician_creator_id;
+
+-- Check plan tasks
+SELECT mp.id AS plan_id, pt.order, mt.description AS task, es.name AS equipment
+FROM plan_tasks pt
+JOIN maintenance_plans mp ON mp.id = pt.plan_id
+JOIN maintenance_tasks mt ON mt.id = pt.task_id
+JOIN equipment_systems es ON es.id = mt.system_id
+ORDER BY mp.id, pt.order;
+
+-- Check task executions
+SELECT te.id, te.date, te.completed, te.observations, mt.description AS task
+FROM task_executions te
+JOIN maintenance_tasks mt ON mt.id = te.task_id
+JOIN plan_assignments pa ON pa.id = te.assignment_id
+JOIN maintenance_plans mp ON mp.id = pa.plan_id;
+
+-- Check reinspection requests
+SELECT rr.id, rr.status, rr.manual_result, u.name AS operator, t.name AS tech
+FROM reinspection_requests rr
+JOIN users u ON u.id = rr.operator_id
+LEFT JOIN users t ON t.id = rr.support_technician_id;
 ```
 
 ---
@@ -135,30 +305,4 @@ JOIN production_lines pl ON pl.id = ol.line_id;
 2. **Idempotent** — Seeder checks `AnyAsync()` before inserting; safe to run multiple times
 3. **Navigation Properties** — Not populated in-memory after seeding; use `.Include()` when querying
 4. **Development Only** — Seeder only runs when `ASPNETCORE_ENVIRONMENT=Development`
-5. **Extensible** — Add maintenance domain seed data by extending `SeedAsync()` method
-
----
-
-## Extending Seed Data
-
-To add maintenance domain data (equipment, tasks, plans, etc.), extend `DatabaseSeeder.SeedAsync()`:
-
-```csharp
-// After SeedOperatorLinesAsync
-await SeedEquipmentAsync(context, ct);
-await SeedSensorsAsync(context, ct);
-await SeedMaintenanceTasksAsync(context, ct);
-await SeedMaintenancePlansAsync(context, ct);
-await SeedPlanParametersAsync(context, ct);
-await SeedPlanTasksAsync(context, ct);
-await SeedPlanValidationsAsync(context, ct);
-await SeedPlanAssignmentsAsync(context, ct);
-await SeedTaskExecutionsAsync(context, ct);
-await SeedReinspectionRequestsAsync(context, ct);
-```
-
-Each method should:
-1. Check `AnyAsync()` first
-2. Create entities with fixed GUIDs
-3. Set all required FKs
-4. Add to context
+5. **Extensible** — Add more seed data by extending `SeedAsync()` method
