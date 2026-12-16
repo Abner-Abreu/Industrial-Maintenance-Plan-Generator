@@ -1,4 +1,5 @@
-using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using IndustrialPlanGenerator.Services.Contracts.Lines;
 using IndustrialPlanGenerator.Services.Contracts.PlanAssig;
 using IndustrialPlanGenerator.Services.Contracts.PlanExec;
@@ -18,6 +19,12 @@ namespace IndustrialPlanGenerator.Web.Client.Services.LinePlansService;
 /// </summary>
 public sealed partial class LinePlansService(HttpClient http) : ILinePlansService
 {
+    // Reads enums whether the API sends them as text or as numbers.
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() }
+    };
+
     /// <inheritdoc />
     public async Task<ServiceResult<LinePlansView>> GetLinePlansAsync(
         Guid? lineId = null, CancellationToken ct = default)
@@ -98,8 +105,11 @@ public sealed partial class LinePlansService(HttpClient http) : ILinePlansServic
             var plan = planView.Plan;
 
             // Lookups are display-only: failures fall back to the shortened ids.
+            // The creator is only looked up when the API did not provide the name.
             var lineDetail = await FetchLineDetailAsync(plan.lineId, ct);
-            var userNames = await FetchUserNamesAsync([plan.techId], ct);
+            var userNames = string.IsNullOrWhiteSpace(plan.CreatorName)
+                ? await FetchUserNamesAsync([plan.techId], ct)
+                : new Dictionary<Guid, string>();
             var systemNames = GetSystemNames(lineDetail);
 
             var tasks = planView.PlanTasks
@@ -382,7 +392,15 @@ public sealed partial class LinePlansService(HttpClient http) : ILinePlansServic
             return (default, failure.ErrorMessage ?? "The request failed.");
         }
 
-        var data = await response.Content.ReadFromJsonAsync<T>(ct);
+        var json = await response.Content.ReadAsStringAsync(ct);
+
+        // An empty body is read as null so callers can decide what it means.
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return (default, null);
+        }
+
+        var data = JsonSerializer.Deserialize<T>(json, JsonOptions);
         return (data, null);
     }
 }

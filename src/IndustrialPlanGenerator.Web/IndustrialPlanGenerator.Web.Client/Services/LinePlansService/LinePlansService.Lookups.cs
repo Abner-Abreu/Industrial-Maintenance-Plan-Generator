@@ -1,4 +1,4 @@
-using System.Net.Http.Json;
+using System.Text.Json;
 using IndustrialPlanGenerator.Services.Contracts.Lines;
 using IndustrialPlanGenerator.Services.Contracts.Users;
 
@@ -97,7 +97,10 @@ public sealed partial class LinePlansService
                 return null;
             }
 
-            return await response.Content.ReadFromJsonAsync<T>(ct);
+            var json = await response.Content.ReadAsStringAsync(ct);
+            return string.IsNullOrWhiteSpace(json)
+                ? null
+                : JsonSerializer.Deserialize<T>(json, JsonOptions);
         }
         catch (OperationCanceledException)
         {
