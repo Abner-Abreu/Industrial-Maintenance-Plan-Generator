@@ -75,10 +75,10 @@ public class EquipmentStatusServiceTests
     // ======================= EST-1 =======================
 
     [Fact]
-    public async Task Get_ConCache_DevuelveElValorDeLaCacheSinEscribirla()
+    public async Task Get_ConCacheFresca_DevuelveElValorDeLaCacheSinEscribirla()
     {
         var sistema = HaySistema(estado: "Operational");
-        var fecha = Now.AddHours(-3);
+        var fecha = Now.AddSeconds(-10); // Dentro del umbral de 30s
         CacheTiene(sistema.Id, EquipmentStates.Faulty, fecha);
 
         var result = await _service.GetAsync(sistema.Id);
@@ -88,6 +88,24 @@ public class EquipmentStatusServiceTests
         Assert.Equal("Compresor", result.SystemName);
         _cache.Verify(c => c.UpsertAsync(It.IsAny<CachedStatus>(), It.IsAny<CancellationToken>()), Times.Never);
     }
+
+    [Fact]
+    public async Task Get_ConCacheVieja_SincronizaConPostgresYActualizaCache()
+    {
+        var sistema = HaySistema(estado: EquipmentStates.Operational);
+        var fecha = Now.AddMinutes(-5); // Fuera del umbral de 30s (stale)
+        CacheTiene(sistema.Id, EquipmentStates.Faulty, fecha);
+
+        var result = await _service.GetAsync(sistema.Id);
+
+        // Debe devolver el valor de PostgreSQL, no el de la caché vieja
+        Assert.Equal(EquipmentStates.Operational, result.Status);
+        Assert.Equal(Now, result.LastUpdated);
+        // Y debe haber escrito en la caché el valor fresco
+        _cache.Verify(c => c.UpsertAsync(
+            It.Is<CachedStatus>(s => s.EquipmentId == sistema.Id && s.OperatingStatus == EquipmentStates.Operational && s.LastUpdated == Now),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
 
     [Fact]
     public async Task Get_SinCache_DevuelvePostgresYRellenaLaCache()
