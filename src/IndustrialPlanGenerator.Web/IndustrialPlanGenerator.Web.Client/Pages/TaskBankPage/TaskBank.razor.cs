@@ -215,6 +215,37 @@ public partial class TaskBank : IDisposable
             }
             : "The server took too long to respond.";
 
+    // PDF export: the page button only opens the dialog; the export itself happens inside it.
+    // Titles of the VALUE columns only; the first column (Description) is the table's name column.
+    private static readonly string[] _exportTitles = ["Location", "Type", "Criticality"];
+
+    private bool _showExportDialog;
+    private string[][] _exportRows = [];
+
+    private void OpenExportDialog()
+    {
+        if (_tasks is null || _tasks.Count == 0)
+        {
+            return;
+        }
+
+        // Built once per opening from the tasks currently listed (filters applied).
+        // Row = [description, location, type, criticality], matching _exportTitles.
+        _exportRows = _tasks
+            .Select(task => new[]
+            {
+                task.description,
+                GetLocation(task.systemId),
+                task.type.ToString(),
+                task.criticality.ToString()
+            })
+            .ToArray();
+
+        _showExportDialog = true;
+    }
+
+    private void CloseExportDialog() => _showExportDialog = false;
+
     private void OpenCreateDialog()
     {
         _createError = null;
