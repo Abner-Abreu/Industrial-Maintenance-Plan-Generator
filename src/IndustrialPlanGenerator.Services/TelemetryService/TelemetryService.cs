@@ -74,6 +74,15 @@ public sealed class TelemetryService(
             }
         }
 
+        if (user.IsInRole("Operator"))
+        {
+            var op = await uow.Operators.GetWithShiftAndLinesAsync(userId);
+            if (op == null || !op.Lines.Select(l => l.LineId).Contains(parameters.lineId))
+            {
+                return (new TelemetryAggregatesInfoDto(0, 0, 0, 0), true);
+            }
+        }
+
         var bucket = GetTimeSpan(parameters.Granularity);
         
         var aggregates = await sensorReadingRepository.GetAggregateAsync(

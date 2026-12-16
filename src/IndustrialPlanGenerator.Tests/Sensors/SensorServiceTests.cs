@@ -24,7 +24,7 @@ public class SensorServiceTests
     {
         _uow.Setup(u => u.Equipments).Returns(_equipments.Object);
         Como(UserRole.Administrator);
-        _service = new SensorService(_uow.Object, _current.Object, _access.Object);
+        _service = new SensorService(_uow.Object, _access.Object);
     }
 
     private void Como(UserRole rol)
@@ -89,11 +89,22 @@ public class SensorServiceTests
     }
 
     [Fact]
-    public async Task List_Operario_Lanza403AunqueTengaAccesoALaLinea()
+    public async Task List_Operario_ConAccesoALaLinea_DevuelveSensores()
     {
         Como(UserRole.Operator);
         var sistema = HaySistema(conAcceso: true);
-
+    
+        var result = await _service.ListBySystemAsync(sistema.Id);
+    
+        Assert.NotNull(result);
+    }
+    
+    [Fact]
+    public async Task List_Operario_SinAccesoALaLinea_Lanza403()
+    {
+        Como(UserRole.Operator);
+        var sistema = HaySistema(conAcceso: false);
+    
         await Assert.ThrowsAsync<ForbiddenException>(() => _service.ListBySystemAsync(sistema.Id));
     }
 
