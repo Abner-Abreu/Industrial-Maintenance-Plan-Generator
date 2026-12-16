@@ -1,0 +1,101 @@
+/* Styles for the traceability history. Table behavior and appearance come
+   from the shared SortableTable component; buttons and design tokens from app.css. */
+
+.traceability {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+}
+
+.traceability-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.traceability-toolbar .action-button {
+    margin-left: auto;
+}
+
+.traceability-summary {
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+}
+
+.traceability-table {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+/* Keep the shared table inside the available panel height. Long comments wrap
+   at word boundaries and columns keep a readable minimum width; the table
+   scrolls horizontally when the panel is narrower than all columns. */
+.traceability-table ::deep .st-scroll {
+    width: 100%;
+    max-height: 100%;
+}
+
+.traceability-table ::deep .st-table th,
+.traceability-table ::deep .st-table td {
+    min-width: 9rem;
+    padding: 0.75rem 1rem;
+    white-space: normal;
+    overflow-wrap: break-word;
+    word-break: normal;
+}
+
+.traceability-table ::deep .st-table thead th {
+    white-space: nowrap;
+}
+
+.traceability-table ::deep .st-table .st-rowhead {
+    min-width: 12rem;
+}
+
+.traceability-table ::deep .st-table .st-sort {
+    padding: 0.75rem 1rem;
+}
+
+.loading-state,
+.empty-state,
+.error-state {
+    padding: 0.75rem 0;
+    text-align: center;
+    color: var(--color-text-muted);
+}
+
+.error-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--color-danger);
+}
+
+.loading-state p,
+.empty-state p,
+.error-state p {
+    margin: 0;
+}
+
+.export-error {
+    margin: 0.5rem 0 0;
+    font-size: 0.875rem;
+    color: var(--color-danger);
+}
+
+@media (max-width: 768px) {
+    .traceability-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .traceability-toolbar .action-button {
+        margin-left: 0;
+    }
+}
