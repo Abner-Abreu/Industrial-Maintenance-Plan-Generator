@@ -29,8 +29,8 @@ public sealed record ExecTaskDto(Guid id, string description, Criticality critic
 /// <param name="taskId"> task's id</param>
 /// <param name="compliance"> compliance boolean</param>
 /// <param name="comments"> observations of the execution</param>
-public sealed record PlanExecutionsDto(Guid id, ExecTaskDto task, bool compliance, string? comments);
-
+/// <param name="date"> date when the task was executed</param>
+public sealed record PlanExecutionsDto(Guid id, ExecTaskDto task, bool compliance, string? comments, DateOnly date);
 /// <summary>
 /// Save assignations and the progress of this
 /// </summary>
