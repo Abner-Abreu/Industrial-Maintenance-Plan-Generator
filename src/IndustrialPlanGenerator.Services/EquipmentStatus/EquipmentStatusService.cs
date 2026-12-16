@@ -24,6 +24,11 @@ public sealed class EquipmentStatusService(
     TimeProvider time,
     ILogger<EquipmentStatusService> logger) : IEquipmentStatusService
 {
+    /// <summary>
+    /// Tiempo máximo de validez de la caché antes de considerar que está desactualizada
+    /// y requerir sincronización con PostgreSQL. Configurable según necesidades de RNF-03.
+    /// </summary>
+    private static readonly TimeSpan CacheStalenessThreshold = TimeSpan.FromSeconds(30);
     // ======================= EST-1 =======================
 
     public async Task<EquipmentStatusDto> GetAsync(Guid systemId, CancellationToken ct = default)
@@ -96,15 +101,30 @@ public sealed class EquipmentStatusService(
         EquipmentSystem system, CacheAvailability availability, CancellationToken ct)
     {
         var cached = await TryGetCachedAsync(system.Id, availability, ct);
-        if (cached is not null && EquipmentStates.All.Contains(cached.OperatingStatus))
-            return ToDto(system, cached.OperatingStatus, cached.LastUpdated);
-
-        // Sin caché válida: se responde con lo que dice PostgreSQL y se intenta rellenar la caché.
-        // PostgreSQL no guarda la fecha del último cambio, así que se usa la de ahora.
         var now = time.GetUtcNow().UtcDateTime;
-        await TryUpsertAsync(system.Id, system.OperativeState, now, availability, ct);
-        return ToDto(system, system.OperativeState, now);
+
+        // Verificar si la caché es válida y no está desactualizada (staleness check)
+        if (cached is not null 
+            && EquipmentStates.All.Contains(cached.OperatingStatus)
+            && !IsStale(cached.LastUpdated, now))
+        {
+            // Caché fresca: devolver valor cacheado sin tocar PostgreSQL
+            return ToDto(system, cached.OperatingStatus, cached.LastUpdated);
+        }
+
+        // Caché inexistente, inválida o desactualizada: sincronizar con PostgreSQL
+        var currentStatus = system.OperativeState;
+        await TryUpsertAsync(system.Id, currentStatus, now, availability, ct);
+        return ToDto(system, currentStatus, now);
     }
+
+    /// <summary>
+    /// Determina si una entrada de caché ha superado el umbral de frescura.
+    /// </summary>
+    private static bool IsStale(DateTime lastUpdated, DateTime now)
+    {
+        return (now - lastUpdated) > CacheStalenessThreshold;
+    }
 
     private async Task<CachedStatus?> TryGetCachedAsync(
         Guid systemId, CacheAvailability availability, CancellationToken ct)
