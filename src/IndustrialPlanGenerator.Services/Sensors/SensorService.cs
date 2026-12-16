@@ -12,21 +12,16 @@ namespace IndustrialPlanGenerator.Services.Sensors;
 /// <inheritdoc cref="ISensorService"/>
 public sealed class SensorService(
     IUnitOfWork uow,
-    ICurrentUser currentUser,
     ILineAccessPolicy lineAccess) : ISensorService
 {
     // ======================= SEN-1 =======================
 
     public async Task<IReadOnlyList<SensorDto>> ListBySystemAsync(Guid systemId, CancellationToken ct = default)
     {
-        // Los operarios no consultan sensores (SEN-1: administrador, jefe de planta y técnico).
-        if (currentUser.Role == UserRole.Operator)
-            throw new ForbiddenException();
-
         var system = await uow.Equipments.GetByIdAsync(systemId, ct)
             ?? throw new EntityNotFoundException(typeof(EquipmentSystem), systemId);
 
-        // El técnico solo ve los sistemas de sus líneas; administrador y jefe de planta, todos.
+        // El técnico y el operario solo ve los sistemas de sus líneas; administrador y jefe de planta, todos.
         if (!await lineAccess.CanViewAsync(system.LineId, ct))
             throw new ForbiddenException();
 
