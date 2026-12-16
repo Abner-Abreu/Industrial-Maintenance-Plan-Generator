@@ -37,14 +37,6 @@ public sealed record ReinspectionDto(Guid id, ReinspectionExecDto exec, Guid? te
 // Reinspection-2
 
 /// <summary>
-/// Save the user info
-/// </summary>
-/// <param name="isTech"> If user is a tech is True</param>
-/// <param name="isOperator"> If user is an operator is True</param></param>
-/// <param name="userId"> user Id</param>
-public sealed record ReinspectionUserInfo(bool isTech, bool isOperator, Guid userId);
-
-/// <summary>
 /// Filter to reinspections
 /// </summary>
 /// <param name="Status"> Reinspection's status (Pending, InProgress, Completed)</param>
