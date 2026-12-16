@@ -73,7 +73,7 @@ public sealed class ReinspectionService(
         }
         else if (currentUser.Role == UserRole.Technician)
         {
-            var technician = await uow.Technicians.GetByIdAsync(currentUser.Id);
+            var technician = await uow.Technicians.GetWithLineAsync(currentUser.Id);
             if (technician == null) return new List<ReinspectionDto>();
             
             return filteredReinsp
