@@ -1,0 +1,194 @@
+@inject ILinePlansService LinePlansService
+
+@* PlanList (issue #44) — left panel of the Line Plans & Traceability page.
+   Shows the production line selector and the maintenance plans generated for
+   that line (RF-11, RF-17): creator, creation date, generation parameters and
+   status. Selecting a plan notifies the parent page so it can load the detail
+   and the traceability chain. *@
+
+<div class="plan-list-container">
+    @if (_lines.Count > 0)
+    {
+        <div class="line-filter">
+            <label class="form-label" for="line-filter">Production line</label>
+            <select id="line-filter"
+                    class="form-control"
+                    value="@_selectedLineId"
+                    @onchange="OnLineChangedAsync"
+                    disabled="@_isLoading">
+                @foreach (var line in _lines)
+                {
+                    <option value="@line.Id">@line.Name</option>
+                }
+            </select>
+        </div>
+    }
+
+    @if (_isLoading)
+    {
+        <div class="loading-state" role="status">
+            <p>Loading plans...</p>
+        </div>
+    }
+    else if (_errorMessage is not null)
+    {
+        <div class="error-state" role="alert">
+            <p>@_errorMessage</p>
+            <button type="button" class="action-button secondary" @onclick="RetryAsync">
+                Retry
+            </button>
+        </div>
+    }
+    else if (_lines.Count == 0)
+    {
+        <div class="empty-state">
+            <p>No production lines available.</p>
+        </div>
+    }
+    else if (_plans is null || _plans.Count == 0)
+    {
+        <div class="empty-state">
+            <p>No maintenance plans for this line.</p>
+        </div>
+    }
+    else
+    {
+        <ul class="plan-list">
+            @foreach (var plan in _plans)
+            {
+                <li @key="plan.Id">
+                    <button type="button"
+                            class="list-item plan-item @(plan.Id == _selectedPlanId ? "selected" : null)"
+                            aria-current="@(plan.Id == _selectedPlanId ? "true" : null)"
+                            @onclick="() => SelectPlanAsync(plan.Id)">
+                        <span class="list-item-content">
+                            <span class="list-item-title">@plan.CreationDate.ToString("yyyy-MM-dd")</span>
+                            <span class="list-item-subtitle">@plan.CreatorName</span>
+                            <span class="plan-parameters">@FormatParameters(plan.Parameters)</span>
+                        </span>
+                        <span class="list-item-meta plan-meta">
+                            <span>@plan.Status</span>
+                            @if (!plan.AllCriteriaMet)
+                            {
+                                <span class="criteria-warning">Criteria not met</span>
+                            }
+                        </span>
+                    </button>
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<LineSummaryDto> _lines = [];
+    private IReadOnlyList<PlanListItem>? _plans;
+    private Guid? _selectedLineId;
+    private Guid? _selectedPlanId;
+    private bool _isLoading = true;
+    private string? _errorMessage;
+    private int _loadVersion;
+
+    /// <summary>
+    /// Notifies the parent page which plan was selected; null means the
+    /// selection was cleared after changing the production line.
+    /// </summary>
+    [Parameter]
+    public EventCallback<Guid?> OnPlanSelected { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadPlansAsync(lineId: null);
+    }
+
+    private async Task LoadPlansAsync(Guid? lineId)
+    {
+        // Ignore responses from requests superseded by a newer line selection.
+        var version = ++_loadVersion;
+        _isLoading = true;
+        _errorMessage = null;
+
+        var result = await LinePlansService.GetLinePlansAsync(lineId);
+
+        if (version != _loadVersion)
+        {
+            return;
+        }
+
+        if (result.IsSuccess && result.Data is not null)
+        {
+            _lines = result.Data.Lines;
+            _selectedLineId = result.Data.SelectedLineId;
+            _plans = result.Data.Plans;
+
+            // A plan from another line cannot stay selected after a reload.
+            if (_selectedPlanId is { } selectedId &&
+                _plans.All(plan => plan.Id != selectedId))
+            {
+                await ClearSelectionAsync();
+            }
+        }
+        else
+        {
+            _plans = null;
+            _errorMessage = result.ErrorMessage ?? "Failed to load plans.";
+        }
+
+        _isLoading = false;
+    }
+
+    private async Task OnLineChangedAsync(ChangeEventArgs e)
+    {
+        if (!Guid.TryParse(e.Value?.ToString(), out var lineId) ||
+            lineId == _selectedLineId)
+        {
+            return;
+        }
+
+        _selectedLineId = lineId;
+        await ClearSelectionAsync();
+        await LoadPlansAsync(lineId);
+    }
+
+    private async Task RetryAsync()
+    {
+        await LoadPlansAsync(_selectedLineId);
+    }
+
+    private async Task SelectPlanAsync(Guid planId)
+    {
+        _selectedPlanId = planId;
+        await OnPlanSelected.InvokeAsync(planId);
+    }
+
+    private async Task ClearSelectionAsync()
+    {
+        if (_selectedPlanId is null)
+        {
+            return;
+        }
+
+        _selectedPlanId = null;
+        await OnPlanSelected.InvokeAsync(null);
+    }
+
+    /// <summary>
+    /// Summarizes the generation parameters for the list. Plans without stored
+    /// parameters show a placeholder instead of empty values.
+    /// </summary>
+    private static string FormatParameters(PlanParametersDto? parameters)
+    {
+        if (parameters is null)
+        {
+            return "Parameters not available";
+        }
+
+        var taskLabel = parameters.TotalTasks == 1 ? "task" : "tasks";
+
+        return $"{parameters.TotalTasks} {taskLabel} · " +
+               $"Preventive {parameters.PreventiveProportion:P0} · " +
+               $"Corrective {parameters.CorrectiveProportion:P0} · " +
+               $"Predictive {parameters.PredictiveProportion:P0} · " +
+               $"Coverage {parameters.SystemCoverage:P0}";
+    }
+}
