@@ -1,0 +1,91 @@
+@using IndustrialPlanGenerator.Web.Client.Services.MyPlansService.Models
+
+@* Inline form used by the operator to record the execution of a task. *@
+<form class="execution-form" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+    <h4 class="execution-title">Record execution</h4>
+
+    <div class="form-field">
+        <label for="execution-task">Task</label>
+        <select id="execution-task"
+                class="form-control"
+                disabled="@IsSaving"
+                @bind="_taskId">
+            @foreach (var task in Tasks)
+            {
+                <option value="@task.Id">@task.Order. @task.Description</option>
+            }
+        </select>
+    </div>
+
+    <label class="form-check">
+        <input type="checkbox" @bind="_completed" disabled="@IsSaving" />
+        Task completed
+    </label>
+
+    <div class="form-field">
+        <label for="execution-observations">Observations</label>
+        <textarea id="execution-observations"
+                  class="form-control"
+                  placeholder="Optional observations"
+                  disabled="@IsSaving"
+                  @bind="_observations"></textarea>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Error))
+    {
+        <p class="form-error" role="alert">@Error</p>
+    }
+
+    <div class="form-actions">
+        <button type="submit" class="action-button" disabled="@IsSaving">
+            @(IsSaving ? "Saving…" : "Save")
+        </button>
+        <button type="button" class="action-button secondary" disabled="@IsSaving" @onclick="Cancel">
+            Cancel
+        </button>
+    </div>
+</form>
+
+@code {
+    /// <summary>Tasks that can still be recorded (pending or not completed).</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<MyPlanTaskItem> Tasks { get; set; } = [];
+
+    /// <summary>Disables the form controls while the request is in progress.</summary>
+    [Parameter]
+    public bool IsSaving { get; set; }
+
+    /// <summary>Error message returned by the service, if any.</summary>
+    [Parameter]
+    public string? Error { get; set; }
+
+    /// <summary>Raised with the values entered by the operator.</summary>
+    [Parameter]
+    public EventCallback<ExecutionInput> OnSave { get; set; }
+
+    /// <summary>Raised when the operator closes the form without saving.</summary>
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    private string _taskId = string.Empty;
+    private bool _completed = true;
+    private string _observations = string.Empty;
+
+    /// <summary>Values captured by the execution form.</summary>
+    public sealed record ExecutionInput(Guid TaskId, bool Completed, string Observations);
+
+    protected override void OnInitialized()
+        => _taskId = Tasks.FirstOrDefault()?.Id.ToString() ?? string.Empty;
+
+    private Task SubmitAsync()
+    {
+        if (!Guid.TryParse(_taskId, out var taskId))
+        {
+            return Task.CompletedTask;
+        }
+
+        return OnSave.InvokeAsync(new ExecutionInput(taskId, _completed, _observations.Trim()));
+    }
+
+    private Task Cancel() => OnCancel.InvokeAsync();
+}

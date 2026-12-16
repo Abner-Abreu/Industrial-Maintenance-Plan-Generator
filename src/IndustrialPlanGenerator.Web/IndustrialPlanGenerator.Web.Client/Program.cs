@@ -3,6 +3,7 @@ using IndustrialPlanGenerator.Web.Client.Services;
 using IndustrialPlanGenerator.Web.Client.Services.CatalogsService;
 using IndustrialPlanGenerator.Web.Client.Services.EquipmentMonitoringService;
 using IndustrialPlanGenerator.Web.Client.Services.LinesManagementService;
+using IndustrialPlanGenerator.Web.Client.Services.MyPlansService;
 using IndustrialPlanGenerator.Web.Client.Services.PlanReviewService;
 using IndustrialPlanGenerator.Web.Client.Services.PlanGeneratorService;
 using IndustrialPlanGenerator.Web.Client.Services.PlanAssignationsService;
@@ -46,6 +47,9 @@ builder.Services.AddScoped<IEquipmentMonitoringService, EquipmentMonitoringServi
 
 builder.Services.AddScoped<IAssignationsService, AssignationsService>();
 // builder.Services.AddScoped<IAssignationsService, FakeAssignationsService>();
+
+builder.Services.AddScoped<IMyPlansService, MyPlansService>();
+//builder.Services.AddScoped<IMyPlansService, MockMyPlansService>();
 
 builder.Services.AddScoped<AuthService>();
 

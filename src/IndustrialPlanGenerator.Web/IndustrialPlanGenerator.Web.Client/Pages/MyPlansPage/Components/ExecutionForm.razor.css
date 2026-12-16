@@ -1,0 +1,75 @@
+/* Inline execution form. Shared colors, typography, form controls and action
+   buttons come from app.css; this file only lays out the form. */
+
+.execution-form {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+    background-color: color-mix(in srgb, var(--color-accent) 3%, var(--color-surface));
+}
+
+.execution-title {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.form-field label,
+.form-check {
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+.execution-form .form-control {
+    box-sizing: border-box;
+    width: 100%;
+}
+
+.execution-form textarea.form-control {
+    min-height: 5rem;
+    resize: vertical;
+}
+
+.form-check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    cursor: pointer;
+}
+
+.form-check input {
+    flex: 0 0 auto;
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
+    accent-color: var(--color-accent);
+    cursor: pointer;
+}
+
+.form-error {
+    margin: 0;
+    color: var(--color-danger);
+    font-size: 0.875rem;
+}
+
+.form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+}
+
+@media (max-width: 575.98px) {
+    .form-actions .action-button {
+        flex: 1 1 auto;
+    }
+}
