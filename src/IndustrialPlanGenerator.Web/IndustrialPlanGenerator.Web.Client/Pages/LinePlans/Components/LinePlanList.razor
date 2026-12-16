@@ -1,6 +1,6 @@
 @inject ILinePlansService LinePlansService
 
-@* PlanList (issue #44) — left panel of the Line Plans & Traceability page.
+@* LinePlanList (issue #44) — left panel of the Line Plans & Traceability page.
    Shows the production line selector and the maintenance plans generated for
    that line (RF-11, RF-17): creator, creation date, generation parameters and
    status. Selecting a plan notifies the parent page so it can load the detail
@@ -64,7 +64,12 @@
                         <span class="list-item-content">
                             <span class="list-item-title">@plan.CreationDate.ToString("yyyy-MM-dd")</span>
                             <span class="list-item-subtitle">@plan.CreatorName</span>
-                            <span class="plan-parameters">@FormatParameters(plan.Parameters)</span>
+                            <span class="plan-parameters">
+                                @foreach (var parameter in FormatParameters(plan.Parameters))
+                                {
+                                    <span class="plan-parameter">@parameter</span>
+                                }
+                            </span>
                         </span>
                         <span class="list-item-meta plan-meta">
                             <span>@plan.Status</span>
@@ -173,22 +178,26 @@
     }
 
     /// <summary>
-    /// Summarizes the generation parameters for the list. Plans without stored
+    /// Splits the generation parameters into display segments so each label and
+    /// value stay together when the list column wraps. Plans without stored
     /// parameters show a placeholder instead of empty values.
     /// </summary>
-    private static string FormatParameters(PlanParametersDto? parameters)
+    private static string[] FormatParameters(PlanParametersDto? parameters)
     {
         if (parameters is null)
         {
-            return "Parameters not available";
+            return ["Parameters not available"];
         }
 
         var taskLabel = parameters.TotalTasks == 1 ? "task" : "tasks";
 
-        return $"{parameters.TotalTasks} {taskLabel} · " +
-               $"Preventive {parameters.PreventiveProportion:P0} · " +
-               $"Corrective {parameters.CorrectiveProportion:P0} · " +
-               $"Predictive {parameters.PredictiveProportion:P0} · " +
-               $"Coverage {parameters.SystemCoverage:P0}";
+        return
+        [
+            $"{parameters.TotalTasks} {taskLabel}",
+            $"Preventive {parameters.PreventiveProportion:P0}",
+            $"Corrective {parameters.CorrectiveProportion:P0}",
+            $"Predictive {parameters.PredictiveProportion:P0}",
+            $"Coverage {parameters.SystemCoverage:P0}"
+        ];
     }
 }
