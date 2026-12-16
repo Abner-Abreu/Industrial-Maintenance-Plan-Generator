@@ -121,7 +121,7 @@ public sealed class MyPlansService(HttpClient http) : IMyPlansService
             }
 
             return ServiceResult<TaskExecutionItem>.Success(
-                new TaskExecutionItem(created.id, null, created.compliance, created.comments));
+                new TaskExecutionItem(created.id, created.date, created.compliance, created.comments));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -203,7 +203,7 @@ public sealed class MyPlansService(HttpClient http) : IMyPlansService
         var records = executions
             .OrderByDescending(execution => execution.id)
             .Select(execution => new TaskExecutionItem(
-                execution.id, null, execution.compliance, execution.comments))
+                execution.id, execution.date, execution.compliance, execution.comments))
             .ToList();
 
         return new MyPlanTaskItem(

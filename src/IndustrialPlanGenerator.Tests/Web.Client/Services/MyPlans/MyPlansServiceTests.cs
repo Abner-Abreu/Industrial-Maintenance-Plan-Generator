@@ -212,7 +212,7 @@ public sealed class MyPlansServiceTests
         Assert.Equal(TaskExecutionState.Completed, completed.State);
         Assert.Equal([ExecutionIdNew, ExecutionIdOld], completed.Executions.Select(e => e.Id));
         Assert.Equal("Oil topped up.", completed.Executions[0].Observations);
-        Assert.Null(completed.Executions[0].Date);
+        Assert.Equal(new DateOnly(2026, 1, 10), completed.Executions[0].Date);
 
         Assert.Equal(TaskExecutionState.NotCompleted, plan.Tasks[1].State);
         Assert.Equal(TaskExecutionState.Pending, plan.Tasks[2].State);
@@ -339,7 +339,7 @@ public sealed class MyPlansServiceTests
         Assert.True(result.IsSuccess);
         var execution = result.Data!;
         Assert.Equal(ExecutionIdNew, execution.Id);
-        Assert.Null(execution.Date);
+        Assert.Equal(new DateOnly(2026, 1, 12), execution.Date);
         Assert.True(execution.Completed);
         Assert.Equal("Oil changed.", execution.Observations);
 

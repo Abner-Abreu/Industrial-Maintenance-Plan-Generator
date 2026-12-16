@@ -60,7 +60,7 @@ public sealed record MyPlanTaskItem(
 /// Execution recorded for a plan task.
 /// </summary>
 /// <param name="Id">Execution identifier.</param>
-/// <param name="Date">Execution date. Null until the API returns it.</param>
+/// <param name="Date">Execution date reported by the API.</param>
 /// <param name="Completed">Whether the task was reported as completed.</param>
 /// <param name="Observations">Observations written by the operator.</param>
 public sealed record TaskExecutionItem(Guid Id, DateOnly? Date, bool Completed, string? Observations);
