@@ -27,7 +27,7 @@ public static class TelemetryEndpoints
         .WithSummary("Obtener agregados de los sensores.")
         .Produces<TelemetryAggregatesInfoDto>(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status401Unauthorized)
-        .RequireAuthorization(policy => policy.RequireRole(Policies.Technician, Policies.Administrator, Policies.PlantManager));
+        .RequireAuthorization(policy => policy.RequireRole(Policies.Technician, Policies.Administrator, Policies.PlantManager, Policies.Operator));
 
         return app;
     }

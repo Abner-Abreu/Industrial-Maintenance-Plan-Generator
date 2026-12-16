@@ -2,9 +2,13 @@ using Blazored.LocalStorage;
 using IndustrialPlanGenerator.Web.Client.Services;
 using IndustrialPlanGenerator.Web.Client.Services.CatalogsService;
 using IndustrialPlanGenerator.Web.Client.Services.EquipmentMonitoringService;
+using IndustrialPlanGenerator.Web.Client.Services.LinePlansService;
 using IndustrialPlanGenerator.Web.Client.Services.LinesManagementService;
+using IndustrialPlanGenerator.Web.Client.Services.MyPlansService;
 using IndustrialPlanGenerator.Web.Client.Services.PlanReviewService;
+using IndustrialPlanGenerator.Web.Client.Services.PlanGeneratorService;
 using IndustrialPlanGenerator.Web.Client.Services.PlanAssignationsService;
+using IndustrialPlanGenerator.Web.Client.Services.ReInspectionsService;
 using IndustrialPlanGenerator.Web.Client.Services.TaskBankService;
 using IndustrialPlanGenerator.Web.Client.Services.UserAdminService;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -45,10 +49,23 @@ builder.Services.AddScoped<IEquipmentMonitoringService, EquipmentMonitoringServi
 builder.Services.AddScoped<IAssignationsService, AssignationsService>();
 // builder.Services.AddScoped<IAssignationsService, FakeAssignationsService>();
 
+builder.Services.AddScoped<IMyPlansService, MyPlansService>();
+//builder.Services.AddScoped<IMyPlansService, MockMyPlansService>();
+
 builder.Services.AddScoped<AuthService>();
 
 builder.Services.AddScoped<IUserAdminService, UserAdminService>();
+
 builder.Services.AddScoped<IPlanReviewService, PlanReviewService>();
 //builder.Services.AddScoped<IPlanReviewService, MockPlanReviewService>();
+
+builder.Services.AddScoped<IPlanGeneratorService, PlanGeneratorService>();
+//builder.Services.AddScoped<IPlanGeneratorService, MockPlanGeneratorService>();
+
+builder.Services.AddScoped<IReInspectionsService, ReInspectionsService>();
+// builder.Services.AddScoped<IReInspectionsService, MockReInspectionsService>();
+
+builder.Services.AddScoped<ILinePlansService, LinePlansService>();
+// builder.Services.AddScoped<ILinePlansService, MockLinePlansService>();
 
 await builder.Build().RunAsync();

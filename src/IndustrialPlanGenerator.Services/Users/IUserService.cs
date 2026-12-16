@@ -92,4 +92,15 @@ public interface IUserService
     /// <exception cref="Domain.Exceptions.EntityNotFoundException">The line does not exist (HTTP 404).</exception>
     Task<IReadOnlyList<LineTechnicianDto>> ListLineTechniciansAsync(
         Guid lineId, string? permission, CancellationToken ct = default);
+    
+    /// <summary>
+    /// Lists the operators assigned to a line, for example to filter reinspections by operator.
+    /// Administrator and plant manager, on any line; technician, on their own lines.
+    /// </summary>
+    /// <param name="lineId">Line ID.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <exception cref="Exceptions.ForbiddenException">The user does not have access to that line (HTTP 403).</exception>
+    /// <exception cref="Domain.Exceptions.EntityNotFoundException">The line does not exist (HTTP 404).</exception>
+    Task<IReadOnlyList<LineOperatorDto>> ListLineOperatorsAsync(Guid lineId, CancellationToken ct = default);
+    
 }

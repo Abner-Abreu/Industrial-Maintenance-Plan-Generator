@@ -67,8 +67,17 @@ public sealed class TelemetryService(
         
         if (isTech)
         {
-            var technician = await uow.Technicians.GetByIdAsync(userId);
+            var technician = await uow.Technicians.GetWithLineAsync(userId);
             if (technician == null || !technician.Lines.Select(l => l.LineId).Contains(parameters.lineId))
+            {
+                return (new TelemetryAggregatesInfoDto(0, 0, 0, 0), true);
+            }
+        }
+
+        if (user.IsInRole("Operator"))
+        {
+            var op = await uow.Operators.GetWithShiftAndLinesAsync(userId);
+            if (op == null || !op.Lines.Select(l => l.LineId).Contains(parameters.lineId))
             {
                 return (new TelemetryAggregatesInfoDto(0, 0, 0, 0), true);
             }

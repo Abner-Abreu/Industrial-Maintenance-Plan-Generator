@@ -3,7 +3,15 @@
 
 <PageTitle>Task bank</PageTitle>
 
-<h2 class="page-title">Task bank</h2>
+<div class="task-bank-header">
+    <h2 class="page-title">Task bank</h2>
+    @* Only opens the popup; the actual PDF export happens inside it. *@
+    <button type="button" class="action-button"
+            disabled="@(_tasks is null || _tasks.Count == 0)"
+            @onclick="OpenExportDialog">
+        Export to PDF
+    </button>
+</div>
 
 <section class="split-panel task-panel">
     <div class="task-filters">
@@ -129,6 +137,13 @@
                       ErrorMessage="@_createError"
                       OnAccept="CreateTaskAsync"
                       OnCancel="CloseCreateDialog" />
+}
+
+@if (_showExportDialog)
+{
+    <TaskBankExport Rows="_exportRows"
+                    Titles="_exportTitles"
+                    OnClose="CloseExportDialog" />
 }
 
 @if (_confirmingMark)

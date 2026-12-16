@@ -13,7 +13,7 @@ public sealed class AssignationService(
     public async Task<(AssignationDto? assignation, bool isNotValid, bool notBelongLine, bool IsDouble, bool NotFound)> CreateAssig(AssignationCreateDto assig)
     {
         var plan = await uow.Plans.GetByIdAsync(assig.PlanId);
-        var op = await uow.Operators.GetByIdAsync(assig.OperatorId);
+        var op = await uow.Operators.GetWithShiftAndLinesAsync(assig.OperatorId);
 
         if (plan == null || op == null)
         {
@@ -72,7 +72,7 @@ public sealed class AssignationService(
     {
         if (user.isTech)
         {
-            var technician = await uow.Technicians.GetByIdAsync(user.userId);
+            var technician = await uow.Technicians.GetWithLineAsync(user.userId);
             if (technician == null)
             {
                 return (new List<AssignationDto>(), true);

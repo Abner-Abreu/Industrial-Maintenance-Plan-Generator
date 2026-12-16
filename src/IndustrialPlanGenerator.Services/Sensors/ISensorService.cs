@@ -7,7 +7,7 @@ public interface ISensorService
 {
     /// <summary>Sensors of a system (SEN-1).</summary>
     /// <exception cref="Domain.Exceptions.EntityNotFoundException">The system does not exist (HTTP 404).</exception>
-    /// <exception cref="Exceptions.ForbiddenException">Technician without access to the system's line (HTTP 403).</exception>
+    /// <exception cref="Exceptions.ForbiddenException">Technician or operator without access to the system's line (HTTP 403).</exception>
     Task<IReadOnlyList<SensorDto>> ListBySystemAsync(Guid systemId, CancellationToken ct = default);
 
     /// <summary>Registers a sensor in a system (SEN-2).</summary>

@@ -28,7 +28,7 @@ public sealed class PlanExecutionService(
             foreach (var execution in taskExec)
             {
                 var taskDto = new ExecTaskDto(execution.MaintenanceTask.Id, execution.MaintenanceTask.Description, execution.MaintenanceTask.Criticality, execution.MaintenanceTask.SystemId);
-                executions.Add(new PlanExecutionsDto(execution.Id, taskDto, execution.Completed, execution.Observations));
+                executions.Add(new PlanExecutionsDto(execution.Id, taskDto, execution.Completed, execution.Observations, execution.Date));
             }
 
             progress.Add(new ExecProgressDto(assigDto, executions));
@@ -54,7 +54,7 @@ public sealed class PlanExecutionService(
         }
         else if (userInfo.isTech)
         {
-            var technician = await uow.Technicians.GetByIdAsync(userInfo.userId);
+            var technician = await uow.Technicians.GetWithLineAsync(userInfo.userId);
             if (technician == null || !technician.Lines.Select(l => l.LineId).Contains(assignment.MaintenancePlan.LineId))
             {
                 return (new List<PlanExecutionsDto>(), false, true);
@@ -66,9 +66,9 @@ public sealed class PlanExecutionService(
             execution.Id,
             new ExecTaskDto(execution.MaintenanceTask.Id, execution.MaintenanceTask.Description, execution.MaintenanceTask.Criticality, execution.MaintenanceTask.SystemId),
             execution.Completed,
-            execution.Observations
+            execution.Observations,
+            execution.Date
         )).ToList();
-
         return (executions, false, false);
     }
 
@@ -113,6 +113,6 @@ public sealed class PlanExecutionService(
         await uow.SaveChangesAsync();
 
         var taskDto = new ExecTaskDto(task.Id, task.Description, task.Criticality, task.SystemId);
-        return (new PlanExecutionsDto(execution.Id, taskDto, execution.Completed, execution.Observations), false, false, false);
+        return (new PlanExecutionsDto(execution.Id, taskDto, execution.Completed, execution.Observations, execution.Date), false, false, false);
     }
 }

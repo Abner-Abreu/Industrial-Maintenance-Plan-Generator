@@ -28,7 +28,7 @@ public sealed class ReinspectionService(
 
         if (data.techId is Guid techId)
         {
-            var technician = await uow.Technicians.GetByIdAsync(techId);
+            var technician = await uow.Technicians.GetWithLineAsync(techId);
             if (technician != null && technician.Lines.Where(l => l.LineId == task.EquipmentSystem.LineId).Any(l => l.Permission != TechnicianPermission.Validate))
             {
                 return (null, false, true, false);
@@ -69,7 +69,8 @@ public sealed class ReinspectionService(
                     r.SupportTechnicianId,
                     r.RequestDate,
                     r.Status,
-                    r.ManualResult)).ToList();
+                    r.ManualResult,
+                    r.ResultDate)).ToList();
         }
         else if (currentUser.Role == UserRole.Technician)
         {
@@ -84,7 +85,8 @@ public sealed class ReinspectionService(
                     r.SupportTechnicianId,
                     r.RequestDate,
                     r.Status,
-                    r.ManualResult)).ToList();
+                    r.ManualResult,
+                    r.ResultDate)).ToList();
         }
         else
         {
@@ -95,7 +97,8 @@ public sealed class ReinspectionService(
                     r.SupportTechnicianId,
                     r.RequestDate,
                     r.Status,
-                    r.ManualResult)).ToList();
+                    r.ManualResult,
+                    r.ResultDate)).ToList();
         }
     }
 
@@ -113,7 +116,8 @@ public sealed class ReinspectionService(
             reinspection.SupportTechnicianId,
             reinspection.RequestDate,
             reinspection.Status,
-            reinspection.ManualResult);
+            reinspection.ManualResult,
+            reinspection.ResultDate);
 
         if (currentUser.Role == UserRole.Operator)
         {

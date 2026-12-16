@@ -1,0 +1,63 @@
+/* Page-specific layout for My Plans. Shared split layout, panels, list items,
+   buttons and form controls come from app.css; this file only adapts the page. */
+
+.my-plans-list-panel,
+.my-plans-detail-panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+/* Stretch the panels to the layout height so they can scroll their own
+   content instead of growing the page. */
+.my-plans-layout {
+    align-items: stretch;
+}
+
+.my-plans-detail-panel {
+    gap: 1rem;
+}
+
+/*
+ * The app shell does not scroll on desktop, so the page gets the remaining
+ * viewport height and each panel scrolls internally. The 8rem covers the
+ * content padding, the page title and the layout margins.
+ * On mobile the page scrolls normally.
+ */
+@media (min-width: 768px) {
+    .my-plans-layout {
+        height: calc(100vh - 8rem);
+    }
+
+    .my-plans-list-panel,
+    .my-plans-detail-panel {
+        overflow-y: auto;
+    }
+}
+
+.my-plans-state {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+}
+
+.my-plans-message {
+    margin: 0;
+    color: var(--color-text-muted);
+}
+
+.my-plans-message.error {
+    color: var(--color-danger);
+}
+
+/* Result of the last execution recorded in this session. */
+.my-plans-notice {
+    margin: 0;
+    padding: 0.625rem 0.875rem;
+    border: 1px solid #9cc9ad;
+    border-radius: 0.5rem;
+    background-color: #eaf6ee;
+    color: #14532d;
+    font-size: 0.9375rem;
+}

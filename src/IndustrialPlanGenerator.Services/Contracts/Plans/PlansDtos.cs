@@ -82,7 +82,7 @@ public sealed record GetPreviewInfo(List<PlanTasksinOrderDto> Tasks, CriteriaChe
 /// <param name="creationDate"> Date of Creation</param>
 /// <param name="Status"> Status of the plan</param>
 /// <param name="AllCriteriaMet"> Boolean with the criteria mets</param>
-public sealed record PlanDto(Guid id, Guid lineId, Guid techId, DateOnly creationDate, PlanStatus Status, bool AllCriteriaMet);
+public sealed record PlanDto(Guid id, Guid lineId, Guid techId, DateOnly creationDate, PlanStatus Status, bool AllCriteriaMet, PlanParametersDto? PlanParameters = null, string? CreatorName = null);
 
 
 
