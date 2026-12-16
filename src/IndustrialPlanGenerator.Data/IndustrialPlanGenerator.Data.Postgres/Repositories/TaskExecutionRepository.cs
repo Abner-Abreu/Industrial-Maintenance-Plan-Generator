@@ -26,6 +26,9 @@ public class TaskExecutionRepository : ITaskExecutionRepository
             .AsSplitQuery()
             .Include(e => e.MaintenanceTask).ThenInclude(t => t.EquipmentSystem)
             .Include(e => e.ReinspectionRequests)
+            .Include(e => e.PlanAssignment).ThenInclude(a => a.MaintenancePlan)
+            .Include(e => e.PlanAssignment).ThenInclude(a => a.Operator)
+
             .FirstOrDefaultAsync(e => e.Id == id, ct);
     }
 
