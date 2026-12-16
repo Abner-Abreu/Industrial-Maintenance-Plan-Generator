@@ -2,6 +2,7 @@ using Blazored.LocalStorage;
 using IndustrialPlanGenerator.Web.Client.Services;
 using IndustrialPlanGenerator.Web.Client.Services.CatalogsService;
 using IndustrialPlanGenerator.Web.Client.Services.EquipmentMonitoringService;
+using IndustrialPlanGenerator.Web.Client.Services.LinePlansService;
 using IndustrialPlanGenerator.Web.Client.Services.LinesManagementService;
 using IndustrialPlanGenerator.Web.Client.Services.PlanReviewService;
 using IndustrialPlanGenerator.Web.Client.Services.PlanAssignationsService;
@@ -55,5 +56,8 @@ builder.Services.AddScoped<IPlanReviewService, PlanReviewService>();
 
 builder.Services.AddScoped<IReInspectionsService, ReInspectionsService>();
 // builder.Services.AddScoped<IReInspectionsService, MockReInspectionsService>();
+
+builder.Services.AddScoped<ILinePlansService, LinePlansService>();
+// builder.Services.AddScoped<ILinePlansService, MockLinePlansService>();
 
 await builder.Build().RunAsync();
