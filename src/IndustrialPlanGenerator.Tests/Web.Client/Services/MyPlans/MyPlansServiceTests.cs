@@ -174,13 +174,14 @@ public sealed class MyPlansServiceTests
                 AssignmentId,
                 PlanId,
                 AssignedOn,
-                new PlanExecutionsDto(ExecutionIdNew, ExecTask(TaskId1), true, "Oil topped up."),
-                new PlanExecutionsDto(ExecutionIdOld, ExecTask(TaskId1), false, "Level was low."),
+                new PlanExecutionsDto(ExecutionIdNew, ExecTask(TaskId1), true, "Oil topped up.", new DateOnly(2026, 1, 10)),
+                new PlanExecutionsDto(ExecutionIdOld, ExecTask(TaskId1), false, "Level was low.", new DateOnly(2026, 1, 5)),
                 new PlanExecutionsDto(
                     Guid.Parse("77777777-7777-7777-7777-777777777773"),
                     ExecTask(TaskId2, "Inspect drive belts", Criticality.Medium),
                     false,
-                    "Belt worn."))
+                    "Belt worn.",
+                    new DateOnly(2026, 1, 8)))
         };
 
         var plans = new Dictionary<Guid, PlanViewDto>
@@ -325,7 +326,8 @@ public sealed class MyPlansServiceTests
             ExecutionIdNew,
             ExecTask(TaskId1),
             true,
-            "Oil changed.");
+            "Oil changed.",
+            new DateOnly(2026, 1, 12));
         var handler = Backend(created: created);
 
         var result = await CreateService(handler).RecordExecutionAsync(
