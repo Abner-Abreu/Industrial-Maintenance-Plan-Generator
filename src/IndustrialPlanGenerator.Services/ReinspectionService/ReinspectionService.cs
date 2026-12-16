@@ -67,7 +67,8 @@ public sealed class ReinspectionService(
                     r.SupportTechnicianId,
                     r.RequestDate,
                     r.Status,
-                    r.ManualResult)).ToList();
+                    r.ManualResult,
+                    r.ResultDate)).ToList();
         }
         else if (userInfo.isTech)
         {
@@ -82,7 +83,8 @@ public sealed class ReinspectionService(
                     r.SupportTechnicianId,
                     r.RequestDate,
                     r.Status,
-                    r.ManualResult)).ToList();
+                    r.ManualResult,
+                    r.ResultDate)).ToList();
         }
         else
         {
@@ -93,7 +95,8 @@ public sealed class ReinspectionService(
                     r.SupportTechnicianId,
                     r.RequestDate,
                     r.Status,
-                    r.ManualResult)).ToList();
+                    r.ManualResult,
+                    r.ResultDate)).ToList();
         }
     }
 
@@ -111,7 +114,8 @@ public sealed class ReinspectionService(
             reinspection.SupportTechnicianId,
             reinspection.RequestDate,
             reinspection.Status,
-            reinspection.ManualResult);
+            reinspection.ManualResult,
+            reinspection.ResultDate);
 
         if (userInfo.isOperator)
         {

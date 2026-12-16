@@ -28,7 +28,7 @@ public sealed record ReinspectionCreateDto(ReinspectionExecDto execution, Guid? 
 /// <param name="date"> Date of creation</param>
 /// <param name="status"> Reinspection's status</param>
 /// <param name="manualResult"> Manual result of the reinspection</param>
-public sealed record ReinspectionDto(Guid id, ReinspectionExecDto exec, Guid? techId, DateOnly date, ReinspectionStatus status, string? manualResult);
+public sealed record ReinspectionDto(Guid id, ReinspectionExecDto exec, Guid? techId, DateOnly date, ReinspectionStatus status, string? manualResult, DateOnly? resultDate = null);
 
 
 

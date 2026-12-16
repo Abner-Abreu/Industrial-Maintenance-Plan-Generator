@@ -1,0 +1,322 @@
+@inject ILinePlansService LinePlansService
+@inject IJSRuntime Js
+@implements IAsyncDisposable
+
+@* LinePlanTraceability (issue #44) — traceability history of the selected plan
+   (RF-29): task → plan → assignment → execution → reinspection → validation.
+   Each row is flattened per task, assignment, execution and reinspection;
+   stages without a record show a dash. The table is sortable and exports the
+   visible data to PDF (RF-23). *@
+
+<div class="traceability">
+    <div class="traceability-toolbar">
+        @if (_view is not null)
+        {
+            <span class="traceability-summary">
+                @_view.LineName · @RowCountText(_view.Rows.Count)
+            </span>
+        }
+
+        <button type="button"
+                class="action-button secondary"
+                @onclick="ExportToPdfAsync"
+                disabled="@(_view is null || _view.Rows.Count == 0 || _isExporting)">
+            @(_isExporting ? "Exporting..." : "Export PDF")
+        </button>
+    </div>
+
+    @if (_isLoading)
+    {
+        <div class="loading-state" role="status">
+            <p>Loading traceability...</p>
+        </div>
+    }
+    else if (_errorMessage is not null)
+    {
+        <div class="error-state" role="alert">
+            <p>@_errorMessage</p>
+            <button type="button" class="action-button secondary" @onclick="RetryAsync">
+                Retry
+            </button>
+        </div>
+    }
+    else if (_view is null || _rows is null || _rows.Count == 0)
+    {
+        <div class="empty-state">
+            <p>No traceability records for this plan.</p>
+        </div>
+    }
+    else
+    {
+        <div class="traceability-table">
+            <SortableTable @ref="_table"
+                           Rows="_rows"
+                           Titles="_titles"
+                           NameTitle="Task"
+                           MaxHeight="100%"
+                           MaxWidth="100%"
+                           AriaLabel="Plan traceability history" />
+        </div>
+
+        @if (_exportError is not null)
+        {
+            <p class="export-error">@_exportError</p>
+        }
+    }
+</div>
+
+@code {
+    // Traceability rows in the SortableTable contract:
+    // [task, plan, assignment, execution, reinspection, validation].
+    private List<string[]>? _rows;
+
+    private readonly string[] _titles =
+        ["Plan", "Assignment", "Execution", "Reinspection", "Validation"];
+
+    private PlanTraceabilityView? _view;
+    private bool _isLoading = true;
+    private string? _errorMessage;
+    private Guid? _loadedPlanId;
+    private int _loadVersion;
+
+    private SortableTable? _table;
+    private IJSObjectReference? _downloadModule;
+    private bool _isExporting;
+    private string? _exportError;
+    private int _downloadSequence;
+
+    /// <summary>Plan whose traceability history is displayed, passed by the parent page.</summary>
+    [Parameter]
+    public Guid PlanId { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Reload only when the parent passes a different plan.
+        if (_loadedPlanId == PlanId)
+        {
+            return;
+        }
+
+        _loadedPlanId = PlanId;
+        await LoadTraceabilityAsync();
+    }
+
+    private async Task LoadTraceabilityAsync()
+    {
+        // Ignore responses from requests superseded by a newer plan selection.
+        var version = ++_loadVersion;
+        _isLoading = true;
+        _errorMessage = null;
+        _exportError = null;
+        _view = null;
+        _rows = null;
+
+        var result = await LinePlansService.GetPlanTraceabilityAsync(PlanId);
+
+        if (version != _loadVersion)
+        {
+            return;
+        }
+
+        if (result.IsSuccess && result.Data is not null)
+        {
+            _view = result.Data;
+            _rows = result.Data.Rows
+                .Select(row => new[]
+                {
+                    FormatTask(row.Task),
+                    FormatPlan(row.Plan),
+                    FormatAssignment(row.Assignment),
+                    FormatExecution(row.Execution),
+                    FormatReinspection(row.Reinspection),
+                    FormatValidation(row.Validation)
+                })
+                .ToList();
+        }
+        else
+        {
+            _errorMessage = result.ErrorMessage ?? "Failed to load traceability.";
+        }
+
+        _isLoading = false;
+    }
+
+    private async Task RetryAsync()
+    {
+        await LoadTraceabilityAsync();
+    }
+
+    /// <summary>
+    /// Exports the currently visible table data to PDF. The snapshot preserves
+    /// the sort order selected by the user.
+    /// </summary>
+    private async Task ExportToPdfAsync()
+    {
+        if (_table is null || _view is null || _view.Rows.Count == 0)
+        {
+            return;
+        }
+
+        _isExporting = true;
+        _exportError = null;
+
+        try
+        {
+            var title = $"Line Plans - Traceability - {_view.LineName}";
+            var result = await LinePlansService.ExportTablePdfAsync(
+                _table.GetSnapshot(), title);
+
+            if (!result.IsSuccess || result.Data is null)
+            {
+                _exportError = result.ErrorMessage ?? "Failed to export the PDF.";
+                return;
+            }
+
+            await using var pdfStream = new MemoryStream(result.Data);
+            using var pdfReference = new DotNetStreamReference(pdfStream);
+
+            var fileName = BuildDownloadFileName();
+
+            _downloadModule ??= await Js.InvokeAsync<IJSObjectReference>(
+                "import", "./js/Download.js");
+            await _downloadModule.InvokeVoidAsync(
+                "downloadFile", fileName, pdfReference);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The browser disconnected before the download completed.
+        }
+        catch (Exception ex)
+        {
+            _exportError = ex.Message;
+        }
+        finally
+        {
+            _isExporting = false;
+        }
+    }
+
+    /// <summary>
+    /// Builds a unique name for each exported file so repeated downloads do not
+    /// overwrite each other. The timestamp avoids collisions across page reloads
+    /// and the trailing sequence distinguishes exports made in the same second.
+    /// </summary>
+    private string BuildDownloadFileName()
+    {
+        _downloadSequence++;
+        return $"line-plan-traceability-{DateTime.Now:yyyyMMdd-HHmmss}-{_downloadSequence}.pdf";
+    }
+
+    private static string RowCountText(int count) =>
+        count == 1 ? "1 row" : $"{count} rows";
+
+    private static string FormatTask(PlanTaskItem task) =>
+        $"#{task.Order} {task.Description}";
+
+    private static string FormatPlan(PlanTraceabilityPlan plan) =>
+        $"{plan.CreationDate.ToString("yyyy-MM-dd")} · {plan.CreatorName} · {plan.Status}";
+
+    private static string FormatAssignment(PlanTraceabilityAssignment? assignment) =>
+        assignment is null
+            ? "—"
+            : $"{assignment.Date.ToString("yyyy-MM-dd")} · {assignment.OperatorName}";
+
+    private static string FormatExecution(PlanTraceabilityExecution? execution)
+    {
+        if (execution is null)
+        {
+            return "—";
+        }
+
+        var parts = new List<string>
+        {
+            execution.Date.ToString("yyyy-MM-dd"),
+            execution.Compliance ? "Compliant" : "Not compliant"
+        };
+
+        if (!string.IsNullOrWhiteSpace(execution.Comments))
+        {
+            parts.Add(execution.Comments);
+        }
+
+        return string.Join(" · ", parts);
+    }
+
+    private static string FormatReinspection(PlanTraceabilityReinspection? reinspection)
+    {
+        if (reinspection is null)
+        {
+            return "—";
+        }
+
+        var parts = new List<string>
+        {
+            reinspection.Date.ToString("yyyy-MM-dd"),
+            ReinspectionStatusText(reinspection.Status)
+        };
+
+        if (!string.IsNullOrWhiteSpace(reinspection.SupportTechnicianName))
+        {
+            parts.Add($"Support: {reinspection.SupportTechnicianName}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(reinspection.ManualResult))
+        {
+            parts.Add($"Result: {reinspection.ManualResult}");
+        }
+
+        if (reinspection.ResultDate is { } resultDate)
+        {
+            parts.Add($"Recorded {resultDate.ToString("yyyy-MM-dd")}");
+        }
+
+        return string.Join(" · ", parts);
+    }
+
+    private static string FormatValidation(PlanTraceabilityValidation? validation)
+    {
+        if (validation is null)
+        {
+            return "—";
+        }
+
+        var parts = new List<string>
+        {
+            validation.ValidationDate.ToString("yyyy-MM-dd"),
+            validation.Result.ToString(),
+            validation.ReviewerName
+        };
+
+        if (!string.IsNullOrWhiteSpace(validation.Comments))
+        {
+            parts.Add(validation.Comments);
+        }
+
+        return string.Join(" · ", parts);
+    }
+
+    private static string ReinspectionStatusText(ReinspectionStatus status) => status switch
+    {
+        ReinspectionStatus.Pending => "Pending",
+        ReinspectionStatus.InProgress => "In progress",
+        ReinspectionStatus.Completed => "Completed",
+        _ => status.ToString()
+    };
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_downloadModule is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _downloadModule.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // The browser session has already ended.
+        }
+    }
+}

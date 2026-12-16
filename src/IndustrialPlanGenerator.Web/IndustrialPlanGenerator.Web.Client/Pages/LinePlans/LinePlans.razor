@@ -1,0 +1,85 @@
+@page "/line-plans"
+@attribute [Authorize(Roles = "Technician,PlantManager")]
+
+@* LinePlans (issue #44) — Line Plans & Traceability page (RF-11, RF-17, RF-23, RF-29).
+   Read-only master-detail view for Technicians and Plant Managers. The left
+   panel lists the plans of the selected production line; the right panel shows
+   the selected plan dossier or its traceability history. *@
+
+<PageTitle>Line Plans &amp; Traceability</PageTitle>
+
+<div class="line-plans-container">
+    <header class="line-plans-header">
+        <h2 class="page-title">Line Plans &amp; Traceability</h2>
+    </header>
+
+    <div class="line-plans-content">
+        <section class="line-plans-left-panel" aria-label="Plans of the production line">
+            <LinePlanList OnPlanSelected="OnPlanSelected" />
+        </section>
+
+        <section class="line-plans-right-panel" aria-label="Plan detail and traceability">
+            @if (_selectedPlanId is null)
+            {
+                <div class="empty-state">
+                    <p>Select a plan to view its detail and traceability.</p>
+                </div>
+            }
+            else
+            {
+                <div class="detail-tabs" role="tablist" aria-label="Plan views">
+                    <button type="button"
+                            role="tab"
+                            aria-selected="@(_activeTab == Tab.Detail ? "true" : "false")"
+                            class="action-button secondary tab-button @(_activeTab == Tab.Detail ? "active" : "")"
+                            @onclick="() => SelectTab(Tab.Detail)">
+                        Detail
+                    </button>
+                    <button type="button"
+                            role="tab"
+                            aria-selected="@(_activeTab == Tab.Traceability ? "true" : "false")"
+                            class="action-button secondary tab-button @(_activeTab == Tab.Traceability ? "active" : "")"
+                            @onclick="() => SelectTab(Tab.Traceability)">
+                        Traceability
+                    </button>
+                </div>
+
+                <div class="detail-tab-content" role="tabpanel">
+                    @if (_activeTab == Tab.Detail)
+                    {
+                        <LinePlanDetail PlanId="_selectedPlanId.Value" />
+                    }
+                    else
+                    {
+                        <LinePlanTraceability PlanId="_selectedPlanId.Value" />
+                    }
+                </div>
+            }
+        </section>
+    </div>
+</div>
+
+@code {
+    private Guid? _selectedPlanId;
+    private Tab _activeTab = Tab.Detail;
+
+    private enum Tab
+    {
+        Detail,
+        Traceability
+    }
+
+    private void OnPlanSelected(Guid? planId)
+    {
+        if (planId != _selectedPlanId)
+        {
+            _selectedPlanId = planId;
+            _activeTab = Tab.Detail;
+        }
+    }
+
+    private void SelectTab(Tab tab)
+    {
+        _activeTab = tab;
+    }
+}

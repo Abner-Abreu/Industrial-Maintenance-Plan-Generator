@@ -1,0 +1,91 @@
+/* Styles for the line selector and the plans list. Shared patterns and design
+   tokens come from app.css; this file only adapts them to the panel. */
+
+.plan-list-container {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    height: 100%;
+    min-height: 0;
+}
+
+.line-filter {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.plan-list {
+    flex: 1;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.plan-item {
+    align-items: flex-start;
+    gap: 0.5rem;
+}
+
+.plan-item .list-item-content {
+    gap: 0.125rem;
+}
+
+.plan-parameters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.125rem 0.375rem;
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    line-height: 1.35;
+}
+
+.plan-parameter {
+    white-space: nowrap;
+}
+
+.plan-parameter:not(:last-child)::after {
+    content: "·";
+    margin-left: 0.375rem;
+}
+
+.plan-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.125rem;
+    flex: 0 0 auto;
+    font-size: 0.8125rem;
+}
+
+.criteria-warning {
+    color: var(--color-danger);
+    font-size: 0.75rem;
+}
+
+.loading-state,
+.empty-state,
+.error-state {
+    padding: 0.75rem 0;
+    text-align: center;
+    color: var(--color-text-muted);
+}
+
+.error-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--color-danger);
+}
+
+.loading-state p,
+.empty-state p,
+.error-state p {
+    margin: 0;
+}
