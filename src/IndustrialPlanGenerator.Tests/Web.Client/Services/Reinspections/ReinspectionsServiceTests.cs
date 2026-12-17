@@ -580,6 +580,35 @@ public sealed class ReInspectionsServiceTests
         Assert.Empty(await CreateService(handler).LoadReinspectableExecutionsAsync(LineId));
     }
 
+    [Fact]
+    public async Task LoadReinspectableExecutionsAsync_SupersededNonCompliantExecution_IsExcluded()
+    {
+        // Same task: an old non-compliant execution followed by a newer compliant one.
+        var handler = Respond(_ => Json(new List<ExecProgressDto>
+        {
+            Progress(
+                Execution(ExecutionId, TaskId, "Lubricate bearings", compliance: false),
+                Execution(ExecutionId2, TaskId, "Lubricate bearings", compliance: true))
+        }));
+
+        Assert.Empty(await CreateService(handler).LoadReinspectableExecutionsAsync(LineId));
+    }
+
+    [Fact]
+    public async Task LoadReinspectableExecutionsAsync_SeveralNonCompliantExecutions_ReturnsOnlyLatest()
+    {
+        // Same task with two non-compliant executions: only the newest (highest Id) is offered.
+        var handler = Respond(_ => Json(new List<ExecProgressDto>
+        {
+            Progress(
+                Execution(ExecutionId, TaskId, "Lubricate bearings", compliance: false),
+                Execution(ExecutionId2, TaskId, "Lubricate bearings", compliance: false))
+        }));
+
+        var option = Assert.Single(await CreateService(handler).LoadReinspectableExecutionsAsync(LineId));
+        Assert.Equal(ExecutionId2, option.ExecutionId);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("null")]

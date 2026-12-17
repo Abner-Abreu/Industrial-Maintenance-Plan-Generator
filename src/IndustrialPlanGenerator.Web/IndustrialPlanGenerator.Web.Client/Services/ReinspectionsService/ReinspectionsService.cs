@@ -77,9 +77,11 @@ public sealed class ReInspectionsService(HttpClient http, ILocalStorageService s
     {
         var assignations = await LoadMyAssignationsAsync(lineId, ct);
 
-        // Current business rule: only non-compliant executions can be reinspected.
+        // Only the latest execution of each task can be reinspected, and only when it is non-compliant.
         return assignations
             .SelectMany(a => a.executions
+                .GroupBy(e => e.task.id)
+                .Select(group => group.OrderByDescending(e => e.id).First())
                 .Where(e => !e.compliance)
                 .Select(e => new ExecutionOption(
                     e.id,
