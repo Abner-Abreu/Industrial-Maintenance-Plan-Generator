@@ -164,6 +164,7 @@ public partial class ReportsPage : IAsyncDisposable
         section.Slug switch
         {
             "plans" => BuildPlansReportAsync(ct),
+            "executed-tasks" => BuildExecutedTasksReportAsync(ct),
             _ => Task.FromResult<ReportTable?>(null)
         };
 
@@ -202,6 +203,25 @@ public partial class ReportsPage : IAsyncDisposable
             Percent(plan.Corrective),
             Percent(plan.Predictive)
         ];
+    }
+
+    /// <summary>Most executed tasks (RF-18): the ranking of the line, most executed first.</summary>
+    private async Task<ReportTable?> BuildExecutedTasksReportAsync(CancellationToken ct)
+    {
+        var line = _lines!.First(l => l.Id == _selectedLineId);
+        var tasks = await ReportsService.LoadMostExecutedTasksAsync(line.Id, ct: ct);
+
+        // Sorting by system or criticality groups the rows; ties keep this ranking order.
+        var rows = tasks
+            .OrderByDescending(t => t.Executions)
+            .Select(t => new[] { t.Description, t.SystemName, t.Criticality.ToString(), t.Executions.ToString() })
+            .ToArray();
+
+        return new ReportTable(
+            $"Most executed tasks - {line.Name}",
+            "Task",
+            ["System", "Criticality", "Executions"],
+            rows);
     }
 
     private async Task ExportAsync()
