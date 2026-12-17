@@ -9,6 +9,11 @@ using IndustrialPlanGenerator.Web.Client.Pages.ReportsPage.Components;
 using IndustrialPlanGenerator.Web.Server.Errors;
 using IndustrialPlanGenerator.Web.Server.Auth;
 using IndustrialPlanGenerator.Web.Server.Endpoints;
+using IndustrialPlanGenerator.Web.Server.Configuration;
+
+// Loads the optional .env file into environment variables before the configuration is
+// built, so its values override appsettings.*.json (the real environment always wins).
+DotEnv.Load();
 
 var builder = WebApplication.CreateBuilder(args);
 
