@@ -49,9 +49,11 @@ public sealed class PlanValidationService(
             return (null, false, false, false, false, false, true);
         }
 
+        // Keep the Id empty so EF Core generates it on insert. Assigning a non-empty Guid
+        // here would make EF treat this new validation as an existing row and issue an UPDATE.
         var validation = new PlanValidation
         {
-            Id = Guid.CreateVersion7(),
+            Id = Guid.Empty,
             MaintenancePlanId = planId,
             PlantManagerId = userInfo.techId,
             ValidationDate = DateOnly.FromDateTime(DateTime.UtcNow),
