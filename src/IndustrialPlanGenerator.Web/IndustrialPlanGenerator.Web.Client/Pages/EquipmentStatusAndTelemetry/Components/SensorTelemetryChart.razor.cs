@@ -91,10 +91,9 @@ public partial class SensorTelemetryChart
             var finish = DateTime.UtcNow;
             var start = GetRangeStart(finish, _period);
 
-            // The sensor ID already identifies what is measured, so no sensor type filter is sent.
+            // Use equipment ID (SystemId) for aggregation per RF-25 "por equipo"
             var parameters = new TelemetryAggregateParamsDto(
-                Sensor.Id,
-                Sensor.Type,
+                Sensor.SystemId,
                 LineId,
                 start,
                 finish,

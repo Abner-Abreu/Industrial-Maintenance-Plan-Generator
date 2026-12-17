@@ -86,8 +86,9 @@ public sealed class TelemetryService(
         var bucket = GetTimeSpan(parameters.Granularity);
         
         var aggregates = await sensorReadingRepository.GetAggregateAsync(
-            parameters.id,
+            parameters.equipmentId,
             parameters.lineId,
+            parameters.type,
             parameters.Start,
             parameters.Finish,
             bucket);
