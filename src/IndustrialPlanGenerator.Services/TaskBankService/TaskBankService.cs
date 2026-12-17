@@ -1,50 +1,37 @@
 using IndustrialPlanGenerator.Services.Contracts.TaskBank;
 using IndustrialPlanGenerator.Domain.Entities;
-using IndustrialPlanGenerator.Domain.Enums;
 using TaskStatus = IndustrialPlanGenerator.Domain.Entities.TaskStatus;
 using IndustrialPlanGenerator.Domain.Persistence;
-using IndustrialPlanGenerator.Services.Auth;
 
 namespace IndustrialPlanGenerator.Services.TaskBank;
 
 /// <inheritdoc cref="ITaskBankService"/>
 public sealed class TaskBankService(
-    IUnitOfWork uow,
-    ICurrentUser currentUser) : ITaskBankService
+    IUnitOfWork uow) : ITaskBankService
 {
-    public async Task<(List<TaskDto> tasks, bool notAuthorized)> FilterTasks(TaskFilterDto filter)
+    public async Task<(List<TaskDto> tasks, bool notAuthorized)> FilterTasks(TaskUserTechInfo techInfo, TaskFilterDto filter)
     {
-        if (filter.LineId == null && currentUser.Role == UserRole.Technician)
+        if (filter.LineId == null && techInfo.isTech)
         {
-            var techLineIds = (await uow.Technicians.GetWithLineAsync(currentUser.Id))?.Lines.Select(l => l.LineId).ToList() ?? [];
+            var techLineIds = (await uow.Technicians.GetWithLineAsync(techInfo.techId))?.Lines.Select(l => l.LineId).ToList() ?? [];
 
             var filteredTasks = new List<MaintenanceTask>();
             foreach (var lineId in techLineIds)
             {
-                var tasksByLine = await uow.Tasks.FindAsync(filter.SystemId,
-                lineId,
-                filter.Type,
-                filter.Criticality);
-
+                var tasksByLine = await uow.Tasks.FindAsync(filter.SystemId, lineId, filter.Type, filter.Criticality);
                 filteredTasks.AddRange(tasksByLine);
             }
 
-            return (filteredTasks.Select(t => new TaskDto(
-                t.Id,
-                t.Description,
-                t.Type,
-                t.Criticality,
-                t.SystemId)).ToList(),
-                false);
+            return (filteredTasks.Select(t => new TaskDto(t.Id, t.Description, t.Type, t.Criticality, t.SystemId)).ToList(), false);
         }
-        else if (filter.LineId == null && !(currentUser.Role == UserRole.Technician))
+        else if (filter.LineId == null && !techInfo.isTech)
         {
             var filteredTasks = await uow.Tasks.FindAsync(filter.SystemId, null, filter.Type, filter.Criticality);
             return (filteredTasks.Select(t => new TaskDto(t.Id, t.Description, t.Type, t.Criticality, t.SystemId)).ToList(), false);
         }
-        else if (currentUser.Role == UserRole.Technician && filter.LineId != null)
+        else if (techInfo.isTech && filter.LineId != null)
         {
-            var techLineIds = (await uow.Technicians.GetWithLineAsync(currentUser.Id))?.Lines.Select(l => l.LineId).ToList() ?? [];
+           var techLineIds = (await uow.Technicians.GetWithLineAsync(techInfo.techId))?.Lines.Select(l => l.LineId).ToList() ?? [];
             if (!techLineIds.Contains(filter.LineId.Value))
             {
                 return (new List<TaskDto>(), true);
@@ -59,14 +46,14 @@ public sealed class TaskBankService(
         }
     }
 
-    public async Task<(TaskDto? result, bool notFound, bool notAuthorized)> GetTaskbyId(Guid id)
+    public async Task<(TaskDto? result, bool notFound, bool notAuthorized)> GetTaskbyId(TaskUserTechInfo techInfo, Guid id)
     {
         var task = await uow.Tasks.GetByIdAsync(id);
         if (task == null) return (null, true, false);
 
-        if (currentUser.Role == UserRole.Technician)
+        if (techInfo.isTech)
         {
-            var techLineIds = (await uow.Technicians.GetWithLineAsync(currentUser.Id))?.Lines.Select(l => l.LineId).ToList() ?? [];
+           var techLineIds = (await uow.Technicians.GetWithLineAsync(techInfo.techId))?.Lines.Select(l => l.LineId).ToList() ?? [];
             if (!techLineIds.Contains(task.EquipmentSystem.LineId))
             {
                 return (null, false, true);
@@ -76,25 +63,20 @@ public sealed class TaskBankService(
         return (new TaskDto(task.Id, task.Description, task.Type, task.Criticality, task.SystemId), false, false);
     }
 
-    public async Task<(TaskDto? result, bool exist, bool notAuthorized, bool badRequest)> CreateTask(TaskCreateDto taskInfo)
+    public async Task<(TaskDto? result, bool exist, bool notAuthorized, bool badRequest)> CreateTask(TaskUserTechInfo techInfo, TaskCreateDto taskInfo)
     {
-        if (currentUser.Role != UserRole.Technician)
+        if (!techInfo.isTech)
         {
             return (null, false, true, false);
         }
 
-        var technician = await uow.Technicians.GetWithLineAsync(currentUser.Id);
+        var technician = await uow.Technicians.GetWithLineAsync(techInfo.techId);
         if (technician == null) return (null, false, true, false);
 
         var techLineIds = technician.Lines.Select(l => l.LineId).ToList();
         var system = await uow.Equipments.GetByIdAsync(taskInfo.SystemId);
 
-        if(system == null)
-        {
-            return (null, false, false, true);
-        }
-
-        if (!techLineIds.Contains(system.LineId))
+        if (system == null || !techLineIds.Contains(system.LineId))
         {
             return (null, false, true, false);
         }
@@ -117,7 +99,7 @@ public sealed class TaskBankService(
             Description = taskInfo.Description.Normalize(),
             SystemId = taskInfo.SystemId,
             Criticality = taskInfo.Criticality,
-            TechnicianCreatorId = currentUser.Id,
+            TechnicianCreatorId = techInfo.techId,
             CreationDate = DateOnly.FromDateTime(DateTime.UtcNow),
             Status = TaskStatus.Active,
             Type = taskInfo.Type,
@@ -131,13 +113,8 @@ public sealed class TaskBankService(
         return (new TaskDto(newTask.Id, newTask.Description, newTask.Type, newTask.Criticality, newTask.SystemId), false, false, false);
     }
 
-    public async Task<(bool inValidPlan, bool notFound, bool notAuthorized)> ReclassifyTask(Guid id, TaskUpdateDto updates)
+    public async Task<(bool inValidPlan, bool notFound, bool notAuthorized)> ReclassifyTask(Guid id, TaskUserTechInfo techInfo, TaskUpdateDto updates)
     {
-        if (!(currentUser.Role == UserRole.Technician))
-        {
-            return (false, false, true);
-        }
-
         var task = await uow.Tasks.GetByIdAsync(id);
         if (task == null) return (false, true, false);
 
@@ -146,11 +123,14 @@ public sealed class TaskBankService(
             return (true, false, false);
         }
 
-        if (task.TechnicianCreatorId != currentUser.Id)
+        if (techInfo.isTech)
         {
-            return (false, false, true);
+            var userTech = await uow.Technicians.GetByIdAsync(techInfo.techId);
+            if (userTech == null || task.TechnicianCreatorId != userTech.Id)
+            {
+                return (false, false, true);
+            }
         }
-        
 
         task.SystemId = updates.SystemId;
         task.Type = updates.Type;
