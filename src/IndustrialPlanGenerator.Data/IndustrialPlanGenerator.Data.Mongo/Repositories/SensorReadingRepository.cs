@@ -153,7 +153,7 @@ public class SensorReadingRepository : ISensorReadingRepository
             Average = doc["Average"].AsDouble,
             Min = doc["Min"].AsDouble,
             Max = doc["Max"].AsDouble,
-            Count = doc["Count"].AsInt64
+            Count = doc["Count"].IsInt32 ? doc["Count"].AsInt32 : doc["Count"].AsInt64
         }).ToList();
     }
 
