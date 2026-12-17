@@ -174,6 +174,7 @@ public partial class ReportsPage : IAsyncDisposable
             "executed-tasks" => BuildExecutedTasksReportAsync(ct),
             "performance" => BuildPerformanceReportAsync(ct),
             "reinspection" => BuildReinspectionReportAsync(ct),
+            "comparison" => BuildComparisonReportAsync(ct),
             "correlation" => BuildCorrelationReportAsync(ct),
             "non-compliance" => BuildNonComplianceReportAsync(ct),
             _ => Task.FromResult<ReportTable?>(null)
@@ -325,6 +326,49 @@ public partial class ReportsPage : IAsyncDisposable
         return shift.Requesters
             .OrderBy(r => r.OperatorName)
             .Select(r => new[] { r.OperatorName, shift.ShiftName, RateText(r.Compliance), average, requested });
+    }
+
+    /// <summary>Plan comparison (RF-21): one row per line, plan and system.</summary>
+    private async Task<ReportTable?> BuildComparisonReportAsync(CancellationToken ct)
+    {
+        var (lineIds, scope) = SelectedLines();
+        var lines = await ReportsService.LoadPlanComparisonAsync(lineIds, ct);
+
+        var rows = lines
+            .OrderBy(l => l.LineName)
+            .SelectMany(l => l.Plans.SelectMany(p => ToComparisonRows(l.LineName, p)))
+            .ToArray();
+
+        return new ReportTable(
+            $"Plan comparison - {scope}",
+            "Plan",
+            ["Line", "System", "Low", "Medium", "High", "Balance criteria", "Creation date", "Creator"],
+            rows);
+    }
+
+    /// <summary>The distribution of a plan, with the task count of each criticality in its own column.</summary>
+    private static IEnumerable<string[]> ToComparisonRows(string lineName, PlanComparisonModel plan)
+    {
+        var criteria = plan.CriteriaMet ? "Met" : "Not met";
+        var date = plan.CreationDate?.ToString("yyyy-MM-dd") ?? "";
+
+        string[] Row(string system, string low, string medium, string high) =>
+            [plan.Label, lineName, system, low, medium, high, criteria, date, plan.CreatorName ?? ""];
+
+        // A plan without tasks still shows whether it met the criteria.
+        if (plan.Distribution.Count == 0)
+            return [Row("", "0", "0", "0")];
+
+        return plan.Distribution
+            .GroupBy(d => d.SystemName)
+            .OrderBy(g => g.Key)
+            .Select(g =>
+            {
+                string Count(Criticality criticality) =>
+                    g.Where(d => d.Criticality == criticality).Sum(d => d.TaskCount).ToString();
+
+                return Row(g.Key, Count(Criticality.Low), Count(Criticality.Medium), Count(Criticality.High));
+            });
     }
 
     /// <summary>Criticality and performance (RF-22): compliance by criticality level in each line.</summary>
