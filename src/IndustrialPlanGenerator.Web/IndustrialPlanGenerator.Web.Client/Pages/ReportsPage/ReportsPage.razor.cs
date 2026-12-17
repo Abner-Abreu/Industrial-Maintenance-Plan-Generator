@@ -172,6 +172,7 @@ public partial class ReportsPage : IAsyncDisposable
             "plans" => BuildPlansReportAsync(ct),
             "executed-tasks" => BuildExecutedTasksReportAsync(ct),
             "performance" => BuildPerformanceReportAsync(ct),
+            "reinspection" => BuildReinspectionReportAsync(ct),
             _ => Task.FromResult<ReportTable?>(null)
         };
 
@@ -287,6 +288,39 @@ public partial class ReportsPage : IAsyncDisposable
             .ToList();
 
         return twins.Count > 1 ? $"{label} #{twins.IndexOf(plan) + 1}" : label;
+    }
+
+    /// <summary>Reinspection (RF-22): compliance of the operators who requested one against their shift.</summary>
+    private async Task<ReportTable?> BuildReinspectionReportAsync(CancellationToken ct)
+    {
+        var line = _lines!.First(l => l.Id == _selectedLineId);
+        var shifts = await ReportsService.LoadReinspectionComparisonAsync(line.Id, ct);
+
+        var rows = shifts
+            .OrderBy(s => s.ShiftName)
+            .SelectMany(ToReinspectionRows)
+            .ToArray();
+
+        return new ReportTable(
+            $"Reinspection - {line.Name}",
+            "Operator",
+            ["Shift", "Operator compliance", "Shift average", "Operators who requested"],
+            rows);
+    }
+
+    /// <summary>One row per requester; a shift without requests keeps one row with its average.</summary>
+    private static IEnumerable<string[]> ToReinspectionRows(ShiftReinspectionModel shift)
+    {
+        var average = RateText(shift.ShiftAverage);
+        // RequestersPercentage already comes from 0 to 100.
+        var requested = $"{Math.Round(shift.RequestersPercentage):0}%";
+
+        if (shift.Requesters.Count == 0)
+            return [["No requests", shift.ShiftName, "", average, requested]];
+
+        return shift.Requesters
+            .OrderBy(r => r.OperatorName)
+            .Select(r => new[] { r.OperatorName, shift.ShiftName, RateText(r.Compliance), average, requested });
     }
 
     private async Task ExportAsync()
