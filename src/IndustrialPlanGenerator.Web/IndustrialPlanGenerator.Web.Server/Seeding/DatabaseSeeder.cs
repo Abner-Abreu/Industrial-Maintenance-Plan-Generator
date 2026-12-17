@@ -1,6 +1,8 @@
 using IndustrialPlanGenerator.Data.Postgres;
 using IndustrialPlanGenerator.Domain.Entities;
 using IndustrialPlanGenerator.Domain.Enums;
+using IndustrialPlanGenerator.Domain.Telemetry;
+using IndustrialPlanGenerator.Domain.Repositories;
 using IndustrialPlanGenerator.Services.Auth;
 using Microsoft.EntityFrameworkCore;
 
@@ -23,17 +25,46 @@ public sealed class DatabaseSeeder : IDatabaseSeeder
     private static readonly Guid Line2Id = Guid.Parse("22222222-3333-4444-5555-666666666666");
     private static readonly Guid SupportTechUserId = Guid.Parse("55555555-5555-5555-5555-555555555555");
 
+    // Equipment System IDs
+    private static readonly Guid EqSys1Id = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+    private static readonly Guid EqSys2Id = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+    private static readonly Guid EqSys3Id = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
+    private static readonly Guid EqSys4Id = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
+    private static readonly Guid EqSys5Id = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
+
+    // Sensor IDs
+    private static readonly Guid Sensor1Id = Guid.Parse("11111111-1111-1111-1111-111111111111");
+    private static readonly Guid Sensor2Id = Guid.Parse("22222222-2222-2222-2222-222222222222");
+    private static readonly Guid Sensor3Id = Guid.Parse("33333333-3333-3333-3333-333333333333");
+    private static readonly Guid Sensor4Id = Guid.Parse("44444444-4444-4444-4444-444444444444");
+    private static readonly Guid Sensor5Id = Guid.Parse("55555555-5555-5555-5555-555555555555");
+    private static readonly Guid Sensor6Id = Guid.Parse("66666666-6666-6666-6666-666666666666");
+    private static readonly Guid Sensor7Id = Guid.Parse("77777777-7777-7777-7777-777777777777");
+    private static readonly Guid Sensor8Id = Guid.Parse("88888888-8888-8888-8888-888888888888");
+    private static readonly Guid Sensor9Id = Guid.Parse("99999999-9999-9999-9999-999999999999");
+    private static readonly Guid Sensor10Id = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+    private static readonly Guid Sensor11Id = Guid.Parse("bbbbbbbb-cccc-dddd-eeee-ffffffffffff");
+
     public DatabaseSeeder(IServiceProvider services, ILogger<DatabaseSeeder> logger)
     {
         _services = services;
         _logger = logger;
     }
 
+    // Sensor Reading IDs for deterministic seeding
+    private static readonly Guid SensorReading1Id = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+    private static readonly Guid SensorReading2Id = Guid.Parse("bbbbbbbb-cccc-dddd-eeee-ffffffffffff");
+    private static readonly Guid SensorReading3Id = Guid.Parse("cccccccc-dddd-eeee-ffff-aaaaaaaaaaaa");
+    private static readonly Guid SensorReading4Id = Guid.Parse("dddddddd-eeee-ffff-aaaa-bbbbbbbbbbbb");
+    private static readonly Guid SensorReading5Id = Guid.Parse("eeeeeeee-ffff-aaaa-bbbb-cccccccccccc");
+    private static readonly Guid SensorReading6Id = Guid.Parse("ffffffff-aaaa-bbbb-cccc-dddddddddddd");
+
     public async Task SeedAsync(CancellationToken ct = default)
     {
         using var scope = _services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
+        var sensorReadingRepo = scope.ServiceProvider.GetRequiredService<ISensorReadingRepository>();
 
         // Ensure database is created and migrations applied
         await context.Database.MigrateAsync(ct);
@@ -46,6 +77,10 @@ public sealed class DatabaseSeeder : IDatabaseSeeder
         await SeedOperatorLinesAsync(context, ct);
 
         await context.SaveChangesAsync(ct);
+
+        // Seed sensor readings (MongoDB)
+        await SeedSensorReadingsAsync(sensorReadingRepo, ct);
+
         _logger.LogInformation("Database seeding completed");
     }
 
@@ -245,5 +280,72 @@ public sealed class DatabaseSeeder : IDatabaseSeeder
             }
         };
         await context.OperatorLines.AddRangeAsync(opLines, ct);
+    }
+
+    // ======================= Telemetry Seed =======================
+
+    private async Task SeedSensorReadingsAsync(ISensorReadingRepository repo, CancellationToken ct)
+    {
+        var endTime = DateTime.UtcNow;
+        var startTime = DateTime.UtcNow.AddDays(-1); // Exactly 24 hours ago
+
+        // 24 hours = 86400 seconds, 20-second intervals = 4320 readings per sensor
+        const int readingsPerSensor = 4320;
+        const int intervalSeconds = 20;
+
+        var readings = new List<SensorReading>();
+
+        // All 11 sensors with their configurations
+        var sensorConfigs = new[]
+        {
+            new { SensorId = Sensor1Id, EquipmentId = EqSys1Id, LineId = Line1Id, Type = SensorType.Pressure, BaseValue = 120.0, Variance = 10.0 },
+            new { SensorId = Sensor2Id, EquipmentId = EqSys1Id, LineId = Line1Id, Type = SensorType.Temperature, BaseValue = 45.0, Variance = 5.0 },
+            new { SensorId = Sensor3Id, EquipmentId = EqSys1Id, LineId = Line1Id, Type = SensorType.Vibration, BaseValue = 2.0, Variance = 1.0 },
+            new { SensorId = Sensor4Id, EquipmentId = EqSys2Id, LineId = Line1Id, Type = SensorType.Pressure, BaseValue = 50.0, Variance = 5.0 },
+            new { SensorId = Sensor5Id, EquipmentId = EqSys2Id, LineId = Line1Id, Type = SensorType.Temperature, BaseValue = 42.0, Variance = 3.0 },
+            new { SensorId = Sensor6Id, EquipmentId = EqSys3Id, LineId = Line1Id, Type = SensorType.Temperature, BaseValue = 60.0, Variance = 10.0 },
+            new { SensorId = Sensor7Id, EquipmentId = EqSys3Id, LineId = Line1Id, Type = SensorType.Vibration, BaseValue = 2.5, Variance = 1.5 },
+            new { SensorId = Sensor8Id, EquipmentId = EqSys4Id, LineId = Line2Id, Type = SensorType.Pressure, BaseValue = 80.0, Variance = 8.0 },
+            new { SensorId = Sensor9Id, EquipmentId = EqSys4Id, LineId = Line2Id, Type = SensorType.Temperature, BaseValue = 70.0, Variance = 5.0 },
+            new { SensorId = Sensor10Id, EquipmentId = EqSys5Id, LineId = Line2Id, Type = SensorType.Pressure, BaseValue = 30.0, Variance = 3.0 },
+            new { SensorId = Sensor11Id, EquipmentId = EqSys5Id, LineId = Line2Id, Type = SensorType.Vibration, BaseValue = 1.5, Variance = 0.5 },
+        };
+
+        foreach (var config in sensorConfigs)
+        {
+            var random = new Random(config.SensorId.GetHashCode());
+
+            for (int i = 0; i < readingsPerSensor; i++)
+            {
+                // Generate timestamp at exactly 20-second intervals from 24 hours ago
+                var timestamp = startTime.AddSeconds(i * intervalSeconds);
+                
+                // Add some realistic noise
+                var variance = config.Variance;
+                var value = Math.Round(config.BaseValue + (random.NextDouble() - 0.5) * variance, 2);
+
+                readings.Add(new SensorReading
+                {
+                    Id = Guid.NewGuid(),
+                    SensorId = config.SensorId,
+                    EquipmentId = config.EquipmentId,
+                    LineId = config.LineId,
+                    Type = config.Type,
+                    Value = value,
+                    Timestamp = timestamp
+                });
+            }
+        }
+
+        // Batch insert in chunks to avoid memory issues (1000 at a time)
+        const int batchSize = 1000;
+        for (int i = 0; i < readings.Count; i += batchSize)
+        {
+            var batch = readings.Skip(i).Take(batchSize).ToList();
+            await repo.AppendRangeAsync(batch, ct);
+        }
+
+        _logger.LogInformation("Seeded {Count} sensor readings across {SensorCount} sensors over 24 hours (20-second intervals)", 
+            readings.Count, sensorConfigs.Length);
     }
 }
