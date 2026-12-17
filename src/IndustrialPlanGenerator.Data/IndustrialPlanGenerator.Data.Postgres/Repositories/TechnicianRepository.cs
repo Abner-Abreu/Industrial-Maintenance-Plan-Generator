@@ -33,6 +33,9 @@ public class TechnicianRepository : ITechnicianRepository
         return await _context.Technicians
             .AsSplitQuery()
             .Include(t => t.Lines)
+            .Include(t => t.MaintenancePlans)
+            .Include(t => t.MaintenanceTasks)
+            .Include(t => t.ReinspectionRequests)
             .FirstOrDefaultAsync(t => t.Id == id, ct);
     }
 
