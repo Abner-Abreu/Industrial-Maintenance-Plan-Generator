@@ -1,0 +1,251 @@
+using System.Net.Http.Json;
+using IndustrialPlanGenerator.Services.Contracts.Lines;
+using IndustrialPlanGenerator.Web.Client.Components.Table;
+using IndustrialPlanGenerator.Web.Client.Services.ReportsService;
+using IndustrialPlanGenerator.Web.Client.Services.ReportsService.Models;
+using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
+
+namespace IndustrialPlanGenerator.Web.Client.Pages.ReportsPage;
+
+/// <summary>Reports page: a list of reports on the left, the selected one as an exportable table.</summary>
+public partial class ReportsPage : IAsyncDisposable
+{
+    [Inject] private IReportsService ReportsService { get; set; } = default!;
+    [Inject] private HttpClient Http { get; set; } = default!;
+    [Inject] private IJSRuntime Js { get; set; } = default!;
+
+    /// <summary>One entry of the left list.</summary>
+    private sealed record ReportSection(string Slug, string Title, string Subtitle, bool MultiLine);
+
+    /// <summary>What every view produces: the input of the table and of the PDF.</summary>
+    private sealed record ReportTable(string Title, string NameTitle, string[] Titles, string[][] Rows);
+
+    private static readonly ReportSection[] Sections =
+    [
+        new("plans", "Plan creation", "Date, creator and proportions", false),
+        new("executed-tasks", "Most executed tasks", "Ranking by line", false),
+        new("performance", "Operator performance", "Compliance by plan", false),
+        new("reinspection", "Reinspection", "Comparison by shift", false),
+        new("comparison", "Plan comparison", "Distribution and balance", true),
+        new("correlation", "Criticality and performance", "Compliance by criticality", true),
+        new("non-compliance", "Least fulfilled tasks", "Top 10", true)
+    ];
+
+    private ReportSection _current = Sections[0];
+    private IReadOnlyList<LineSummaryDto>? _lines;
+
+    // Both selections live in the page, so they survive a change of section.
+    private Guid _selectedLineId;
+    private readonly HashSet<Guid> _selectedLineIds = [];
+
+    private ReportTable? _report;
+    private SortableTable? _table;
+    private bool _isLoading;
+    private string? _error;
+    private bool _canRetry;
+
+    private bool _isExporting;
+    private string? _exportError;
+    private IJSObjectReference? _downloadModule;
+
+    private CancellationTokenSource? _loadCts;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadLinesAsync();
+        await LoadReportAsync();
+    }
+
+    private Task SelectSectionAsync(ReportSection section)
+    {
+        _current = section;
+        return LoadReportAsync();
+    }
+
+    private async Task LoadLinesAsync()
+    {
+        _isLoading = true;
+        _error = null;
+
+        try
+        {
+            _lines = await ReportsService.LoadLinesAsync();
+
+            if (_lines.Count > 0)
+            {
+                _selectedLineId = _lines[0].Id;
+                _selectedLineIds.UnionWith(_lines.Select(l => l.Id));
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or UnauthorizedAccessException or OperationCanceledException)
+        {
+            _error = "The lines could not be loaded.";
+            _canRetry = true;
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task RetryAsync()
+    {
+        if (_lines is null)
+            await LoadLinesAsync();
+
+        await LoadReportAsync();
+    }
+
+    private Task ToggleLineAsync(Guid lineId, bool selected)
+    {
+        if (selected)
+            _selectedLineIds.Add(lineId);
+        else
+            _selectedLineIds.Remove(lineId);
+
+        return LoadReportAsync();
+    }
+
+    private async Task LoadReportAsync()
+    {
+        // Without lines there is nothing to load; keep the message of LoadLinesAsync, if any.
+        if (_lines is null || _lines.Count == 0)
+            return;
+
+        // A newer request cancels the previous one, so a late answer never overwrites the screen.
+        _loadCts?.Cancel();
+        _loadCts = new CancellationTokenSource();
+        var token = _loadCts.Token;
+
+        _report = null;
+        _error = null;
+        _exportError = null;
+
+        if (_current.MultiLine && _selectedLineIds.Count == 0)
+        {
+            _isLoading = false;
+            return;
+        }
+
+        _isLoading = true;
+
+        try
+        {
+            var report = await BuildReportAsync(_current, token);
+            if (token.IsCancellationRequested)
+                return;
+
+            _report = report;
+        }
+        catch (Exception) when (token.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            _error = "You do not have access to the reports of this line.";
+            _canRetry = false;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            _error = "The report could not be loaded.";
+            _canRetry = true;
+        }
+
+        _isLoading = false;
+    }
+
+    /// <summary>
+    /// Each iteration adds one case here: load with the service and convert to title, columns and rows.
+    /// Null means the view is not implemented yet.
+    /// </summary>
+    private Task<ReportTable?> BuildReportAsync(ReportSection section, CancellationToken ct) =>
+        section.Slug switch
+        {
+            "plans" => BuildPlansReportAsync(ct),
+            _ => Task.FromResult<ReportTable?>(null)
+        };
+
+    /// <summary>Plan creation (RF-27): newest plans first.</summary>
+    private async Task<ReportTable?> BuildPlansReportAsync(CancellationToken ct)
+    {
+        // Read the selection before awaiting: the user may change it while the request is running.
+        var line = _lines!.First(l => l.Id == _selectedLineId);
+        var plans = await ReportsService.LoadLinePlansAsync(line.Id, ct);
+
+        var rows = plans
+            .OrderByDescending(p => p.CreationDate)
+            .Select(ToPlanRow)
+            .ToArray();
+
+        return new ReportTable(
+            $"Plan creation - {line.Name}",
+            "Creation date",
+            ["Creator", "Preventive", "Corrective", "Predictive"],
+            rows);
+    }
+
+    private static string[] ToPlanRow(PlanReportModel plan)
+    {
+        // Accepts fractions (0 to 1) and percentages (0 to 100): the three proportions add up to the whole.
+        var scale = plan.Preventive + plan.Corrective + plan.Predictive <= 1.01 ? 100 : 1;
+
+        // Whole numbers, so the text order of the table matches the numeric order.
+        string Percent(double value) => $"{Math.Round(value * scale):0}%";
+
+        return
+        [
+            plan.CreationDate.ToString("yyyy-MM-dd"),
+            plan.CreatorName,
+            Percent(plan.Preventive),
+            Percent(plan.Corrective),
+            Percent(plan.Predictive)
+        ];
+    }
+
+    private async Task ExportAsync()
+    {
+        if (_table is null || _report is null)
+            return;
+
+        _isExporting = true;
+        _exportError = null;
+
+        try
+        {
+            var title = Uri.EscapeDataString($"{_report.Title} ({DateTime.Now:yyyy-MM-dd})");
+            using var response = await Http.PostAsJsonAsync($"api/table/pdf?title={title}", _table.GetSnapshot());
+            response.EnsureSuccessStatusCode();
+
+            using var reference = new DotNetStreamReference(await response.Content.ReadAsStreamAsync());
+            _downloadModule ??= await Js.InvokeAsync<IJSObjectReference>("import", "./js/download.js");
+            await _downloadModule.InvokeVoidAsync("downloadFile", $"report-{_current.Slug}.pdf", reference);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JSException or OperationCanceledException)
+        {
+            _exportError = "The PDF could not be exported.";
+        }
+        finally
+        {
+            _isExporting = false;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _loadCts?.Cancel();
+
+        if (_downloadModule is null)
+            return;
+
+        try
+        {
+            await _downloadModule.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // The connection is already gone; nothing to dispose.
+        }
+    }
+}
