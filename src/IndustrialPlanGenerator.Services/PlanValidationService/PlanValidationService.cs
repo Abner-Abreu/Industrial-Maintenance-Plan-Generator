@@ -62,6 +62,12 @@ public sealed class PlanValidationService(
             NewPlanRequired = validationInfo.NewPlanRequest
         };
 
+        // Keep the plan status in sync with the validation result. The plan is already
+        // tracked by EF Core, so assigning Status is enough to persist the update.
+        plan.Status = validationInfo.Result == ValidationResult.Approved
+            ? PlanStatus.Validated
+            : PlanStatus.Rejected;
+
         plan.PlanValidations.Add(validation);
         await uow.SaveChangesAsync();
 
