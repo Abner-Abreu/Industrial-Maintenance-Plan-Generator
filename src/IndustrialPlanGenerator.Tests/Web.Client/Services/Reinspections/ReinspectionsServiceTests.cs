@@ -770,17 +770,18 @@ public sealed class ReInspectionsServiceTests
     // ------------------------------ UpdateStatusAsync (REI-5) ------------------------------
 
     [Theory]
-    [InlineData(ReinspectionStatus.Pending)]
-    [InlineData(ReinspectionStatus.InProgress)]
-    [InlineData(ReinspectionStatus.Completed)]
-    public async Task UpdateStatusAsync_PutsTheStatusEndpoint(ReinspectionStatus status)
+    [InlineData(ReinspectionStatus.Pending, ReinspectionStatus.InProgress)]
+    [InlineData(ReinspectionStatus.InProgress, ReinspectionStatus.Completed)]
+    public async Task UpdateStatusAsync_PutsTheStatusEndpointWithTheTargetStatusInTheQuery(
+        ReinspectionStatus _, ReinspectionStatus target)
     {
         var handler = Respond(_ => Status(HttpStatusCode.OK));
 
-        await CreateService(handler).UpdateStatusAsync(ReinspectionId, status);
+        await CreateService(handler).UpdateStatusAsync(ReinspectionId, target);
 
         Assert.Equal(HttpMethod.Put, handler.Single.Method);
         Assert.Equal($"/api/reinspecciones/{ReinspectionId}/estado", handler.Single.Uri.AbsolutePath);
+        Assert.Equal($"status={target}", handler.Single.Uri.Query.TrimStart('?'));
     }
 
     [Theory]
