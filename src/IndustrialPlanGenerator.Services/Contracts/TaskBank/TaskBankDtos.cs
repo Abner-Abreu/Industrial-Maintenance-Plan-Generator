@@ -4,6 +4,19 @@ using TaskStatus = IndustrialPlanGenerator.Domain.Entities.TaskStatus;
 namespace IndustrialPlanGenerator.Services.Contracts.TaskBank;
 
 
+// Created to operate by rols
+
+/// <summary>
+/// Send the information necessary to resolve is user is a Tech
+/// </summary>
+/// <param name="isTech"> Boolean that say if user is a tech</param>
+/// <param name="techId"> Tech's id</param>
+public sealed record TaskUserTechInfo(bool isTech, Guid techId);
+
+
+
+
+
 // Tasks Bank-1
 
 /// <summary>

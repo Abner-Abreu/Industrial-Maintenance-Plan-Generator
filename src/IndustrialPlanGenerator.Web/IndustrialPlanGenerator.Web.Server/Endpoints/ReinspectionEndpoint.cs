@@ -40,21 +40,12 @@ public static class ReinspectionEndpoints
         .RequireAuthorization(policy => policy.RequireRole(Policies.Operator, Policies.Technician, Policies.PlantManager, Policies.Administrator));
         
         // REI-4: PUT /api/reinspecciones/{id}/resultado
-        reinspecciones.MapPut("/{id:guid}/resultado", PutManualResult)
-        .WithName("UpdateResults")
+        reinspecciones.MapPost("/{id:guid}/resultado", PutManualResult)
+        .WithName("CreateResults")
         .WithSummary("Update a reinspection with it's result")
         .Produces(StatusCodes.Status200OK)
         .ProducesProblem(StatusCodes.Status401Unauthorized)
         .ProducesProblem(StatusCodes.Status404NotFound)
-        .RequireAuthorization(policy => policy.RequireRole(Policies.Technician));
-
-        reinspecciones.MapPut("/{id:guid}/progreso", PutProgress)
-        .WithName("UpdateProgress")
-        .WithSummary("Update progress reinspection")
-        .Produces(StatusCodes.Status200OK)
-        .ProducesProblem(StatusCodes.Status401Unauthorized)
-        .ProducesProblem(StatusCodes.Status404NotFound)
-        .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
         .RequireAuthorization(policy => policy.RequireRole(Policies.Technician));
         
         return app;
@@ -64,12 +55,21 @@ public static class ReinspectionEndpoints
     /// <summary>
     /// Create a reinspection
     /// </summary>
+    /// <param name="user"> user info</param>
     /// <param name="reinspecciondata"> Information of the Reinspection</param>
     /// <param name="service"> Interface that implement the logic of Reinspections</param>
     /// <returns> Http Results: Created (dates of the reinspection), unprocessableEntity (if operator dont belong execution or the tech was not authorized in this line), NotFound(if execution or task wasn't found), Unauthorized (if wasn't found the user id)</returns>
     private static async Task<Results<Created<ReinspectionDto>, UnprocessableEntity, NotFound, UnauthorizedHttpResult>> CreateReinspection(ClaimsPrincipal user, ReinspectionCreateDto reinspectiondata, IReinspectionService service)
     {
-        var (result, notBelongExec, techUnauthorize, notFound) = await service.GenerateReinspection(reinspectiondata);
+        var userIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value
+        ?? user.FindFirst("sub")?.Value;
+
+        if(!Guid.TryParse(userIdClaim, out var userId))
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        var (result, notBelongExec, techUnauthorize, notFound) = await service.GenerateReinspection(reinspectiondata, userId);
 
         if (notFound)
         {
@@ -80,19 +80,30 @@ public static class ReinspectionEndpoints
             TypedResults.UnprocessableEntity();
         }
 
-        return TypedResults.Created($"api/reinspecciones/{result.id}", result);
+        return TypedResults.Created("", result);
     }
 
 
     /// <summary>
     /// Get inspection by Filter
     /// </summary>
+    /// <param name="user"> User info</param>
     /// <param name="filter"> filter</param>
     /// <param name="service"> Interface that implement the logic of Reinspections</param>
     /// <returns> Http Results: Ok (with a list of reinspections), Unauthorized (if can not get the user id)</returns>
     private static async Task<Results<Ok<List<ReinspectionDto>>, UnauthorizedHttpResult>> GetReinspectionsFiltered(ClaimsPrincipal user, [AsParameters] ReinspectionFilterDto filter, IReinspectionService service)
     {
-        List<ReinspectionDto> result = await service.GetReinspections(filter);
+        var userIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value
+        ?? user.FindFirst("sub")?.Value;
+
+        if(!Guid.TryParse(userIdClaim, out var userId))
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        ReinspectionUserInfo userInfo= new ReinspectionUserInfo(user.IsInRole(Policies.Technician), user.IsInRole(Policies.Operator),userId);
+
+        List<ReinspectionDto> result = await service.GetReinspections(userInfo, filter);
         return TypedResults.Ok(result);
     }
 
@@ -101,11 +112,22 @@ public static class ReinspectionEndpoints
     /// Get Reinspection by Id
     /// </summary>
     /// <param name="id"> Reinspection Id</param>
+    /// <param name="user"> User info</param>
     /// <param name="service"> Interface that implement the logic of Reinspections</param>
     /// <returns> Http Results: Ok (the reinspection), NotFound (reinspection not found), Unauthorized (was not obtain user Id)</returns>
     private static async Task<Results<Ok<ReinspectionDto>, NotFound, UnauthorizedHttpResult>> GetReinspectionsbyId(Guid id, ClaimsPrincipal user, IReinspectionService service)
     {
-        var (result, notFound, Unauthorized) = await service.GetReinspectionsbyId(id);
+        var userIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value
+        ?? user.FindFirst("sub")?.Value;
+
+        if(!Guid.TryParse(userIdClaim, out var userId))
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        ReinspectionUserInfo userInfo= new ReinspectionUserInfo(user.IsInRole(Policies.Technician), user.IsInRole(Policies.Operator),userId);
+
+        var (result, notFound, Unauthorized) = await service.GetReinspectionsbyId(id, userInfo);
         if (notFound)
         {
             return TypedResults.NotFound();
@@ -122,12 +144,23 @@ public static class ReinspectionEndpoints
     /// Insert result of a reinspection
     /// </summary>
     /// <param name="id"> reinspection's Id</param>
+    /// <param name="user"> user info</param>
     /// <param name="result"> manual result</param>
     /// <param name="service"> Interface that implement the logic of Reinspections</param>
     /// <returns> Http Results: Ok (sucefully), Unauthorized (If tech was the support tech or was unauthorized), NotFound (reinspection was not found)</returns>
     private static async Task<Results<Ok, UnauthorizedHttpResult, NotFound>> PutManualResult(Guid id, ClaimsPrincipal user, ReinspectionResultDto result, IReinspectionService service)
     {
-        var (NotFound, Unauthorized, unprocessableEntity) = await service.PutReinspectionResult(id, result);
+        var userIdClaim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value
+        ?? user.FindFirst("sub")?.Value;
+
+        if(!Guid.TryParse(userIdClaim, out var userId))
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        ReinspectionUserInfo userInfo= new ReinspectionUserInfo(user.IsInRole(Policies.Technician), user.IsInRole(Policies.Operator),userId);
+
+        var (NotFound, Unauthorized) = await service.PutReinspectionResult(id, userInfo, result);
         if (NotFound)
         {
             return TypedResults.NotFound();
@@ -139,30 +172,5 @@ public static class ReinspectionEndpoints
         return TypedResults.Ok();
     }
 
-
-    /// <summary>
-    /// Update the state of a reinspection
-    /// </summary>
-    /// <param name="id"> reinspection's Id</param>
-    /// <param name="service"> Interface that implement the logic of Reinspections</param>
-    /// <returns> Http Results: Ok (sucefully), Unauthorized (If tech was the support tech or was unauthorized), NotFound (reinspection was not found), UnprocessableEntity (reinspection status is not compatible with the request)</returns>
-    private static async Task<Results<Ok, UnauthorizedHttpResult, NotFound, UnprocessableEntity>> PutProgress(Guid id, IReinspectionService service)
-    {
-
-        var (NotFound, Unauthorized, unprocessableEntity) = await service.PutReinspectionStatus(id);
-        if (NotFound)
-        {
-            return TypedResults.NotFound();
-        }
-        if (Unauthorized)
-        {
-            return TypedResults.Unauthorized();
-        }
-        else if (unprocessableEntity)
-        {
-            return TypedResults.UnprocessableEntity();
-        }
-        return TypedResults.Ok();
-    }
 
 }
