@@ -111,9 +111,9 @@ public sealed class PlansService(
             {
                 Id = Guid.CreateVersion7(),
                 PlanId = newPlanId,
-                PreventiveProportion = criterias.typeCounter[MaintenanceType.Preventive] / criterias.totalTasks,
-                CorrectiveProportion = criterias.typeCounter[MaintenanceType.Corrective] / criterias.totalTasks,
-                PredictiveProportion = criterias.typeCounter[MaintenanceType.Predictive] / criterias.totalTasks,
+                PreventiveProportion = (double)criterias.typeCounter[MaintenanceType.Preventive] / criterias.totalTasks,
+                CorrectiveProportion = (double)criterias.typeCounter[MaintenanceType.Corrective] / criterias.totalTasks,
+                PredictiveProportion = (double)criterias.typeCounter[MaintenanceType.Predictive] / criterias.totalTasks,
                 TotalTasks = criterias.totalTasks,
                 SystemCoverage = criterias.systemCoverage
             },

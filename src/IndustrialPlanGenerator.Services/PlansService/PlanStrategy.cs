@@ -75,7 +75,7 @@ public sealed class SelectionbyTypeAndCoverage : ISelectionTask
             return desiredValue;
         }
 
-        double actualProp = count[type] / totalTasks;
+        double actualProp = (double)count[type] / totalTasks;
 
         return desiredValue - actualProp;
     }
