@@ -35,6 +35,7 @@ public partial class ReportsPage : IAsyncDisposable
     ];
 
     private ReportSection _current = Sections[0];
+    private bool _showHint;
     private IReadOnlyList<LineSummaryDto>? _lines;
 
     // Both selections live in the page, so they survive a change of section.
@@ -69,6 +70,7 @@ public partial class ReportsPage : IAsyncDisposable
     private Task SelectSectionAsync(ReportSection section)
     {
         _current = section;
+        _showHint = false;
         return LoadReportAsync();
     }
 

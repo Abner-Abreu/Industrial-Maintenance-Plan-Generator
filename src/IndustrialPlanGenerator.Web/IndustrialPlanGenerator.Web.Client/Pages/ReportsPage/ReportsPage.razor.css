@@ -69,3 +69,23 @@
 .export-error {
     color: var(--color-danger);
 }
+
+.report-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.report-header h2 {
+    margin: 0;
+}
+
+.hint {
+    margin: 0 0 0.75rem;
+    padding: 0.5rem 0.75rem;
+    border-left: 3px solid var(--color-accent);
+    border-radius: 0.25rem;
+    background: rgba(23, 104, 229, 0.06);
+    font-size: 0.875rem;
+}
