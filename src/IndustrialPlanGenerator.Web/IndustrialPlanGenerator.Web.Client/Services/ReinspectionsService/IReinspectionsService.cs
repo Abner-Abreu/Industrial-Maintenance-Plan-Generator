@@ -80,8 +80,8 @@ public interface IReInspectionsService
     /// is not allowed.
     /// </summary>
     /// <remarks>
-    /// The API currently only supports Pending to InProgress; it answers 422 for any other
-    /// transition (InProgress to Completed is not implemented by the backend yet).
+    /// The API only allows one step forward: Pending to InProgress, InProgress to Completed.
+    /// It answers 422 for any other change (e.g. skipping steps or going back).
     /// </remarks>
     Task UpdateStatusAsync(
         Guid reinspectionId, ReinspectionStatus status, CancellationToken ct = default);

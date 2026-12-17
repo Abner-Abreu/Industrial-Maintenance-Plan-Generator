@@ -126,13 +126,10 @@ public sealed class ReInspectionsService(HttpClient http, ILocalStorageService s
     public async Task UpdateStatusAsync(
         Guid reinspectionId, ReinspectionStatus status, CancellationToken ct = default)
     {
-        // The API derives the transition from the reinspection itself (only Pending -> InProgress
-        // is implemented so far); the requested status is kept for forward compatibility.
-        _ = status;
-
-        // The API answers 200 without a body.
+        // The API takes the target status in the query; it only allows one step forward
+        // and answers 200 without a body (422 when the change is not allowed).
         await SendCoreAsync(
-            HttpMethod.Put, $"{ReinspectionsUrl}/{reinspectionId}/estado", body: null, ct);
+            HttpMethod.Put, $"{ReinspectionsUrl}/{reinspectionId}/estado?status={status}", body: null, ct);
     }
 
     /// <inheritdoc />

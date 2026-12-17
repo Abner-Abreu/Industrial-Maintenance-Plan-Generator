@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using IndustrialPlanGenerator.Domain.Enums;
 using IndustrialPlanGenerator.Web.Server.Auth;
 using System.Security.Claims;
 using IndustrialPlanGenerator.Services.Contracts.Validations;
@@ -186,12 +187,13 @@ public static class ReinspectionEndpoints
     /// Update the state of a reinspection
     /// </summary>
     /// <param name="id"> reinspection's Id</param>
+    /// <param name="status"> target status, bound from the query (only one step forward: Pending to InProgress, InProgress to Completed)</param>
     /// <param name="service"> Interface that implement the logic of Reinspections</param>
     /// <returns> Http Results: Ok (sucefully), Unauthorized (If tech was the support tech or was unauthorized), NotFound (reinspection was not found), UnprocessableEntity (reinspection status is not compatible with the request)</returns>
-    private static async Task<Results<Ok, UnauthorizedHttpResult, NotFound, UnprocessableEntity>> PutProgress(Guid id, IReinspectionService service)
+    private static async Task<Results<Ok, UnauthorizedHttpResult, NotFound, UnprocessableEntity>> PutProgress(Guid id, ReinspectionStatus status, IReinspectionService service)
     {
 
-        var (NotFound, Unauthorized, unprocessableEntity) = await service.PutReinspectionStatus(id);
+        var (NotFound, Unauthorized, unprocessableEntity) = await service.PutReinspectionStatus(id, status);
         if (NotFound)
         {
             return TypedResults.NotFound();

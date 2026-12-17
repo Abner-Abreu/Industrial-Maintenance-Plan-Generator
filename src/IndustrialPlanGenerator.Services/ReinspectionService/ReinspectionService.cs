@@ -180,7 +180,7 @@ public sealed class ReinspectionService(
     }
 
 
-    public async Task<(bool notFound, bool Unauthorized, bool unprocessableEntity)> PutReinspectionStatus(Guid id)
+    public async Task<(bool notFound, bool Unauthorized, bool unprocessableEntity)> PutReinspectionStatus(Guid id, ReinspectionStatus status)
     {
         var reinspection = await uow.ReinspectionRequests.GetByIdAsync(id);
 
@@ -189,7 +189,15 @@ public sealed class ReinspectionService(
             return (true, false, false);
         }
 
-        if(reinspection.Status != ReinspectionStatus.Pending)
+        // The status can only move forward one step.
+        var allowed = reinspection.Status switch
+        {
+            ReinspectionStatus.Pending => status == ReinspectionStatus.InProgress,
+            ReinspectionStatus.InProgress => status == ReinspectionStatus.Completed,
+            _ => false
+        };
+
+        if (!allowed)
         {
             return (false, false, true);
         }
@@ -206,13 +214,14 @@ public sealed class ReinspectionService(
             return (false, true, false);
         }
 
+        // Starting the reinspection claims it for the current technician.
         if (reinspection.SupportTechnicianId == null)
         {
             reinspection.SupportTechnicianId = currentUser.Id;
             reinspection.Technician = (await uow.Technicians.GetByIdAsync(currentUser.Id))!;
         }
 
-        reinspection.Status = ReinspectionStatus.InProgress;
+        reinspection.Status = status;
 
         uow.ReinspectionRequests.Update(reinspection);
         await uow.SaveChangesAsync();

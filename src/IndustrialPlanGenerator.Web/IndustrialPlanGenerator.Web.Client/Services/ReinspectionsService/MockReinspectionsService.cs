@@ -163,9 +163,8 @@ public sealed class MockReInspectionsService : IReInspectionsService
     }
 
     /// <remarks>
-    /// Backend gap: this operation is required, but the API does not implement it yet
-    /// (reported to the backend owner). The behavior here, moving only forward,
-    /// is an assumption to be checked against the endpoint once it exists.
+    /// Mirrors the API: only one step forward is allowed
+    /// (Pending to InProgress, InProgress to Completed); anything else answers 422.
     /// </remarks>
     public async Task UpdateStatusAsync(
         Guid reinspectionId, ReinspectionStatus status, CancellationToken ct = default)
@@ -175,9 +174,16 @@ public sealed class MockReInspectionsService : IReInspectionsService
         var index = IndexOf(reinspectionId);
         var current = _reinspections[index];
 
-        if (status <= current.Item.Status)
+        var next = current.Item.Status switch
         {
-            throw Error(HttpStatusCode.UnprocessableEntity, "The status can only move forward.");
+            ReinspectionStatus.Pending => ReinspectionStatus.InProgress,
+            ReinspectionStatus.InProgress => ReinspectionStatus.Completed,
+            _ => (ReinspectionStatus?)null
+        };
+
+        if (next is null || status != next)
+        {
+            throw Error(HttpStatusCode.UnprocessableEntity, "The status can only move forward one step.");
         }
 
         _reinspections[index] = current with { Item = current.Item with { Status = status } };
