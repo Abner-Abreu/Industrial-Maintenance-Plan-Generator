@@ -47,7 +47,17 @@ public static class ReinspectionEndpoints
         .ProducesProblem(StatusCodes.Status401Unauthorized)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .RequireAuthorization(policy => policy.RequireRole(Policies.Technician));
-        
+
+        // REI-5: PUT /api/reinspecciones/{id}/estado
+        reinspecciones.MapPut("/{id:guid}/estado", PutProgress)
+        .WithName("UpdateReinspectionStatus")
+        .WithSummary("Update the state of a reinspection")
+        .Produces(StatusCodes.Status200OK)
+        .ProducesProblem(StatusCodes.Status401Unauthorized)
+        .ProducesProblem(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+        .RequireAuthorization(policy => policy.RequireRole(Policies.Technician));
+
         return app;
     }
 
