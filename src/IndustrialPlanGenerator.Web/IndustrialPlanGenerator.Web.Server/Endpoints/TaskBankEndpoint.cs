@@ -115,13 +115,13 @@ public static class TaskBankEndpoints
         TaskUserTechInfo userInfo = new TaskUserTechInfo(user.IsInRole(Policies.Technician),userId);
 
         var (result, notFound, notAuthorized) = await service.GetTaskbyId(userInfo, id);
-        if(notFound || result == null)
-        {
-            return TypedResults.NotFound();
-        }
-        else if (notAuthorized)
+        if (notAuthorized)
         {
             return TypedResults.Unauthorized();
+        }
+        else if(notFound || result == null)
+        {
+            return TypedResults.NotFound();
         }
         return TypedResults.Ok(result);
     }
