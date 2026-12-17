@@ -1,0 +1,240 @@
+@page "/my-plans"
+
+@using IndustrialPlanGenerator.Web.Client.Pages.MyPlansPage.Components
+@using IndustrialPlanGenerator.Web.Client.Services.MyPlansService
+@using IndustrialPlanGenerator.Web.Client.Services.MyPlansService.Models
+
+@attribute [Authorize(Roles = "Operator")]
+
+@implements IDisposable
+@inject IMyPlansService MyPlansService
+
+<h2 class="page-title">My Plans</h2>
+
+<div class="split-layout my-plans-layout">
+    <section class="split-panel my-plans-list-panel" aria-label="Assigned plans">
+        @if (_error is not null)
+        {
+            <div class="my-plans-state">
+                <p class="my-plans-message error" role="alert">@_error</p>
+                <button type="button" class="action-button secondary" @onclick="LoadAsync">
+                    Try again
+                </button>
+            </div>
+        }
+        else if (_plans is null)
+        {
+            <p class="my-plans-message" role="status">Loading plans…</p>
+        }
+        else if (_plans.Count == 0)
+        {
+            <p class="my-plans-message">You have no plans assigned.</p>
+        }
+        else
+        {
+            <AssignedPlansList Plans="_plans"
+                               SelectedAssignmentId="_selected?.AssignmentId"
+                               OnSelect="Select" />
+        }
+    </section>
+
+    <section class="split-panel my-plans-detail-panel" aria-live="polite">
+        @if (_notice is not null)
+        {
+            <p class="my-plans-notice" role="status">@_notice</p>
+        }
+
+        @if (_selected is null)
+        {
+            <p class="my-plans-message">Select a plan to see its tasks.</p>
+        }
+        else
+        {
+            <PlanTasksPanel Plan="_selected"
+                            OnRecord="OpenExecutionForm"
+                            IsSaving="_isSaving" />
+
+            @if (_showExecutionForm)
+            {
+                <ExecutionForm Tasks="RecordableTasks"
+                               IsSaving="_isSaving"
+                               Error="@_formError"
+                               OnSave="SaveExecutionAsync"
+                               OnCancel="CloseExecutionForm" />
+            }
+        }
+    </section>
+</div>
+
+@code {
+    private readonly CancellationTokenSource _cts = new();
+    private IReadOnlyList<MyPlanItem>? _plans;
+    private MyPlanItem? _selected;
+    private string? _error;
+    private string? _formError;
+    private string? _notice;
+    private bool _isSaving;
+    private bool _showExecutionForm;
+
+    private IReadOnlyList<MyPlanTaskItem> RecordableTasks =>
+        _selected?.Tasks
+            .Where(task => task.State != TaskExecutionState.Completed)
+            .ToList() ?? [];
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    /// <summary>
+    /// Loads the plans assigned to the operator and selects the first one.
+    /// </summary>
+    private async Task LoadAsync()
+    {
+        _plans = null;
+        _selected = null;
+        _showExecutionForm = false;
+        _error = null;
+        _formError = null;
+        _notice = null;
+
+        try
+        {
+            var result = await MyPlansService.LoadMyPlansAsync(_cts.Token);
+            if (!result.IsSuccess)
+            {
+                _error = result.ErrorMessage;
+                return;
+            }
+
+            _plans = result.Data ?? [];
+            _selected = _plans.FirstOrDefault();
+        }
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested)
+        {
+            // The page was left before the request finished.
+        }
+    }
+
+    /// <summary>Shows the tasks of the selected plan.</summary>
+    private void Select(MyPlanItem plan)
+    {
+        if (_isSaving)
+        {
+            return;
+        }
+
+        _selected = plan;
+        _showExecutionForm = false;
+        _formError = null;
+        _notice = null;
+    }
+
+    /// <summary>Opens the execution form for the recordable tasks of the plan.</summary>
+    private void OpenExecutionForm()
+    {
+        if (RecordableTasks.Count == 0)
+        {
+            return;
+        }
+
+        _showExecutionForm = true;
+        _formError = null;
+        _notice = null;
+    }
+
+    /// <summary>Closes the execution form without recording anything.</summary>
+    private void CloseExecutionForm()
+    {
+        _showExecutionForm = false;
+        _formError = null;
+    }
+
+    /// <summary>
+    /// Records the execution of the selected task and refreshes the plan in memory.
+    /// </summary>
+    private async Task SaveExecutionAsync(ExecutionForm.ExecutionInput input)
+    {
+        if (_selected is null || _isSaving)
+        {
+            return;
+        }
+
+        var task = _selected.Tasks.FirstOrDefault(item => item.Id == input.TaskId);
+        if (task is null || task.State == TaskExecutionState.Completed)
+        {
+            return;
+        }
+
+        var assignmentId = _selected.AssignmentId;
+
+        _isSaving = true;
+        _formError = null;
+
+        try
+        {
+            var result = await MyPlansService.RecordExecutionAsync(
+                assignmentId,
+                task.Id,
+                input.Completed,
+                input.Observations,
+                _cts.Token);
+
+            if (!result.IsSuccess)
+            {
+                _formError = result.ErrorMessage;
+                return;
+            }
+
+            if (result.Data is { } record)
+            {
+                ApplyExecution(assignmentId, task, record, input.Completed);
+            }
+
+            _showExecutionForm = false;
+            _notice = "Execution recorded.";
+        }
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested)
+        {
+            // The page was left before the request finished.
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    /// <summary>
+    /// Replaces the recorded task and keeps the selected plan and its progress in sync.
+    /// </summary>
+    private void ApplyExecution(
+        Guid assignmentId,
+        MyPlanTaskItem task,
+        TaskExecutionItem record,
+        bool completed)
+    {
+        if (_plans is null)
+        {
+            return;
+        }
+
+        var updatedTask = task with
+        {
+            State = completed ? TaskExecutionState.Completed : TaskExecutionState.NotCompleted,
+            Executions = task.Executions.Prepend(record).ToList()
+        };
+
+        var updatedPlans = _plans
+            .Select(plan => plan.AssignmentId == assignmentId
+                ? plan with
+                {
+                    Tasks = plan.Tasks
+                        .Select(item => item.Id == task.Id ? updatedTask : item)
+                        .ToList()
+                }
+                : plan)
+            .ToList();
+
+        _plans = updatedPlans;
+        _selected = updatedPlans.FirstOrDefault(plan => plan.AssignmentId == assignmentId);
+    }
+
+    public void Dispose() => _cts.Cancel();
+}

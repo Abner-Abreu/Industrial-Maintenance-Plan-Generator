@@ -1,0 +1,202 @@
+@using System.Globalization
+@using System.IO
+@using IndustrialPlanGenerator.Web.Client.Components.Table
+@using IndustrialPlanGenerator.Web.Client.Services.MyPlansService
+@using IndustrialPlanGenerator.Web.Client.Services.MyPlansService.Models
+
+@* Tasks of the plan selected by the signed-in operator.
+   SortableTable provides the column sorting and the snapshot used for the
+   PDF export (RF-23). *@
+
+@implements IAsyncDisposable
+
+@inject IMyPlansService MyPlansService
+@inject IJSRuntime Js
+
+<div class="plan-tasks-panel">
+    <header class="plan-summary">
+        <div class="plan-summary-main">
+            <h3 class="plan-title">@Plan.LineName</h3>
+            <p class="plan-meta">Assigned on @FormatDate(Plan.AssignedOn)</p>
+        </div>
+        <span class="plan-progress">@Plan.CompletedTasks/@Plan.TotalTasks completed</span>
+    </header>
+
+    @if (Plan.Tasks.Count == 0)
+    {
+        <p class="plan-empty">This plan has no tasks.</p>
+    }
+    else
+    {
+        <div class="plan-actions">
+            @if (CanRecord)
+            {
+                <button type="button"
+                        class="action-button"
+                        disabled="@IsSaving"
+                        @onclick="() => OnRecord.InvokeAsync()">
+                    Record execution
+                </button>
+            }
+
+            <button type="button"
+                    class="action-button secondary"
+                    disabled="@_isExporting"
+                    @onclick="ExportAsync">
+                @(_isExporting ? "Exporting…" : "Export PDF")
+            </button>
+        </div>
+
+        <div class="plan-table">
+            <SortableTable @ref="_table"
+                           Rows="_rows"
+                           Titles="_titles"
+                           NameTitle="Task"
+                           MaxHeight="min(28rem, 50vh)"
+                           MaxWidth="100%"
+                           AriaLabel="Plan tasks" />
+        </div>
+
+        @if (_exportError is not null)
+        {
+            <p class="plan-error" role="alert">@_exportError</p>
+        }
+    }
+</div>
+
+@code {
+    /// <summary>Plan selected by the operator.</summary>
+    [Parameter, EditorRequired]
+    public MyPlanItem Plan { get; set; } = default!;
+
+    /// <summary>Raised when the operator chooses to record an execution.</summary>
+    [Parameter]
+    public EventCallback OnRecord { get; set; }
+
+    /// <summary>Disables the recording action while a request is in progress.</summary>
+    [Parameter]
+    public bool IsSaving { get; set; }
+
+    private readonly string[] _titles = ["Type", "Criticality", "Status", "Last execution", "Observations"];
+    private List<string[]> _rows = [];
+    private MyPlanItem? _lastPlan;
+    private SortableTable? _table;
+    private IJSObjectReference? _downloadModule;
+    private bool _isExporting;
+    private string? _exportError;
+
+    private bool CanRecord => Plan.Tasks.Any(task => task.State != TaskExecutionState.Completed);
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_lastPlan, Plan))
+        {
+            return;
+        }
+
+        _lastPlan = Plan;
+        _rows = BuildRows(Plan);
+        _exportError = null;
+    }
+
+    /// <summary>
+    /// Maps the plan tasks to the SortableTable contract:
+    /// [task, type, criticality, status, last execution, observations].
+    /// </summary>
+    private static List<string[]> BuildRows(MyPlanItem plan)
+    {
+        return plan.Tasks.Select(task =>
+        {
+            var latest = task.Executions.FirstOrDefault();
+            var observations = string.IsNullOrWhiteSpace(latest?.Observations)
+                ? "—"
+                : latest!.Observations!;
+
+            return new[]
+            {
+                $"{task.Order}. {task.Description}",
+                task.Type.ToString(),
+                task.Criticality.ToString(),
+                FormatState(task.State),
+                latest?.Date is { } date
+                    ? date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                    : "—",
+                observations
+            };
+        }).ToList();
+    }
+
+    /// <summary>Exports the visible tasks table to a PDF (RF-23).</summary>
+    private async Task ExportAsync()
+    {
+        if (_table is null || Plan.Tasks.Count == 0 || _isExporting)
+        {
+            return;
+        }
+
+        _isExporting = true;
+        _exportError = null;
+
+        try
+        {
+            var result = await MyPlansService.ExportTasksPdfAsync(
+                _table.GetSnapshot(),
+                $"My Plans - {Plan.LineName}");
+
+            if (!result.IsSuccess || result.Data is null)
+            {
+                _exportError = result.ErrorMessage ?? "Failed to export the PDF.";
+                return;
+            }
+
+            await using var pdfStream = new MemoryStream(result.Data);
+            using var pdfReference = new DotNetStreamReference(pdfStream);
+
+            _downloadModule ??= await Js.InvokeAsync<IJSObjectReference>(
+                "import", "./js/Download.js");
+            await _downloadModule.InvokeVoidAsync(
+                "downloadFile", "my-plans-tasks.pdf", pdfReference);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The browser disconnected before the download completed.
+        }
+        catch (Exception ex)
+        {
+            _exportError = ex.Message;
+        }
+        finally
+        {
+            _isExporting = false;
+        }
+    }
+
+    /// <summary>Formats the assignment date with the same pattern used by the other pages.</summary>
+    private static string FormatDate(DateOnly date)
+        => date.ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
+
+    /// <summary>Returns the execution state as display text.</summary>
+    private static string FormatState(TaskExecutionState state) => state switch
+    {
+        TaskExecutionState.Completed => "Completed",
+        TaskExecutionState.NotCompleted => "Not completed",
+        _ => "Pending"
+    };
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_downloadModule is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _downloadModule.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // The browser session has already ended.
+        }
+    }
+}

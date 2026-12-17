@@ -1,0 +1,26 @@
+/* Selectable list of the operator's plans. The shared list-item pattern and
+   colors come from app.css; this file only adjusts spacing and long text. */
+
+.plan-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.plan-list .list-item {
+    box-sizing: border-box;
+    padding: 0.75rem;
+}
+
+.plan-list .list-item-title {
+    overflow-wrap: anywhere;
+}
+
+.plan-list .list-item-subtitle,
+.plan-list .list-item-meta {
+    font-variant-numeric: tabular-nums;
+}
+
+.plan-list .list-item-meta {
+    white-space: nowrap;
+}
