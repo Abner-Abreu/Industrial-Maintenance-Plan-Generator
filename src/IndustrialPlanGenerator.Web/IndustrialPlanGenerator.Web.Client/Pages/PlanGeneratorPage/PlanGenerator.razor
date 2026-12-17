@@ -1,0 +1,340 @@
+@page "/plan-generator"
+@attribute [Authorize(Roles = "Technician")]
+@using IndustrialPlanGenerator.Services.Contracts.Plans
+@using IndustrialPlanGenerator.Web.Client.Pages.PlanGeneratorPage.Components
+@using IndustrialPlanGenerator.Web.Client.Services.PlanGeneratorService
+@using IndustrialPlanGenerator.Web.Client.Services.PlanGeneratorService.Models
+@inject IPlanGeneratorService PlanGeneratorService
+
+<PageTitle>Plan Generator</PageTitle>
+
+<h2 class="page-title">Plan Generator</h2>
+
+@* The global .split-layout provides the page grid; the page CSS adjusts the
+   columns and makes the preview span both. *@
+<div class="split-layout">
+
+    @* ── Left column: line selector, tasks and the optional checked subset. ── *@
+    <section class="split-panel" aria-labelledby="tasks-heading">
+        <h3 id="tasks-heading" class="page-subtitle">Task pool</h3>
+
+        @if (_isLoadingLines)
+        {
+            <p>Loading lines...</p>
+        }
+        else if (_linesError is not null)
+        {
+            <p role="alert">@_linesError</p>
+            <button type="button" class="action-button secondary" @onclick="LoadLinesAsync">
+                Retry
+            </button>
+        }
+        else if (_lines.Count == 0)
+        {
+            <p>No lines available.</p>
+        }
+        else
+        {
+            <div class="line-field">
+                <label for="generator-line" class="form-label">Line</label>
+                <select id="generator-line"
+                        class="form-control"
+                        value="@_selectedLineId"
+                        disabled="@(_isLoadingContext || _isSaving)"
+                        @onchange="OnLineChangedAsync">
+                    <option value="">Select a line...</option>
+                    @foreach (var line in _lines)
+                    {
+                        <option value="@line.Id">@line.Name (@line.SystemCount systems)</option>
+                    }
+                </select>
+            </div>
+
+            @if (_isLoadingContext)
+            {
+                <p>Loading tasks...</p>
+            }
+            else if (_contextError is not null)
+            {
+                <p role="alert">@_contextError</p>
+                <button type="button" class="action-button secondary" @onclick="ReloadContextAsync">
+                    Retry
+                </button>
+            }
+            else if (_context is not null)
+            {
+                <TaskPoolPanel Tasks="_context.Tasks"
+                               SelectedTaskIds="_checkedTaskIds"
+                               SelectedTaskIdsChanged="OnTaskSelectionChangedAsync"
+                               Disabled="_isSaving" />
+            }
+        }
+    </section>
+
+    @* ── Right column: strategy, proportions, coverage, total count and threshold. ── *@
+    <section class="split-panel" aria-labelledby="parameters-heading">
+        <h3 id="parameters-heading" class="page-subtitle">Generation parameters</h3>
+
+        <GenerationParametersPanel Parameters="_parameters"
+                                   Strategy="_strategy"
+                                   Disabled="_context is null || _isSaving"
+                                   ParametersChanged="OnParametersChangedAsync"
+                                   StrategyChanged="OnStrategyChangedAsync" />
+    </section>
+
+    @* ── Full-width preview: criteria, selected tasks and save action. ── *@
+    <section class="split-panel span-all" aria-labelledby="preview-heading">
+        <h3 id="preview-heading" class="page-subtitle">Preview</h3>
+
+        <PreviewPanel Preview="_preview"
+                      Parameters="_parameters"
+                      CanGenerate="_context is not null"
+                      IsGenerating="_isPreviewing"
+                      IsSaving="_isSaving"
+                      ErrorMessage="@_previewError"
+                      SaveError="@_saveError"
+                      SavedPlan="_savedPlan"
+                      GenerateRequested="GeneratePreviewAsync"
+                      SaveRequested="SavePlanAsync" />
+    </section>
+</div>
+
+@code {
+    private List<LineSummaryDto> _lines = [];
+    private Guid? _selectedLineId;
+
+    private bool _isLoadingLines = true;
+    private string? _linesError;
+
+    private LineContext? _context;
+    private bool _isLoadingContext;
+    private string? _contextError;
+
+    // Checked tasks restrict the generator's candidate pool. The page owns the
+    // selection so it can build the request later.
+    private HashSet<Guid> _checkedTaskIds = [];
+
+    // Defaults: a 50/30/20 mix, ten tasks, full system coverage and a medium
+    // criticality threshold. The technician can tune all of them.
+    private GenerationParameters _parameters = new(50, 30, 20, 10, 100, Criticality.Medium);
+    private GenerationStrategy _strategy = GenerationStrategy.TypeAndCoverage;
+
+    // Preview and save state. The request is kept next to the preview so the
+    // plan is created from the exact snapshot the technician approved.
+    private PlanPreview? _preview;
+    private PlanGenerationRequest? _previewRequest;
+    private bool _isPreviewing;
+    private string? _previewError;
+
+    private bool _isSaving;
+    private string? _saveError;
+    private PlanDto? _savedPlan;
+
+    // Every input change bumps these tokens, so late responses from a previous
+    // line, parameter set or save attempt are ignored.
+    private int _previewToken;
+    private int _saveToken;
+
+    protected override Task OnInitializedAsync() => LoadLinesAsync();
+
+    /// <summary>Loads the lines where the technician can generate plans (LIN-1 + USR-2).</summary>
+    private async Task LoadLinesAsync()
+    {
+        _isLoadingLines = true;
+        _linesError = null;
+
+        var result = await PlanGeneratorService.GetLinesAsync();
+
+        if (result.IsSuccess && result.Data is not null)
+        {
+            _lines = result.Data.ToList();
+
+            // The previous selection may not be available anymore after a reload.
+            if (_selectedLineId is { } selectedId &&
+                _lines.All(line => line.Id != selectedId))
+            {
+                _selectedLineId = null;
+                _context = null;
+                _contextError = null;
+                _checkedTaskIds.Clear();
+                InvalidatePreview();
+            }
+        }
+        else
+        {
+            _lines = [];
+            _linesError = result.ErrorMessage ?? "Failed to load your generation lines.";
+        }
+
+        _isLoadingLines = false;
+    }
+
+    /// <summary>Loads the tasks and systems of the selected line (TAR-1 + SIS-1).</summary>
+    private async Task OnLineChangedAsync(ChangeEventArgs args)
+    {
+        _selectedLineId = Guid.TryParse(args.Value?.ToString(), out var lineId)
+            ? lineId
+            : null;
+
+        _context = null;
+        _contextError = null;
+        _checkedTaskIds.Clear();
+        InvalidatePreview();
+
+        // Clearing the selection cancels the visible loading state; a late response
+        // from the previous line is discarded by the guard in LoadContextAsync.
+        _isLoadingContext = false;
+
+        if (_selectedLineId is { } selectedId)
+        {
+            await LoadContextAsync(selectedId);
+        }
+    }
+
+    private async Task LoadContextAsync(Guid lineId)
+    {
+        _isLoadingContext = true;
+        _contextError = null;
+
+        var result = await PlanGeneratorService.GetLineContextAsync(lineId);
+
+        // Ignore a late response when the technician already chose another line.
+        if (_selectedLineId != lineId)
+        {
+            return;
+        }
+
+        if (result.IsSuccess && result.Data is not null)
+        {
+            _context = result.Data;
+        }
+        else
+        {
+            _context = null;
+            _contextError = result.ErrorMessage ?? "Failed to load the tasks of the line.";
+        }
+
+        _isLoadingContext = false;
+    }
+
+    private Task ReloadContextAsync() =>
+        _selectedLineId is { } lineId ? LoadContextAsync(lineId) : Task.CompletedTask;
+
+    /// <summary>Keeps the checked subset owned by the page.</summary>
+    private Task OnTaskSelectionChangedAsync(IReadOnlyCollection<Guid> taskIds)
+    {
+        _checkedTaskIds = taskIds.ToHashSet();
+        InvalidatePreview();
+        return Task.CompletedTask;
+    }
+
+    private Task OnParametersChangedAsync(GenerationParameters parameters)
+    {
+        _parameters = parameters;
+        InvalidatePreview();
+        return Task.CompletedTask;
+    }
+
+    private Task OnStrategyChangedAsync(GenerationStrategy strategy)
+    {
+        _strategy = strategy;
+        InvalidatePreview();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Runs PLN-1 with the current inputs and keeps the request that produced the result.</summary>
+    private async Task GeneratePreviewAsync()
+    {
+        if (_selectedLineId is not { } lineId || _context is null)
+        {
+            return;
+        }
+
+        var token = ++_previewToken;
+        var request = BuildRequest(lineId);
+
+        _preview = null;
+        _previewRequest = null;
+        _previewError = null;
+        _saveError = null;
+        _savedPlan = null;
+        _isPreviewing = true;
+
+        var result = await PlanGeneratorService.PreviewAsync(request);
+
+        // A line, task or parameter change while the call was running wins.
+        if (token != _previewToken)
+        {
+            return;
+        }
+
+        if (result.IsSuccess && result.Data is not null)
+        {
+            _preview = result.Data;
+            _previewRequest = request;
+        }
+        else
+        {
+            _previewError = result.ErrorMessage ?? "Failed to generate the preview.";
+        }
+
+        _isPreviewing = false;
+    }
+
+    /// <summary>Saves the exact snapshot that produced the visible preview (PLN-2).</summary>
+    private async Task SavePlanAsync()
+    {
+        if (_previewRequest is not { } request || _savedPlan is not null)
+        {
+            return;
+        }
+
+        var token = ++_saveToken;
+        _isSaving = true;
+        _saveError = null;
+
+        var result = await PlanGeneratorService.CreateAsync(request);
+
+        if (token != _saveToken)
+        {
+            return;
+        }
+
+        if (result.IsSuccess && result.Data is not null)
+        {
+            _savedPlan = result.Data;
+        }
+        else
+        {
+            _saveError = result.ErrorMessage ?? "Failed to save the plan.";
+        }
+
+        _isSaving = false;
+    }
+
+    /// <summary>Builds the request from the line, the checked subset and the parameters.</summary>
+    private PlanGenerationRequest BuildRequest(Guid lineId)
+    {
+        var selectedTasks = _context?.Tasks
+            .Where(task => _checkedTaskIds.Contains(task.Id))
+            .ToList() ?? [];
+
+        return new PlanGenerationRequest(lineId, _parameters, selectedTasks, _strategy);
+    }
+
+    /// <summary>Drops the preview and any saved result when an input changes.</summary>
+    private void InvalidatePreview()
+    {
+        _previewToken++;
+        _saveToken++;
+
+        _preview = null;
+        _previewRequest = null;
+        _previewError = null;
+        _saveError = null;
+        _savedPlan = null;
+
+        _isPreviewing = false;
+        _isSaving = false;
+    }
+}

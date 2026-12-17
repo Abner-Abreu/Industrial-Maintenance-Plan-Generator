@@ -1,0 +1,76 @@
+@* Grouped view of the plan comparison: line, then plan, then one row per system. *@
+
+@foreach (var line in Report.Lines)
+{
+    <section class="line-group">
+        <h3 class="h5 line-title">@line.Name</h3>
+
+        @if (line.Plans.Count == 0)
+        {
+            <p class="empty">No plans for this line</p>
+        }
+
+        @for (var i = 0; i < line.Plans.Count; i++)
+        {
+            var plan = line.Plans[i];
+
+            <article class="plan" @key="i">
+                <header class="plan-header">
+                    <div>
+                        <h4 class="h6 plan-label">@plan.Label</h4>
+                        @if (plan.Details.Length > 0)
+                        {
+                            <span class="plan-details">@plan.Details</span>
+                        }
+                    </div>
+                    <div class="plan-status">
+                        <span>@plan.TaskCountText</span>
+                        <span class="badge @(plan.CriteriaMet ? "text-bg-success" : "text-bg-warning")">
+                            @plan.CriteriaText
+                        </span>
+                    </div>
+                </header>
+
+                <div class="table-responsive">
+                    <table class="table table-sm" aria-label="@($"{line.Name}, {plan.Label}")">
+                        <thead>
+                            <tr>
+                                <th scope="col">System</th>
+                                <th scope="col" class="number">Low</th>
+                                <th scope="col" class="number">Medium</th>
+                                <th scope="col" class="number">High</th>
+                                <th scope="col" class="number">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in plan.Systems)
+                            {
+                                <tr>
+                                    <th scope="row">@row.System</th>
+                                    @Counts(row)
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <th scope="row">@plan.Totals.System</th>
+                                @Counts(plan.Totals)
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </article>
+        }
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public ComparisonReport Report { get; set; } = default!;
+
+    private RenderFragment Counts(ComparisonRow row) => @<text>
+        @foreach (var count in new[] { row.Low, row.Medium, row.High, row.Total })
+        {
+            <td class="number @(count == 0 ? "zero" : null)">@count</td>
+        }
+    </text>;
+}

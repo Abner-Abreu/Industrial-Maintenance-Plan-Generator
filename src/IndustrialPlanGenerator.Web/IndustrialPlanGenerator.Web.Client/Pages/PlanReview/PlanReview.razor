@@ -1,0 +1,108 @@
+@page "/plan-review"
+@using IndustrialPlanGenerator.Web.Client.Pages.PlanReview.Components
+
+@* ─────────────────────────────────────────────────────────────────────────────
+   PlanReview (issue #45) — Plan Review & Validation page (RF-12, RF-19, RF-23).
+   Shell page for the Plant Manager, organized in two tabs:
+   - Pending: the plans queue (PlanList) + the dossier and validation form
+     (PlanDetail) — where RF-12 happens.
+   - Validated: the recorded validations in a sortable, exportable table
+     (ValidatedPlansList) — where RF-19 and RF-23 happen.
+   The page owns no data logic — each component loads itself; the page only
+   switches tabs and wires the communication between the components.
+   ───────────────────────────────────────────────────────────────────────────── *@
+
+<PageTitle>Plan Review & Validation</PageTitle>
+
+<AuthorizeView Roles="@ClientRolesManagement.Line">
+    <Authorized>
+        <div class="plan-review-container">
+
+            <!-- Header with the Pending | Validated tab switcher -->
+            <div class="plan-review-header">
+                <h2 class="page-title">Plan Review & Validation</h2>
+                <div class="plan-review-tabs">
+                    <button type="button"
+                            class="action-button secondary tab-button @(_activeTab == Tab.Pending ? "active" : "")"
+                            @onclick="() => SelectTab(Tab.Pending)">
+                        Pending
+                    </button>
+                    <button type="button"
+                            class="action-button secondary tab-button @(_activeTab == Tab.Validated ? "active" : "")"
+                            @onclick="() => SelectTab(Tab.Validated)">
+                        Validated
+                    </button>
+                </div>
+            </div>
+
+            <div class="plan-review-content">
+                @if (_activeTab == Tab.Pending)
+                {
+                    <!-- Left panel: pending plans queue -->
+                    <div class="plan-review-left-panel">
+                        <PlanList @ref="_planListRef" OnPlanSelected="OnPlanSelected" />
+                    </div>
+
+                    <!-- Right panel: plan dossier + validation form (RF-12) -->
+                    <div class="plan-review-right-panel">
+                        <PlanDetail SelectedPlanId="_selectedPlanId" OnPlanValidated="OnPlanValidated" />
+                    </div>
+                }
+                else
+                {
+                    <!-- Recorded validations, sortable and exportable (RF-19, RF-23) -->
+                    <div class="plan-review-full-panel">
+                        <ValidatedPlansList />
+                    </div>
+                }
+            </div>
+        </div>
+    </Authorized>
+    <NotAuthorized>
+        <div class="error-state">
+            <p>You do not have permission to access this page.</p>
+        </div>
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    // Reference to refresh the pending queue after a validation.
+    private PlanList? _planListRef;
+
+    // The plan currently selected in the list. Null = right panel placeholder.
+    private Guid? _selectedPlanId;
+
+    private Tab _activeTab = Tab.Pending;
+
+    private enum Tab
+    {
+        Pending,
+        Validated
+    }
+
+    private void SelectTab(Tab tab)
+    {
+        _activeTab = tab;
+    }
+
+    private void OnPlanSelected(Guid planId)
+    {
+        _selectedPlanId = planId;
+    }
+
+    private async Task OnPlanValidated()
+    {
+        // The validated plan leaves the pending list: refresh the list and clear
+        // the selection so the right panel returns to its placeholder.
+        _selectedPlanId = null;
+
+        if (_planListRef is not null)
+        {
+            await _planListRef.RefreshAsync();
+        }
+
+        // The Validated tab does not need a manual refresh: its component is
+        // recreated every time the tab is opened, so it always fetches the
+        // current data on entry.
+    }
+}

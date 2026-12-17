@@ -1,0 +1,217 @@
+@using System.Globalization
+@using IndustrialPlanGenerator.Services.Contracts.Reinspection
+@using IndustrialPlanGenerator.Web.Client.Services.ReInspectionsService
+@using IndustrialPlanGenerator.Web.Client.Services.ReInspectionsService.Models
+
+@implements IDisposable
+@inject IReInspectionsService ReInspections
+
+@* Form to request a reinspection (REI-1, RF-15). Operator only. *@
+
+<h2 class="form-title">Request reinspection</h2>
+
+<form class="reinspection-request-form" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+    <fieldset disabled="@_submitting">
+        <div class="field">
+            <label class="form-label" for="request-line">Line</label>
+            <select id="request-line" class="form-control" @bind="_lineId" @bind:after="LoadLineDataAsync">
+                <option value="">Select a line</option>
+                @foreach (var line in Lines)
+                {
+                    <option value="@line.Id">@line.Name</option>
+                }
+            </select>
+        </div>
+
+        <div class="field">
+            <label class="form-label" for="request-execution">Non-compliant execution</label>
+            <select id="request-execution" class="form-control" @bind="_executionId"
+                    disabled="@(_lineId is null || _loading || _executions.Count == 0)">
+                <option value="">Select an execution</option>
+                @foreach (var execution in _executions)
+                {
+                    <option value="@execution.ExecutionId">@execution.TaskDescription (@Format(execution.AssignationDate))</option>
+                }
+            </select>
+
+            @if (_loading)
+            {
+                <span class="hint" role="status">Loading…</span>
+            }
+            else if (_executionsError)
+            {
+                <span class="hint error" role="alert">
+                    Executions could not be loaded.
+                    <button type="button" class="link-button" @onclick="LoadLineDataAsync">Retry</button>
+                </span>
+            }
+            else if (_lineId is not null && _executions.Count == 0)
+            {
+                <span class="hint">This line has no executions to reinspect.</span>
+            }
+        </div>
+
+        @if (SelectedExecution is { } selected)
+        {
+            <dl class="summary">
+                <dt>Criticality</dt>
+                <dd>@selected.Criticality</dd>
+                <dt>Assignation date</dt>
+                <dd>@Format(selected.AssignationDate)</dd>
+                <dt>Execution comments</dt>
+                <dd>@(selected.ExecutionComments ?? "No comments")</dd>
+            </dl>
+        }
+
+        <div class="field">
+            <label class="form-label" for="request-technician">Support technician (optional)</label>
+            <select id="request-technician" class="form-control" @bind="_technicianId"
+                    disabled="@(_lineId is null || _loading)">
+                <option value="">None</option>
+                @foreach (var technician in _technicians)
+                {
+                    <option value="@technician.Id">@technician.Name</option>
+                }
+            </select>
+            @if (_techniciansError)
+            {
+                <span class="hint error" role="alert">Technicians could not be loaded.</span>
+            }
+        </div>
+
+        <div class="field">
+            <label class="form-label" for="request-comments">Comments</label>
+            <textarea id="request-comments" class="form-control" rows="4" @bind="_comments"></textarea>
+        </div>
+
+        @if (_submitError is not null)
+        {
+            <p class="hint error" role="alert">@_submitError</p>
+        }
+
+        <div class="actions">
+            <button type="button" class="action-button secondary" @onclick="OnCancel">Cancel</button>
+            <button type="submit" class="action-button" disabled="@(SelectedExecution is null)">
+                @(_submitting ? "Sending…" : "Send request")
+            </button>
+        </div>
+    </fieldset>
+</form>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<LineSummaryDto> Lines { get; set; } = [];
+
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    [Parameter]
+    public EventCallback<ReinspectionItem> OnCreated { get; set; }
+
+    private IReadOnlyList<ExecutionOption> _executions = [];
+    private IReadOnlyList<LineTechnicianDto> _technicians = [];
+
+    private Guid? _lineId;
+    private Guid? _executionId;
+    private Guid? _technicianId;
+    private string _comments = string.Empty;
+
+    private bool _loading;
+    private bool _submitting;
+    private bool _executionsError;
+    private bool _techniciansError;
+    private string? _submitError;
+
+    private CancellationTokenSource? _loadCts;
+
+    private ExecutionOption? SelectedExecution =>
+        _executions.FirstOrDefault(execution => execution.ExecutionId == _executionId);
+
+    private async Task LoadLineDataAsync()
+    {
+        _loadCts?.Cancel();
+        var cts = _loadCts = new CancellationTokenSource();
+
+        // Selections belong to the previous line.
+        _executions = [];
+        _technicians = [];
+        _executionId = null;
+        _technicianId = null;
+        _executionsError = false;
+        _techniciansError = false;
+        _submitError = null;
+        _loading = _lineId is not null;
+
+        if (_lineId is not { } lineId) return;
+
+        await Task.WhenAll(
+            LoadExecutionsAsync(lineId, cts.Token),
+            LoadTechniciansAsync(lineId, cts.Token));
+
+        if (!cts.IsCancellationRequested) _loading = false;
+    }
+
+    private async Task LoadExecutionsAsync(Guid lineId, CancellationToken ct)
+    {
+        try
+        {
+            var executions = await ReInspections.LoadReinspectableExecutionsAsync(lineId, ct);
+            if (!ct.IsCancellationRequested) _executions = executions;
+        }
+        catch (Exception)
+        {
+            if (!ct.IsCancellationRequested) _executionsError = true;
+        }
+    }
+
+    private async Task LoadTechniciansAsync(Guid lineId, CancellationToken ct)
+    {
+        try
+        {
+            var technicians = await ReInspections.LoadLineTechniciansAsync(lineId, ct);
+            if (!ct.IsCancellationRequested) _technicians = technicians;
+        }
+        catch (Exception)
+        {
+            // The technician is optional, so the request can still be sent.
+            if (!ct.IsCancellationRequested) _techniciansError = true;
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (_submitting || SelectedExecution is not { } execution) return;
+
+        _submitting = true;
+        _submitError = null;
+
+        try
+        {
+            var request = new ReinspectionCreateDto(
+                new ReinspectionExecDto(execution.ExecutionId, execution.TaskId, _comments.Trim()),
+                _technicianId);
+
+            var created = await ReInspections.CreateReinspectionAsync(request);
+            await OnCreated.InvokeAsync(created);
+        }
+        catch (Exception ex)
+        {
+            _submitError = (ex as HttpRequestException)?.StatusCode switch
+            {
+                HttpStatusCode.NotFound => "The execution or task no longer exists.",
+                HttpStatusCode.UnprocessableEntity =>
+                    "The request was rejected. Check the execution and the support technician.",
+                _ => "The request could not be sent. Check the list before trying again."
+            };
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+
+    private static string Format(DateOnly date) =>
+        date.ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
+
+    public void Dispose() => _loadCts?.Cancel();
+}

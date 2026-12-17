@@ -1,0 +1,174 @@
+@page "/reports"
+@attribute [Authorize(Roles = "Administrator,Technician,PlantManager")]
+@using Microsoft.AspNetCore.Authorization
+@using IndustrialPlanGenerator.Web.Client.Components.Table
+@using IndustrialPlanGenerator.Web.Client.Pages.ReportsPage.Components
+
+<PageTitle>Reports</PageTitle>
+
+<h1 class="page-title">Reports</h1>
+
+<div class="split-layout">
+    <nav class="split-panel" aria-label="Available reports">
+        @foreach (var group in Sections.GroupBy(s => s.MultiLine))
+        {
+            <h2 class="group-title">@(group.Key ? "Across lines" : "By line")</h2>
+            <ul>
+                @foreach (var item in group)
+                {
+                    <li>
+                        <button type="button"
+                                class="list-item @(item == _current ? "selected" : null)"
+                                aria-current="@(item == _current ? "page" : null)"
+                                @onclick="() => SelectSectionAsync(item)">
+                            <span class="list-item-content">
+                                <span class="list-item-title">@item.Title</span>
+                                <span class="list-item-subtitle">@item.Subtitle</span>
+                            </span>
+                        </button>
+                    </li>
+                }
+            </ul>
+        }
+    </nav>
+
+    <section class="split-panel">
+        @{
+            var hint = Hints.GetValueOrDefault(_current.Slug);
+            var hasHint = !string.IsNullOrWhiteSpace(hint);
+        }
+
+        <div class="report-header">
+            <h2 class="h5">@_current.Title</h2>
+
+            @if (hasHint)
+            {
+                <button type="button" class="icon-button" title="About this report" aria-label="About this report"
+                        aria-expanded="@(_showHint ? "true" : "false")" @onclick="() => _showHint = !_showHint">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10" />
+                        <path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3" />
+                        <path d="M12 17h.01" />
+                    </svg>
+                </button>
+            }
+        </div>
+
+        @if (hasHint && _showHint)
+        {
+            <p class="hint" role="note">@hint</p>
+        }
+
+        @if (_lines is { Count: > 0 })
+        {
+            <div class="filters">
+                @if (_current.MultiLine)
+                {
+                    <fieldset>
+                        <legend class="form-label">Lines</legend>
+                        @foreach (var line in _lines)
+                        {
+                            <label class="line-option">
+                                <input type="checkbox" class="form-check-input"
+                                       checked="@_selectedLineIds.Contains(line.Id)"
+                                       @onchange="e => ToggleLineAsync(line.Id, e.Value is true)" />
+                                @line.Name
+                            </label>
+                        }
+                    </fieldset>
+                }
+                else
+                {
+                    <div>
+                        <label class="form-label" for="line-filter">Line</label>
+                        <select id="line-filter" class="form-control"
+                                @bind="_selectedLineId" @bind:after="LoadReportAsync">
+                            @foreach (var line in _lines)
+                            {
+                                <option value="@line.Id">@line.Name</option>
+                            }
+                        </select>
+                    </div>
+
+                    @if (_current.Slug == "performance" && _plansLineId == _selectedLineId && _plans.Count > 0)
+                    {
+                        <div>
+                            <label class="form-label" for="plan-filter">Plan</label>
+                            <select id="plan-filter" class="form-control"
+                                    @bind="_selectedPlanId" @bind:after="LoadReportAsync">
+                                @foreach (var plan in _plans)
+                                {
+                                    <option value="@plan.PlanId">@PlanLabel(plan)</option>
+                                }
+                            </select>
+                        </div>
+                    }
+                }
+            </div>
+        }
+
+        @if (_isLoading)
+        {
+            <p class="state" role="status">Loading…</p>
+        }
+        else if (_error is not null)
+        {
+            <div class="state error" role="alert">
+                <span>@_error</span>
+                @if (_canRetry)
+                {
+                    <button type="button" class="action-button secondary" @onclick="RetryAsync">Retry</button>
+                }
+            </div>
+        }
+        else if (_lines is { Count: 0 })
+        {
+            <p class="state">There are no lines available to you.</p>
+        }
+        else if (_current.MultiLine && _selectedLineIds.Count == 0)
+        {
+            <p class="state">Select at least one line.</p>
+        }
+        else if (_comparison is not null)
+        {
+            <PlanComparisonView Report="_comparison" />
+            @ExportActions
+        }
+        else if (_report is null)
+        {
+            <p class="state">View under construction.</p>
+        }
+        else if (_report.Rows.Length == 0)
+        {
+            <p class="state">There is no data to show.</p>
+        }
+        else
+        {
+            @* @key: a new report gets a new table, so the previous sort is not carried over. *@
+            <SortableTable @key="_report"
+                           @ref="_table"
+                           Rows="_report.Rows"
+                           Titles="_report.Titles"
+                           NameTitle="@_report.NameTitle"
+                           AriaLabel="@_report.Title" />
+
+            @ExportActions
+        }
+    </section>
+</div>
+
+@code {
+    // Shared by the table reports and the plan comparison.
+    private RenderFragment ExportActions => @<text>
+        <div class="table-actions">
+            <button type="button" class="action-button" disabled="@_isExporting" @onclick="ExportAsync">
+                @(_isExporting ? "Exporting…" : "Export PDF")
+            </button>
+            @if (_exportError is not null)
+            {
+                <span class="export-error" role="alert">@_exportError</span>
+            }
+        </div>
+    </text>;
+}

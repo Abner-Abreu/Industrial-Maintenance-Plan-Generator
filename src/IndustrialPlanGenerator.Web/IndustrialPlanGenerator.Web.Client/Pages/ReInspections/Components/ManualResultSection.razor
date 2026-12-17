@@ -1,0 +1,159 @@
+@using IndustrialPlanGenerator.Services.Contracts.Reinspection
+@using IndustrialPlanGenerator.Web.Client.Services.ReInspectionsService
+@using IndustrialPlanGenerator.Web.Client.Services.ReInspectionsService.Models
+
+@inject IReInspectionsService ReInspections
+
+@* Manual result of a reinspection (REI-4, RF-16). Only technicians can change it. *@
+
+<div class="result">
+    <label class="result-label" for="manual-result">Manual result</label>
+
+    @if (_editing)
+    {
+        <textarea id="manual-result" class="form-control" rows="4" disabled="@_saving"
+                  @bind="_result" @bind:event="oninput"></textarea>
+    }
+    else
+    {
+        <p id="manual-result" class="result-value">@(Item.ManualResult ?? "Not recorded yet")</p>
+    }
+
+    @if (_error is not null)
+    {
+        <p class="message error" role="alert">@_error</p>
+    }
+
+    <AuthorizeView Roles="Technician">
+        @if (Item.SupportTechnicianId is not null && !_isSupportTechnician)
+        {
+            <p class="message">Only the assigned support technician can update this reinspection.</p>
+        }
+        else
+        {
+            <div class="actions">
+                @if (_editing)
+                {
+                    <button type="button" class="action-button secondary" disabled="@_saving"
+                            @onclick="() => _editing = false">Cancel</button>
+                    <button type="button" class="action-button" disabled="@(_saving || string.IsNullOrWhiteSpace(_result))"
+                            @onclick="() => _pending = PendingAction.SaveResult">Save result</button>
+                }
+                else
+                {
+                    @if (NextStatus is not null)
+                    {
+                        <button type="button" class="action-button secondary" disabled="@_saving"
+                                @onclick="() => _pending = PendingAction.AdvanceStatus">@StatusActionText</button>
+                    }
+                    <button type="button" class="action-button" disabled="@_saving" @onclick="StartEditing">
+                        @(Item.ManualResult is null ? "Record result" : "Change result")
+                    </button>
+                }
+            </div>
+        }
+    </AuthorizeView>
+</div>
+
+@if (_pending is not null)
+{
+    <div class="confirm-overlay">
+        <div class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+            <h4 id="confirm-title">@(_pending == PendingAction.SaveResult ? "Save result" : StatusActionText)</h4>
+            <p>
+                @(_pending == PendingAction.SaveResult
+                    ? "The result you wrote will be saved."
+                    : "The status can only move forward. This cannot be undone.")
+            </p>
+            <div class="confirm-actions">
+                <button type="button" class="action-button secondary" @onclick="() => _pending = null">Cancel</button>
+                <button type="button" class="action-button" @onclick="ConfirmAsync">Confirm</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public ReinspectionItem Item { get; set; } = default!;
+
+    [Parameter]
+    public EventCallback<Guid> OnChanged { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private enum PendingAction { SaveResult, AdvanceStatus }
+
+    private PendingAction? _pending;
+    private bool _editing;
+    private bool _saving;
+    private bool _isSupportTechnician;
+    private string _result = string.Empty;
+    private string? _error;
+
+    private ReinspectionStatus? NextStatus => Item.Status switch
+    {
+        ReinspectionStatus.Pending => ReinspectionStatus.InProgress,
+        ReinspectionStatus.InProgress => ReinspectionStatus.Completed,
+        _ => null
+    };
+
+    private string StatusActionText =>
+        Item.Status == ReinspectionStatus.Pending ? "Start reinspection" : "Mark as completed";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var user = (await AuthState).User;
+        var claim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? user.FindFirst("sub")?.Value;
+
+        _isSupportTechnician = Guid.TryParse(claim, out var userId) && userId == Item.SupportTechnicianId;
+    }
+
+    private void StartEditing()
+    {
+        _result = Item.ManualResult ?? string.Empty;
+        _error = null;
+        _editing = true;
+    }
+
+    private async Task ConfirmAsync()
+    {
+        var action = _pending;
+        _pending = null;
+
+        if (_saving || action is null) return;
+
+        _saving = true;
+        _error = null;
+
+        try
+        {
+            if (action == PendingAction.SaveResult)
+            {
+                await ReInspections.RecordResultAsync(Item.Id, new ReinspectionResultDto(_result.Trim()));
+                _editing = false;
+            }
+            else if (NextStatus is { } next)
+            {
+                await ReInspections.UpdateStatusAsync(Item.Id, next);
+            }
+
+            await OnChanged.InvokeAsync(Item.Id);
+        }
+        catch (Exception ex)
+        {
+            _error = (ex as HttpRequestException)?.StatusCode switch
+            {
+                HttpStatusCode.NotFound => "This reinspection does not exist.",
+                HttpStatusCode.Unauthorized => "You are not allowed to update this reinspection.",
+                HttpStatusCode.UnprocessableEntity => "This status change is not allowed.",
+                _ => "The change could not be saved."
+            };
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

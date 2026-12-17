@@ -1,0 +1,13 @@
+﻿<Router AppAssembly="typeof(Program).Assembly">
+    <Found Context="routeData">
+        <AuthorizeRouteView RouteData="routeData" DefaultLayout="@typeof(MainLayout)">
+            <NotAuthorized>
+                <RoleFallback />
+            </NotAuthorized>
+            <Authorizing><p>Loading...</p></Authorizing>
+        </AuthorizeRouteView>
+    </Found>
+    <NotFound>
+        <RoleFallback />
+    </NotFound>
+</Router>

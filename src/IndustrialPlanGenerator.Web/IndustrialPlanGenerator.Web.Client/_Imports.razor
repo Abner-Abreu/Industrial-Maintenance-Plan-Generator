@@ -7,3 +7,37 @@
 @using Microsoft.AspNetCore.Components.Web.Virtualization
 @using Microsoft.JSInterop
 @using IndustrialPlanGenerator.Web.Client
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using IndustrialPlanGenerator.Web.Client.Models
+@using IndustrialPlanGenerator.Web.Client.Components
+@using IndustrialPlanGenerator.Web.Client.Components.Layout
+@using IndustrialPlanGenerator.Web.Client.Components.SkeletonScreens
+@using LucideBlazor
+@using System.Security.Claims
+@using IndustrialPlanGenerator.Web.Client.Services
+@using IndustrialPlanGenerator.Domain.Enums;
+@using IndustrialPlanGenerator.Services.Contracts.Users
+@using IndustrialPlanGenerator.Web.Client.Pages.UserAdmin.Components
+@using IndustrialPlanGenerator.Services.Contracts.Catalogs
+@using IndustrialPlanGenerator.Services.Contracts.Lines
+@using System.Text.RegularExpressions
+@using IndustrialPlanGenerator.Web.Client.Services.LinesManagementService
+@using IndustrialPlanGenerator.Web.Client.Services.CatalogsService
+@using IndustrialPlanGenerator.Web.Client.Pages.TaskBankPage.Components
+@using IndustrialPlanGenerator.Services.Contracts.TaskBank
+@using ITaskBankService = IndustrialPlanGenerator.Web.Client.Services.TaskBankService.ITaskBankService
+@using IndustrialPlanGenerator.Web.Client.Services.TaskBankService
+@using IndustrialPlanGenerator.Web.Client.Services.EquipmentMonitoringService
+@using System.Net
+@using IndustrialPlanGenerator.Services.Contracts.Sensors
+@using IndustrialPlanGenerator.Web.Client.Pages.EquipmentStatusAndTelemetry.Components
+@using IndustrialPlanGenerator.Web.Client.Services.UserAdminService
+@using IndustrialPlanGenerator.Domain.Entities
+@using IndustrialPlanGenerator.Services.Contracts.Plans
+@using IndustrialPlanGenerator.Web.Client.Services.LinePlansService
+@using IndustrialPlanGenerator.Web.Client.Services.LinePlansService.Models
+@using IndustrialPlanGenerator.Web.Client.Components.Table
+@using IndustrialPlanGenerator.Web.Client.Pages.LinePlans.Components
+
+@attribute [Authorize]

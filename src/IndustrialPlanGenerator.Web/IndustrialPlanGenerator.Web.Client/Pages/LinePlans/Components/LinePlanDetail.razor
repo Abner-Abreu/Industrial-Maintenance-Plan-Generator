@@ -1,0 +1,184 @@
+@inject ILinePlansService LinePlansService
+
+@* LinePlanDetail (issue #44) — right panel of the Line Plans & Traceability page.
+   Shows the dossier of the selected plan (RF-11): line, creator, creation date,
+   status, criteria result, generation parameters and the ordered tasks with
+   their system names. The component loads the detail when the parent passes a
+   different plan id. *@
+
+<div class="plan-detail-container" @key="PlanId">
+    @if (_isLoading)
+    {
+        <div class="loading-state" role="status">
+            <p>Loading plan...</p>
+        </div>
+    }
+    else if (_errorMessage is not null)
+    {
+        <div class="error-state" role="alert">
+            <p>@_errorMessage</p>
+            <button type="button" class="action-button secondary" @onclick="RetryAsync">
+                Retry
+            </button>
+        </div>
+    }
+    else if (_detail is not null)
+    {
+        <h3 class="detail-title">Plan @_detail.CreationDate.ToString("yyyy-MM-dd")</h3>
+
+        <dl class="detail-fields">
+            <div>
+                <dt>Line</dt>
+                <dd>@_detail.LineName</dd>
+            </div>
+            <div>
+                <dt>Created by</dt>
+                <dd>@_detail.CreatorName</dd>
+            </div>
+            <div>
+                <dt>Creation date</dt>
+                <dd>@_detail.CreationDate.ToString("yyyy-MM-dd")</dd>
+            </div>
+            <div>
+                <dt>Status</dt>
+                <dd>@_detail.Status</dd>
+            </div>
+            <div>
+                <dt>Criteria</dt>
+                <dd>
+                    @if (_detail.AllCriteriaMet)
+                    {
+                        <span>Criteria met</span>
+                    }
+                    else
+                    {
+                        <span class="criteria-warning">Criteria not met</span>
+                    }
+                </dd>
+            </div>
+        </dl>
+
+        <h4>Generation parameters</h4>
+        @if (_detail.Parameters is null)
+        {
+            <p class="state-message">Parameters not available.</p>
+        }
+        else
+        {
+            <table class="parameters-table">
+                <tbody>
+                    <tr>
+                        <td>Preventive proportion</td>
+                        <td>@_detail.Parameters.PreventiveProportion.ToString("P0")</td>
+                    </tr>
+                    <tr>
+                        <td>Corrective proportion</td>
+                        <td>@_detail.Parameters.CorrectiveProportion.ToString("P0")</td>
+                    </tr>
+                    <tr>
+                        <td>Predictive proportion</td>
+                        <td>@_detail.Parameters.PredictiveProportion.ToString("P0")</td>
+                    </tr>
+                    <tr>
+                        <td>Total tasks</td>
+                        <td>@_detail.Parameters.TotalTasks</td>
+                    </tr>
+                    <tr>
+                        <td>System coverage</td>
+                        <td>@_detail.Parameters.SystemCoverage.ToString("P0")</td>
+                    </tr>
+                </tbody>
+            </table>
+        }
+
+        <h4>Tasks (@_detail.Tasks.Count)</h4>
+        @if (_detail.Tasks.Count == 0)
+        {
+            <p class="state-message">This plan has no tasks.</p>
+        }
+        else
+        {
+            <div class="table-scroll">
+                <table class="tasks-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Description</th>
+                            <th>Type</th>
+                            <th>Criticality</th>
+                            <th>System</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var task in _detail.Tasks)
+                        {
+                            <tr>
+                                <td>@task.Order</td>
+                                <td>@task.Description</td>
+                                <td>@task.Type</td>
+                                <td>@task.Criticality</td>
+                                <td>@task.SystemName</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private PlanDetailView? _detail;
+    private bool _isLoading = true;
+    private string? _errorMessage;
+    private Guid? _loadedPlanId;
+    private int _loadVersion;
+
+    /// <summary>Plan whose detail is displayed, passed by the parent page.</summary>
+    [Parameter]
+    public Guid PlanId { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Reload only when the parent passes a different plan.
+        if (_loadedPlanId == PlanId)
+        {
+            return;
+        }
+
+        _loadedPlanId = PlanId;
+        await LoadPlanAsync();
+    }
+
+    private async Task LoadPlanAsync()
+    {
+        // Ignore responses from requests superseded by a newer plan selection.
+        var version = ++_loadVersion;
+        _isLoading = true;
+        _errorMessage = null;
+
+        var result = await LinePlansService.GetPlanDetailAsync(PlanId);
+
+        if (version != _loadVersion)
+        {
+            return;
+        }
+
+        if (result.IsSuccess && result.Data is not null)
+        {
+            _detail = result.Data;
+        }
+        else
+        {
+            _detail = null;
+            _errorMessage = result.ErrorMessage ?? "Failed to load the plan.";
+        }
+
+        _isLoading = false;
+    }
+
+    private async Task RetryAsync()
+    {
+        await LoadPlanAsync();
+    }
+}

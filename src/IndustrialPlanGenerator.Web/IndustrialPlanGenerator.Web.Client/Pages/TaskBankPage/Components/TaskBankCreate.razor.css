@@ -1,0 +1,67 @@
+/* The overlay and dialog box come from the global .confirm-overlay and .confirm-dialog. */
+.task-dialog {
+    width: min(36rem, 100%);
+    max-height: 100%;
+    overflow-y: auto;
+}
+
+.task-dialog-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem 1rem;
+    margin-top: 1rem;
+}
+
+/* Very small screens: one column so the labels and options are not cut. */
+@media (max-width: 399.98px) {
+    .task-dialog-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.task-dialog-field {
+    min-width: 0;
+}
+
+.task-dialog-field.wide {
+    grid-column: 1 / -1;
+}
+
+/* Scoped styles do not reach other components, so the select style is repeated here. */
+.form-select {
+    padding-top: 0.625rem;
+    padding-bottom: 0.625rem;
+    font-family: var(--font-body);
+    font-size: 0.9375rem;
+    color: var(--color-text);
+    background-color: transparent;
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+}
+
+.form-select:disabled {
+    background-color: transparent;
+}
+
+.form-select:hover:not(:focus):not(:disabled) {
+    border-color: var(--color-accent);
+}
+
+.task-dialog-error {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 0.8125rem;
+    color: var(--color-danger);
+}
+
+.task-dialog-hint {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+}
+
+p.task-dialog-error {
+    margin: 1rem 0 0;
+    font-size: 0.9375rem;
+}

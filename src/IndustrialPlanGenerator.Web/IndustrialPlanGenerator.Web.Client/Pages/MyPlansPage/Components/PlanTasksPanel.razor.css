@@ -1,0 +1,83 @@
+/* Tasks of the selected plan. The shared table, buttons and colors come from
+   app.css; this file lays out the panel and adapts the table to its content. */
+
+.plan-tasks-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.plan-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.plan-title {
+    margin: 0;
+    font-size: 1.125rem;
+}
+
+.plan-meta {
+    margin: 0.25rem 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+}
+
+.plan-progress {
+    padding: 0.25rem 0.625rem;
+    border-radius: 999px;
+    background-color: color-mix(in srgb, var(--color-accent) 12%, transparent);
+    color: var(--color-accent);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.plan-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.plan-table {
+    min-width: 0;
+}
+
+/* SortableTable is a shared component, so ::deep only adjusts it inside this
+   panel. Cells keep one line and the table slides horizontally, so every
+   column keeps its natural width instead of squeezing the words. */
+.plan-table ::deep .st-table td,
+.plan-table ::deep .st-table tbody th {
+    padding: 0.75rem 1rem;
+}
+
+.plan-table ::deep .st-table .st-sort {
+    padding: 0.75rem 1rem;
+}
+
+.plan-empty {
+    margin: 0;
+    color: var(--color-text-muted);
+}
+
+.plan-error {
+    margin: 0;
+    color: var(--color-danger);
+    font-size: 0.875rem;
+}
+
+@media (max-width: 575.98px) {
+    .plan-summary {
+        flex-direction: column;
+    }
+
+    .plan-actions .action-button {
+        flex: 1 1 auto;
+    }
+}

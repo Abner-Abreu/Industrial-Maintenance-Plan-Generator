@@ -1,0 +1,29 @@
+@page "/"
+@using IndustrialPlanGenerator.Web.Client.Models
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject NavigationManager Nav
+
+<p>Loading...</p>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        var authenticationState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var user = authenticationState.User;
+
+        if (user.Identity?.IsAuthenticated != true)
+        {
+            var returnUrl = Uri.EscapeDataString(Nav.ToBaseRelativePath(Nav.Uri));
+            Nav.NavigateTo($"login?returnUrl={returnUrl}", replace: true);
+            return;
+        }
+
+        var destination = user.IsInRole(ClientRolesManagement.Line) ? "plan-review"
+            : user.IsInRole(ClientRolesManagement.Administrator) ? "admin"
+            : user.IsInRole(ClientRolesManagement.Technician) ? "task-bank"
+            : user.IsInRole(ClientRolesManagement.Operator) ? "monitoring"
+            : "login";
+
+        Nav.NavigateTo(destination, replace: true);
+    }
+}

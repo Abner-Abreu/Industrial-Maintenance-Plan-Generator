@@ -1,0 +1,478 @@
+@page "/monitoring"
+@attribute [Authorize(Roles = "Operator,Technician")]
+@implements IDisposable
+@inject IEquipmentMonitoringService MonitoringService
+
+<PageTitle>Equipment monitoring</PageTitle>
+
+<h1 class="page-title">Equipment monitoring</h1>
+<p class="page-description">Choose a line to list its equipment, then select an equipment to see its sensors.</p>
+
+@* ---------------------------- Line filter ---------------------------- *@
+<div class="filter-bar">
+    <label for="line-select" class="form-label">Line</label>
+
+    @if (_isLoadingLines)
+    {
+        <div class="state-message" role="status">
+            <span class="spinner" aria-hidden="true"></span>
+            <span>Loading lines…</span>
+        </div>
+    }
+    else if (_linesError is not null)
+    {
+        <div class="state-message state-error" role="alert">
+            <span>@_linesError</span>
+            <button type="button" class="action-button secondary" @onclick="LoadLinesAsync">Retry</button>
+        </div>
+    }
+    else if (_lines.Count == 0)
+    {
+        <div class="state-message">
+            <span>There are no lines available for your account.</span>
+        </div>
+    }
+    else
+    {
+        <select id="line-select"
+                class="form-control line-select"
+                value="@_selectedLineId"
+                @onchange="OnLineChangedAsync">
+            <option value="">Select a line…</option>
+            @foreach (var line in _lines)
+            {
+                <option value="@line.Id">@line.Name (@line.SystemCount)</option>
+            }
+        </select>
+    }
+</div>
+
+<div class="split-layout">
+
+    @* ---------------------------- Left: equipment of the line ---------------------------- *@
+    <section class="split-panel" aria-labelledby="equipment-heading" aria-busy="@_isLoadingEquipment">
+        <h2 id="equipment-heading" class="panel-heading">Equipment</h2>
+
+        @if (_selectedLineId is null)
+        {
+            <div class="state-message">
+                <span>Select a line to list its equipment.</span>
+            </div>
+        }
+        else if (_isLoadingEquipment)
+        {
+            <div class="state-message" role="status">
+                <span class="spinner" aria-hidden="true"></span>
+                <span>Loading equipment…</span>
+            </div>
+        }
+        else if (_equipmentError is not null)
+        {
+            <div class="state-message state-error" role="alert">
+                <span>@_equipmentError</span>
+                <button type="button" class="action-button secondary"
+                        @onclick="() => LoadEquipmentAsync(_selectedLineId.Value)">Retry</button>
+            </div>
+        }
+        else if (_equipment.Count == 0)
+        {
+            <div class="state-message">
+                <span>This line has no equipment.</span>
+            </div>
+        }
+        else
+        {
+            <ul>
+                @foreach (var item in _equipment)
+                {
+                    var isSelected = item.Id == _selectedEquipment?.Id;
+                    <li>
+                        <button type="button"
+                                class="list-item @(isSelected ? "selected" : null)"
+                                aria-pressed="@isSelected"
+                                @onclick="() => SelectEquipmentAsync(item)">
+                            <span class="list-item-content">
+                                <span class="list-item-title">@item.Name</span>
+                                <span class="list-item-subtitle">@item.Description</span>
+                            </span>
+                        </button>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+
+    @* ---------------------------- Right: sensors of the equipment ---------------------------- *@
+    <section class="split-panel" aria-labelledby="details-heading" aria-busy="@_isLoadingSensors">
+        <h2 id="details-heading" class="panel-heading">
+            Sensors@(_selectedEquipment is null ? null : $" · {_selectedEquipment.Name}")
+        </h2>
+
+        @if (_selectedEquipment is not null)
+        {
+            <p class="operative-status">
+                <span>Operative Status: <strong>@_liveStatus</strong></span>
+
+                @* The ring fills during the whole interval; a new @key restarts the animation each cycle. *@
+                <span class="refresh-ring @(_refreshFailed ? "failed" : null)"
+                      title="@(_refreshFailed ? "The last refresh failed. Retrying automatically." : $"Refreshes every {RefreshIntervalSeconds} s")"
+                      aria-hidden="true">
+                    <svg viewBox="0 0 20 20">
+                        <circle class="ring-track" cx="10" cy="10" r="8" />
+                        <circle @key="_refreshCycle"
+                                class="ring-progress"
+                                cx="10" cy="10" r="8"
+                                style="animation-duration: @(RefreshIntervalSeconds)s" />
+                    </svg>
+                </span>
+            </p>
+        }
+
+        @if (_selectedEquipment is null)
+        {
+            <div class="state-message">
+                <span>Select an equipment to see its sensors.</span>
+            </div>
+        }
+        else if (_isLoadingSensors)
+        {
+            <div class="state-message" role="status">
+                <span class="spinner" aria-hidden="true"></span>
+                <span>Loading sensors…</span>
+            </div>
+        }
+        else if (_sensorsError is not null)
+        {
+            <div class="state-message state-error" role="alert">
+                <span>@_sensorsError</span>
+                @if (_canRetrySensors)
+                {
+                    <button type="button" class="action-button secondary"
+                            @onclick="() => LoadSensorsAsync(_selectedEquipment.Id)">Retry</button>
+                }
+            </div>
+        }
+        else if (_sensors.Count == 0)
+        {
+            <div class="state-message">
+                <span>This equipment has no sensors registered.</span>
+            </div>
+        }
+        else
+        {
+            <div class="table-scroll">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Type</th>
+                            <th scope="col">Sensor ID</th>
+                            <th scope="col"><span class="visually-hidden">Telemetry</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var sensor in _sensors)
+                        {
+                            <tr>
+                                <td>@sensor.Type</td>
+                                <td class="mono">@sensor.Id</td>
+                                <td>
+                                    <button type="button" class="action-button secondary compact"
+                                            @onclick="() => SelectSensor(sensor)">Analyze</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>
+
+@* ---------------------------- Telemetry popup ---------------------------- *@
+@if (_selectedSensor is not null && _selectedEquipment is not null && _selectedLineId is { } selectedLineId)
+{
+    <SensorTelemetryChart @key="_selectedSensor.Id"
+                          Sensor="_selectedSensor"
+                          EquipmentName="@_selectedEquipment.Name"
+                          LineId="selectedLineId"
+                          OnClose="CloseSensor" />
+}
+
+@code {
+    /// <summary>Seconds between status refreshes. It also drives the duration of the ring animation.</summary>
+    private const int RefreshIntervalSeconds = 10;
+
+    // Lines (filter)
+    private IReadOnlyList<LineSummaryDto> _lines = [];
+    private Guid? _selectedLineId;
+    private bool _isLoadingLines;
+    private string? _linesError;
+
+    // Equipment of the selected line
+    private IReadOnlyList<EquipmentSystemDto> _equipment = [];
+    private EquipmentSystemDto? _selectedEquipment;
+    private bool _isLoadingEquipment;
+    private string? _equipmentError;
+
+    // Live operative status of the selected equipment
+    private string _liveStatus = string.Empty;
+    private bool _refreshFailed;
+    private int _refreshCycle;
+
+    // Sensors of the selected equipment
+    private IReadOnlyList<SensorDto> _sensors = [];
+    private bool _isLoadingSensors;
+    private string? _sensorsError;
+    private bool _canRetrySensors;
+
+    // Sensor whose telemetry popup is open
+    private SensorDto? _selectedSensor;
+
+    // One token source per level so a newer selection cancels the older in-flight load.
+    private CancellationTokenSource? _linesCts;
+    private CancellationTokenSource? _equipmentCts;
+    private CancellationTokenSource? _sensorsCts;
+    private CancellationTokenSource? _statusCts;
+
+    protected override async Task OnInitializedAsync() => await LoadLinesAsync();
+
+    /// <summary>Loads the lines visible to the current user (LIN-1).</summary>
+    private async Task LoadLinesAsync()
+    {
+        var ct = Renew(ref _linesCts);
+
+        _isLoadingLines = true;
+        _linesError = null;
+
+        try
+        {
+            var lines = await MonitoringService.LoadLinesAsync(ct);
+            if (ct.IsCancellationRequested) return;
+
+            _lines = lines;
+
+            // Drop the selection if the line no longer exists after a reload.
+            if (_selectedLineId is { } id && _lines.All(l => l.Id != id))
+            {
+                ResetEquipment();
+                _selectedLineId = null;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            _linesError = GetErrorMessage(ex, "lines");
+            _lines = [];
+            ResetEquipment();
+            _selectedLineId = null;
+        }
+
+        _isLoadingLines = false;
+    }
+
+    private async Task OnLineChangedAsync(ChangeEventArgs e)
+    {
+        if (!Guid.TryParse(e.Value?.ToString(), out var lineId))
+        {
+            // The placeholder option was chosen: clear everything below the filter.
+            _selectedLineId = null;
+            CancelAndClear(ref _equipmentCts);
+            ResetEquipment();
+            return;
+        }
+
+        _selectedLineId = lineId;
+        await LoadEquipmentAsync(lineId);
+    }
+
+    /// <summary>Loads the equipment of a line from its details (LIN-2).</summary>
+    private async Task LoadEquipmentAsync(Guid lineId)
+    {
+        var ct = Renew(ref _equipmentCts);
+
+        // Whatever was selected belonged to the previous line.
+        ResetEquipment();
+        _isLoadingEquipment = true;
+
+        try
+        {
+            var line = await MonitoringService.LoadLineAsync(lineId, ct);
+            if (ct.IsCancellationRequested) return;
+
+            _equipment = line.Systems;
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            _equipmentError = GetErrorMessage(ex, "equipment");
+        }
+
+        _isLoadingEquipment = false;
+    }
+
+    private async Task SelectEquipmentAsync(EquipmentSystemDto item)
+    {
+        if (_selectedEquipment?.Id == item.Id) return;
+
+        _selectedSensor = null;
+        _selectedEquipment = item;
+
+        // Show the value that came with the line right away; the first refresh corrects it.
+        _liveStatus = item.OperativeState;
+        _refreshFailed = false;
+
+        var statusToken = Renew(ref _statusCts);
+        _ = RunStatusRefreshLoopAsync(item.Id, statusToken);
+
+        await LoadSensorsAsync(item.Id);
+    }
+
+    /// <summary>
+    /// Refreshes the operative status of an equipment (EST-1) every <see cref="RefreshIntervalSeconds"/>.
+    /// Calls are sequential, so two requests are never in flight at the same time.
+    /// The loop ends when the token is cancelled (equipment or line changed, page left).
+    /// </summary>
+    private async Task RunStatusRefreshLoopAsync(Guid systemId, CancellationToken ct)
+    {
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                var keepGoing = await RefreshStatusAsync(systemId, ct);
+                if (ct.IsCancellationRequested || !keepGoing) return;
+
+                // New key = new ring element = animation restarts for the next interval.
+                _refreshCycle++;
+                await InvokeAsync(StateHasChanged);
+
+                await Task.Delay(TimeSpan.FromSeconds(RefreshIntervalSeconds), ct);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Normal way out of the loop.
+        }
+    }
+
+    /// <summary>Performs one refresh. Returns false when polling should stop (expired session).</summary>
+    private async Task<bool> RefreshStatusAsync(Guid systemId, CancellationToken ct)
+    {
+        try
+        {
+            var status = await MonitoringService.LoadEquipmentStatusAsync(systemId, ct);
+            if (ct.IsCancellationRequested) return false;
+
+            _liveStatus = status.Status;
+            _refreshFailed = false;
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            if (ct.IsCancellationRequested) return false;
+
+            // Keep the last known value and try again on the next cycle.
+            _refreshFailed = true;
+            await InvokeAsync(StateHasChanged);
+
+            return !(ex is HttpRequestException { StatusCode: HttpStatusCode.Unauthorized });
+        }
+    }
+
+    /// <summary>Loads the sensors of an equipment (SEN-1). Operators receive 403.</summary>
+    private async Task LoadSensorsAsync(Guid systemId)
+    {
+        var ct = Renew(ref _sensorsCts);
+
+        _sensors = [];
+        _sensorsError = null;
+        _canRetrySensors = true;
+        _isLoadingSensors = true;
+
+        try
+        {
+            var sensors = await MonitoringService.LoadSensorsAsync(systemId, ct);
+            if (ct.IsCancellationRequested) return;
+
+            _sensors = sensors;
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Forbidden)
+        {
+            // Expected for some roles: explain it instead of showing a generic failure.
+            _sensorsError = "Your role does not have access to the sensors of this equipment.";
+            _canRetrySensors = false;
+        }
+        catch (Exception ex)
+        {
+            _sensorsError = GetErrorMessage(ex, "sensors");
+        }
+
+        _isLoadingSensors = false;
+    }
+
+    private void SelectSensor(SensorDto sensor) => _selectedSensor = sensor;
+
+    private void CloseSensor() => _selectedSensor = null;
+
+    /// <summary>Clears equipment, status, sensors and the open popup, cancelling any load that is still running.</summary>
+    private void ResetEquipment()
+    {
+        CancelAndClear(ref _statusCts);
+        CancelAndClear(ref _sensorsCts);
+        _selectedSensor = null;
+        _equipment = [];
+        _equipmentError = null;
+        _isLoadingEquipment = false;
+        _selectedEquipment = null;
+        _liveStatus = string.Empty;
+        _refreshFailed = false;
+        _sensors = [];
+        _sensorsError = null;
+        _isLoadingSensors = false;
+    }
+
+    /// <summary>Cancels the previous source (if any) and returns the token of a fresh one.</summary>
+    private static CancellationToken Renew(ref CancellationTokenSource? source)
+    {
+        source?.Cancel();
+        source?.Dispose();
+        source = new CancellationTokenSource();
+        return source.Token;
+    }
+
+    private static void CancelAndClear(ref CancellationTokenSource? source)
+    {
+        source?.Cancel();
+        source?.Dispose();
+        source = null;
+    }
+
+    /// <summary>Single place that translates API failures into user-facing messages.</summary>
+    private static string GetErrorMessage(Exception ex, string what) =>
+        ex is HttpRequestException http
+            ? http.StatusCode switch
+            {
+                HttpStatusCode.Unauthorized => "Your session has expired. Please sign in again.",
+                HttpStatusCode.Forbidden => $"You do not have access to the {what}.",
+                HttpStatusCode.NotFound => $"The requested {what} could not be found.",
+                _ => $"The server could not be reached while loading the {what}. Please try again."
+            }
+            : $"Something went wrong while loading the {what}. Please try again.";
+
+    public void Dispose()
+    {
+        CancelAndClear(ref _linesCts);
+        CancelAndClear(ref _equipmentCts);
+        CancelAndClear(ref _sensorsCts);
+        CancelAndClear(ref _statusCts);
+    }
+}

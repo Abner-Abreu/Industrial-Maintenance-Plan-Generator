@@ -1,0 +1,215 @@
+/* Wider variant of the global confirmation dialog */
+.chart-dialog {
+    display: flex;
+    flex-direction: column;
+    width: min(56rem, 100%);
+    max-height: 90vh;
+    overflow-y: auto;
+    outline: none;
+}
+
+.chart-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.chart-title {
+    margin: 0;
+    font-size: 1.125rem;
+}
+
+.chart-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 1rem 0;
+}
+
+.chart-controls .form-label {
+    margin: 0;
+}
+
+.period-select {
+    width: min(16rem, 100%);
+}
+
+.chart-hint {
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+}
+
+.chart-body {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.chart-frame {
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+    padding: 0.5rem;
+}
+
+.chart {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+/*
+ * The SVG content is generated as markup, so Blazor does not add its scope
+ * attribute to those elements: ::deep is required to style them.
+ */
+.chart ::deep .grid {
+    stroke: var(--color-border);
+    stroke-width: 1;
+}
+
+.chart ::deep .axis {
+    stroke: var(--color-text-muted);
+    stroke-width: 1;
+}
+
+.chart ::deep .tick,
+.chart ::deep .axis-unit {
+    font-size: 11px;
+    fill: var(--color-text-muted);
+}
+
+.chart ::deep .axis-unit {
+    font-weight: 600;
+}
+
+.chart ::deep .band {
+    fill: var(--color-accent);
+    fill-opacity: 0.18;
+    stroke: none;
+}
+
+.chart ::deep .line {
+    fill: none;
+    stroke: var(--color-accent);
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+.chart ::deep .range-bar {
+    stroke: var(--color-accent);
+    stroke-opacity: 0.35;
+    stroke-width: 6;
+    stroke-linecap: round;
+}
+
+.chart ::deep .dot {
+    fill: var(--color-accent);
+    stroke: var(--color-surface);
+    stroke-width: 1.5;
+}
+
+.chart ::deep .gap {
+    fill: var(--color-text-muted);
+    fill-opacity: 0.1;
+}
+
+.chart ::deep .hit {
+    fill: transparent;
+}
+
+.chart ::deep .hit:hover {
+    fill: var(--color-accent);
+    fill-opacity: 0.06;
+}
+
+/* Legend and summary */
+.chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-top: 0.75rem;
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+}
+
+.legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.swatch {
+    display: inline-block;
+    width: 1.25rem;
+    height: 0.625rem;
+    border-radius: 2px;
+}
+
+.swatch-band {
+    background-color: rgba(23, 104, 229, 0.18);
+}
+
+.swatch-line {
+    height: 2px;
+    background-color: var(--color-accent);
+}
+
+.swatch-gap {
+    background-color: rgba(91, 100, 117, 0.15);
+}
+
+.chart-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+    gap: 0.75rem;
+    margin: 1rem 0 0;
+}
+
+.chart-summary dt {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--color-text-muted);
+}
+
+.chart-summary dd {
+    margin: 0.125rem 0 0;
+    font-weight: 600;
+}
+
+/* Same message styles as the page (isolated CSS does not cross component boundaries) */
+.state-message {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    border-radius: 0.5rem;
+    color: var(--color-text-muted);
+    font-size: 0.9375rem;
+}
+
+.state-message.state-error {
+    color: var(--color-danger);
+    background-color: rgba(176, 0, 32, 0.06);
+}
+
+.spinner {
+    width: 1rem;
+    height: 1rem;
+    border: 2px solid var(--color-border);
+    border-top-color: var(--color-accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .spinner {
+        animation-duration: 2.4s;
+    }
+}

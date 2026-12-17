@@ -1,0 +1,77 @@
+.admin-container {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    padding: 1rem;
+    height: 100%;
+}
+
+.admin-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.admin-header h1 {
+    font-size: 1.25rem;
+    margin: 0;
+    color: var(--color-text);
+}
+
+.admin-content {
+    display: flex;
+    gap: 1.5rem;
+    flex: 1;
+    min-height: 0; /* Important for scrolling inside panels */
+}
+
+/* Left panel: User List */
+.admin-left-panel {
+    flex: 1; /* Takes 1 part of the available space */
+    background: var(--color-surface);
+    border-radius: 0.5rem;
+    border: 1px solid var(--color-border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+/* Right panel: Details/Create Form */
+.admin-right-panel {
+    flex: 2; /* Takes 2 parts of the available space (wider) */
+    background: var(--color-surface);
+    border-radius: 0.5rem;
+    border: 1px solid var(--color-border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto; /* Allows scrolling if content is long */
+}
+
+/* Placeholders (to be removed later) */
+.panel-placeholder {
+    padding: 2rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: var(--color-text-muted);
+}
+
+.empty-state {
+    font-style: italic;
+    color: var(--color-text-muted);
+}
+
+/* Responsive design for smaller screens */
+@media (max-width: 768px) {
+    .admin-content {
+        flex-direction: column;
+    }
+
+    .admin-left-panel,
+    .admin-right-panel {
+        flex: none;
+        height: 400px; /* Fixed height for mobile */
+    }
+}
