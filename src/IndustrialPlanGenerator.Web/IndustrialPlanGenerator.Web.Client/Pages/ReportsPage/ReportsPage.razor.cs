@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using IndustrialPlanGenerator.Domain.Enums;
 using IndustrialPlanGenerator.Services.Contracts.Lines;
 using IndustrialPlanGenerator.Web.Client.Components.Table;
+using IndustrialPlanGenerator.Web.Client.Pages.ReportsPage.Components;
 using IndustrialPlanGenerator.Web.Client.Services.ReportsService;
 using IndustrialPlanGenerator.Web.Client.Services.ReportsService.Models;
 using Microsoft.AspNetCore.Components;
@@ -46,6 +47,8 @@ public partial class ReportsPage : IAsyncDisposable
     private Guid _selectedPlanId;
 
     private ReportTable? _report;
+    // The plan comparison is grouped, so it does not fit in a ReportTable.
+    private ComparisonReport? _comparison;
     private SortableTable? _table;
     private bool _isLoading;
     private string? _error;
@@ -124,6 +127,7 @@ public partial class ReportsPage : IAsyncDisposable
         var token = _loadCts.Token;
 
         _report = null;
+        _comparison = null;
         _error = null;
         _exportError = null;
 
@@ -137,11 +141,22 @@ public partial class ReportsPage : IAsyncDisposable
 
         try
         {
-            var report = await BuildReportAsync(_current, token);
-            if (token.IsCancellationRequested)
-                return;
+            if (_current.Slug == "comparison")
+            {
+                var comparison = await BuildComparisonReportAsync(token);
+                if (token.IsCancellationRequested)
+                    return;
 
-            _report = report;
+                _comparison = comparison;
+            }
+            else
+            {
+                var report = await BuildReportAsync(_current, token);
+                if (token.IsCancellationRequested)
+                    return;
+
+                _report = report;
+            }
         }
         catch (Exception) when (token.IsCancellationRequested)
         {
@@ -174,7 +189,6 @@ public partial class ReportsPage : IAsyncDisposable
             "executed-tasks" => BuildExecutedTasksReportAsync(ct),
             "performance" => BuildPerformanceReportAsync(ct),
             "reinspection" => BuildReinspectionReportAsync(ct),
-            "comparison" => BuildComparisonReportAsync(ct),
             "correlation" => BuildCorrelationReportAsync(ct),
             "non-compliance" => BuildNonComplianceReportAsync(ct),
             _ => Task.FromResult<ReportTable?>(null)
@@ -328,47 +342,22 @@ public partial class ReportsPage : IAsyncDisposable
             .Select(r => new[] { r.OperatorName, shift.ShiftName, RateText(r.Compliance), average, requested });
     }
 
-    /// <summary>Plan comparison (RF-21): one row per line, plan and system.</summary>
-    private async Task<ReportTable?> BuildComparisonReportAsync(CancellationToken ct)
+    /// <summary>Plan comparison (RF-21): the checked lines, each one with its plans.</summary>
+    private async Task<ComparisonReport> BuildComparisonReportAsync(CancellationToken ct)
     {
         var (lineIds, scope) = SelectedLines();
-        var lines = await ReportsService.LoadPlanComparisonAsync(lineIds, ct);
+        var names = _lines!.ToDictionary(l => l.Id, l => l.Name);
+        var result = await ReportsService.LoadPlanComparisonAsync(lineIds, ct);
 
-        var rows = lines
-            .OrderBy(l => l.LineName)
-            .SelectMany(l => l.Plans.SelectMany(p => ToComparisonRows(l.LineName, p)))
+        // Built from the checked lines, so a line without plans is shown even if the service omits it.
+        var lines = lineIds
+            .Select(id => new ComparisonLine(
+                names[id],
+                result.Where(r => r.LineId == id).SelectMany(r => r.Plans).Select(ComparisonPlan.From).ToArray()))
+            .OrderBy(l => l.Name)
             .ToArray();
 
-        return new ReportTable(
-            $"Plan comparison - {scope}",
-            "Plan",
-            ["Line", "System", "Low", "Medium", "High", "Balance criteria", "Creation date", "Creator"],
-            rows);
-    }
-
-    /// <summary>The distribution of a plan, with the task count of each criticality in its own column.</summary>
-    private static IEnumerable<string[]> ToComparisonRows(string lineName, PlanComparisonModel plan)
-    {
-        var criteria = plan.CriteriaMet ? "Met" : "Not met";
-        var date = plan.CreationDate?.ToString("yyyy-MM-dd") ?? "";
-
-        string[] Row(string system, string low, string medium, string high) =>
-            [plan.Label, lineName, system, low, medium, high, criteria, date, plan.CreatorName ?? ""];
-
-        // A plan without tasks still shows whether it met the criteria.
-        if (plan.Distribution.Count == 0)
-            return [Row("", "0", "0", "0")];
-
-        return plan.Distribution
-            .GroupBy(d => d.SystemName)
-            .OrderBy(g => g.Key)
-            .Select(g =>
-            {
-                string Count(Criticality criticality) =>
-                    g.Where(d => d.Criticality == criticality).Sum(d => d.TaskCount).ToString();
-
-                return Row(g.Key, Count(Criticality.Low), Count(Criticality.Medium), Count(Criticality.High));
-            });
+        return new ComparisonReport($"Plan comparison - {scope}", lines);
     }
 
     /// <summary>Criticality and performance (RF-22): compliance by criticality level in each line.</summary>
@@ -433,7 +422,8 @@ public partial class ReportsPage : IAsyncDisposable
 
     private async Task ExportAsync()
     {
-        if (_table is null || _report is null)
+        var reportTitle = _comparison?.Title ?? _report?.Title;
+        if (reportTitle is null || (_comparison is null && _table is null))
             return;
 
         _isExporting = true;
@@ -441,8 +431,10 @@ public partial class ReportsPage : IAsyncDisposable
 
         try
         {
-            var title = Uri.EscapeDataString($"{_report.Title} ({DateTime.Now:yyyy-MM-dd})");
-            using var response = await Http.PostAsJsonAsync($"api/table/pdf?title={title}", _table.GetSnapshot());
+            var title = Uri.EscapeDataString($"{reportTitle} ({DateTime.Now:yyyy-MM-dd})");
+            using var response = _comparison is not null
+                ? await Http.PostAsJsonAsync($"api/reports/comparison/pdf?title={title}", _comparison)
+                : await Http.PostAsJsonAsync($"api/table/pdf?title={title}", _table!.GetSnapshot());
             response.EnsureSuccessStatusCode();
 
             using var reference = new DotNetStreamReference(await response.Content.ReadAsStreamAsync());

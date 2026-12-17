@@ -5,6 +5,7 @@ using IndustrialPlanGenerator.Services;
 using IndustrialPlanGenerator.Data.Postgres;
 using IndustrialPlanGenerator.Data.Mongo;
 using IndustrialPlanGenerator.Web.Client.Components.Table;
+using IndustrialPlanGenerator.Web.Client.Pages.ReportsPage.Components;
 using IndustrialPlanGenerator.Web.Server.Errors;
 using IndustrialPlanGenerator.Web.Server.Auth;
 using IndustrialPlanGenerator.Web.Server.Endpoints;
@@ -82,5 +83,9 @@ app.MapPost("/api/table/pdf", (TableSnapshot snapshot, string? title) =>
     var pdf = TablePdfExporter.Export(snapshot, title);
     return Results.File(pdf, "application/pdf", "table.pdf");
 });
+
+app.MapPost("/api/reports/comparison/pdf", (ComparisonReport report, string? title) =>
+        Results.File(ComparisonPdfExporter.Export(report, title), "application/pdf", "comparison.pdf"))
+    .RequireAuthorization();
 
 app.Run();

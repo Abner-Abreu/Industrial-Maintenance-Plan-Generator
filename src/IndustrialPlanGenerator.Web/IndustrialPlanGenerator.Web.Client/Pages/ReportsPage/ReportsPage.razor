@@ -2,6 +2,7 @@
 @attribute [Authorize(Roles = "Administrator,Technician,PlantManager")]
 @using Microsoft.AspNetCore.Authorization
 @using IndustrialPlanGenerator.Web.Client.Components.Table
+@using IndustrialPlanGenerator.Web.Client.Pages.ReportsPage.Components
 
 <PageTitle>Reports</PageTitle>
 
@@ -104,6 +105,11 @@
         {
             <p class="state">Select at least one line.</p>
         }
+        else if (_comparison is not null)
+        {
+            <PlanComparisonView Report="_comparison" />
+            @ExportActions
+        }
         else if (_report is null)
         {
             <p class="state">View under construction.</p>
@@ -122,15 +128,22 @@
                            NameTitle="@_report.NameTitle"
                            AriaLabel="@_report.Title" />
 
-            <div class="table-actions">
-                <button type="button" class="action-button" disabled="@_isExporting" @onclick="ExportAsync">
-                    @(_isExporting ? "Exporting…" : "Export PDF")
-                </button>
-                @if (_exportError is not null)
-                {
-                    <span class="export-error" role="alert">@_exportError</span>
-                }
-            </div>
+            @ExportActions
         }
     </section>
 </div>
+
+@code {
+    // Shared by the table reports and the plan comparison.
+    private RenderFragment ExportActions => @<text>
+        <div class="table-actions">
+            <button type="button" class="action-button" disabled="@_isExporting" @onclick="ExportAsync">
+                @(_isExporting ? "Exporting…" : "Export PDF")
+            </button>
+            @if (_exportError is not null)
+            {
+                <span class="export-error" role="alert">@_exportError</span>
+            }
+        </div>
+    </text>;
+}

@@ -1,0 +1,66 @@
+.line-group + .line-group {
+    margin-top: 1.5rem;
+}
+
+.line-title {
+    padding-bottom: 0.25rem;
+    border-bottom: 2px solid var(--color-primary);
+}
+
+.empty,
+.plan-details {
+    color: var(--color-text-muted);
+}
+
+.plan {
+    margin-top: 0.75rem;
+    padding: 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+}
+
+.plan-header,
+.plan-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+}
+
+.plan-header {
+    justify-content: space-between;
+    margin-bottom: 0.5rem;
+}
+
+.plan-label {
+    margin: 0;
+}
+
+.plan-details {
+    font-size: 0.8125rem;
+}
+
+.table {
+    margin-bottom: 0;
+}
+
+.number {
+    width: 5rem;
+    text-align: right;
+}
+
+/* The row header of a system is a name, not a title. */
+tbody th {
+    font-weight: 400;
+}
+
+tfoot th,
+tfoot td {
+    font-weight: 700;
+    border-bottom: 0;
+}
+
+.zero {
+    color: var(--color-text-muted);
+    opacity: 0.5;
+}
