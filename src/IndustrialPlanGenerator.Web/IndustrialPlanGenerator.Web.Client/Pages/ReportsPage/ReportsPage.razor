@@ -5,6 +5,7 @@
 @using Microsoft.JSInterop
 @using IndustrialPlanGenerator.Services.Contracts.Lines
 @using IndustrialPlanGenerator.Web.Client.Services.ReportsService
+@using IndustrialPlanGenerator.Web.Client.Services.ReportsService.Models
 @using IndustrialPlanGenerator.Web.Client.Components.Table
 @inject IReportsService ReportsService
 @inject HttpClient Http
@@ -278,8 +279,46 @@
     private Task<ReportTable?> BuildReportAsync(ReportSection section, CancellationToken ct) =>
         section.Slug switch
         {
+            "plans" => BuildPlansReportAsync(ct),
             _ => Task.FromResult<ReportTable?>(null)
         };
+
+    /// <summary>Plan creation (RF-27): newest plans first.</summary>
+    private async Task<ReportTable?> BuildPlansReportAsync(CancellationToken ct)
+    {
+        // Read the selection before awaiting: the user may change it while the request is running.
+        var line = _lines!.First(l => l.Id == _selectedLineId);
+        var plans = await ReportsService.LoadLinePlansAsync(line.Id, ct);
+
+        var rows = plans
+            .OrderByDescending(p => p.CreationDate)
+            .Select(ToPlanRow)
+            .ToArray();
+
+        return new ReportTable(
+            $"Plan creation - {line.Name}",
+            "Creation date",
+            ["Creator", "Preventive", "Corrective", "Predictive"],
+            rows);
+    }
+
+    private static string[] ToPlanRow(PlanReportModel plan)
+    {
+        // Accepts fractions (0 to 1) and percentages (0 to 100): the three proportions add up to the whole.
+        var scale = plan.Preventive + plan.Corrective + plan.Predictive <= 1.01 ? 100 : 1;
+
+        // Whole numbers, so the text order of the table matches the numeric order.
+        string Percent(double value) => $"{Math.Round(value * scale):0}%";
+
+        return
+        [
+            plan.CreationDate.ToString("yyyy-MM-dd"),
+            plan.CreatorName,
+            Percent(plan.Preventive),
+            Percent(plan.Corrective),
+            Percent(plan.Predictive)
+        ];
+    }
 
     private async Task ExportAsync()
     {
