@@ -1,0 +1,95 @@
+@inject IJSRuntime Js
+@inject HttpClient Http
+@using IndustrialPlanGenerator.Web.Client.Components.Table
+@implements IAsyncDisposable
+
+@* Popup with the sortable table. The PDF is only generated from the button inside this dialog,
+   in the order currently visible in the table. *@
+<div class="export-overlay">
+    <div class="export-dialog" role="dialog" aria-modal="true" aria-labelledby="export-title">
+        <h4 id="export-title">Export to PDF</h4>
+        <p class="export-hint">Click a header to sort. The PDF will follow the order shown here.</p>
+
+        <SortableTable @ref="_table"
+                       Rows="Rows"
+                       Titles="Titles"
+                       NameTitle="Description"
+                       MaxHeight="55vh"
+                       MaxWidth="100%"
+                       AriaLabel="Tasks to export" />
+
+        @if (_error is not null)
+        {
+            <p class="export-error" role="alert">@_error</p>
+        }
+
+        <div class="export-actions">
+            <button type="button" class="action-button secondary" disabled="@_exporting" @onclick="OnClose">
+                Close
+            </button>
+            <button type="button" class="action-button" disabled="@_exporting" @onclick="ExportAsync">
+                @(_exporting ? "Exporting..." : "Export to PDF")
+            </button>
+        </div>
+    </div>
+</div>
+
+@code {
+    /// <summary>Row = [description, ...values]. Build it once when the dialog opens.</summary>
+    [Parameter, EditorRequired] public string[][] Rows { get; set; } = [];
+
+    /// <summary>Titles of the value columns only (Rows[i].Length - 1 entries).</summary>
+    [Parameter, EditorRequired] public string[] Titles { get; set; } = [];
+
+    [Parameter] public string PdfTitle { get; set; } = "Task bank";
+    [Parameter] public string FileName { get; set; } = "task-bank.pdf";
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private SortableTable? _table;
+    private IJSObjectReference? _downloadModule;
+    private string? _error;
+    private bool _exporting;
+
+    private async Task ExportAsync()
+    {
+        if (_table is null || _exporting)
+            return;
+
+        _error = null;
+        _exporting = true;
+
+        try
+        {
+            // QuestPDF cannot run in WebAssembly: send the current snapshot to the server.
+            var title = Uri.EscapeDataString(PdfTitle);
+            using var response = await Http.PostAsJsonAsync($"api/table/pdf?title={title}", _table.GetSnapshot());
+            response.EnsureSuccessStatusCode();
+
+            using var reference = new DotNetStreamReference(await response.Content.ReadAsStreamAsync());
+            _downloadModule ??= await Js.InvokeAsync<IJSObjectReference>("import", "./js/download.js");
+            await _downloadModule.InvokeVoidAsync("downloadFile", FileName, reference);
+        }
+        catch (Exception ex)
+        {
+            _error = $"Export failed: {ex.Message}";
+        }
+        finally
+        {
+            _exporting = false;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_downloadModule is null)
+            return;
+
+        try
+        {
+            await _downloadModule.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+}

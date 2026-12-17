@@ -1,0 +1,43 @@
+@using System.Globalization
+@using IndustrialPlanGenerator.Web.Client.Services.MyPlansService.Models
+
+@* Selectable list of the plans assigned to the signed-in operator. *@
+<ul class="plan-list">
+    @foreach (var plan in Plans)
+    {
+        var isSelected = plan.AssignmentId == SelectedAssignmentId;
+
+        <li class="plan-list-item" @key="plan.AssignmentId">
+            <button type="button"
+                    class="list-item @(isSelected ? "selected" : null)"
+                    aria-current="@(isSelected ? "true" : null)"
+                    @onclick="() => OnSelect.InvokeAsync(plan)">
+                <span class="list-item-content">
+                    <span class="list-item-title">@plan.LineName</span>
+                    <span class="list-item-subtitle">
+                        @plan.CompletedTasks/@plan.TotalTasks completed
+                    </span>
+                </span>
+                <span class="list-item-meta">@FormatDate(plan.AssignedOn)</span>
+            </button>
+        </li>
+    }
+</ul>
+
+@code {
+    /// <summary>Plans assigned to the signed-in operator.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<MyPlanItem> Plans { get; set; } = [];
+
+    /// <summary>Assignment currently selected in the list, if any.</summary>
+    [Parameter]
+    public Guid? SelectedAssignmentId { get; set; }
+
+    /// <summary>Raised when the operator selects a plan from the list.</summary>
+    [Parameter]
+    public EventCallback<MyPlanItem> OnSelect { get; set; }
+
+    /// <summary>Formats the assignment date with the same pattern used by the other pages.</summary>
+    private static string FormatDate(DateOnly date)
+        => date.ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
+}

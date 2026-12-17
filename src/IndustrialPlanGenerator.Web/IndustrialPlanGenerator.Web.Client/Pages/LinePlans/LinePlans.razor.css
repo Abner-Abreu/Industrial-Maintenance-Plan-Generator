@@ -1,0 +1,98 @@
+/* Page-specific layout for Line Plans & Traceability. Colors, typography and
+   action buttons are defined globally in app.css; this file only adapts those
+   patterns to the page layout. */
+
+.line-plans-container {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1rem;
+    height: 100%;
+}
+
+.line-plans-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.line-plans-header .page-title {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--color-text);
+}
+
+.line-plans-content {
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr);
+    gap: 1rem;
+    align-items: stretch;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.line-plans-left-panel,
+.line-plans-right-panel {
+    min-width: 0;
+    padding: 1rem;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.line-plans-right-panel {
+    gap: 0.75rem;
+}
+
+.detail-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+/* Tabs take their size and states from the shared .action-button pattern in
+   app.css; only the selected tab changes color. */
+.tab-button.active {
+    border-color: var(--color-accent);
+    background-color: var(--color-accent);
+    color: var(--color-text-secondary);
+}
+
+.tab-button.active:hover:not(:disabled) {
+    background-color: var(--color-accent-hover);
+}
+
+.detail-tab-content {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+
+.empty-state {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    text-align: center;
+    color: var(--color-text-muted);
+}
+
+.empty-state p {
+    margin: 0;
+}
+
+@media (min-width: 768px) {
+    .line-plans-content {
+        grid-template-columns: minmax(240px, 1fr) 2.5fr;
+    }
+}

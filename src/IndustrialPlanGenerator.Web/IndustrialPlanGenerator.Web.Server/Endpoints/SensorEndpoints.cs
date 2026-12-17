@@ -13,13 +13,14 @@ public static class SensorEndpoints
     {
         var group = app.MapGroup("/api/systems/{systemId:guid}/sensors").WithTags("Sensors");
 
-        // Administrador y jefe de planta: cualquier sistema. Técnico: solo si tiene acceso a la línea
-        // (lo comprueba el servicio). Operario: sin acceso (403 por la política).
+        // Administrador y jefe de planta: cualquier sistema. Técnico y operario: solo si tiene acceso a la línea
+        // (lo comprueba el servicio).
         group.MapGet("/", List)
-            .RequireAuthorization(p => p.RequireRole(Policies.Administrator, Policies.PlantManager, Policies.Technician))
+            .RequireAuthorization(p => p.RequireRole(
+            Policies.Administrator, Policies.PlantManager, Policies.Technician, Policies.Operator))
             .WithName("ListSystemSensors")
             .WithSummary("Sensors of a system (SEN-1).")
-            .WithDescription("Administrator and plant manager see any system; technicians, only those of their lines.")
+            .WithDescription("Administrator and plant manager see any system; technicians and operators, only those of their lines.")
             .Produces<IReadOnlyList<SensorDto>>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)

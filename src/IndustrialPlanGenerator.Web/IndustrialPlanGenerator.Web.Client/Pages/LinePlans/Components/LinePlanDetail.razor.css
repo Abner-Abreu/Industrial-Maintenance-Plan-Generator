@@ -1,0 +1,108 @@
+/* Styles for the plan detail panel. Shared patterns and design tokens come
+   from app.css; this file only adapts them to the dossier layout. */
+
+.plan-detail-container {
+    height: 100%;
+    overflow-y: auto;
+    color: var(--color-text);
+}
+
+.detail-title {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--color-text);
+    overflow-wrap: anywhere;
+}
+
+.plan-detail-container h4 {
+    margin: 1.5rem 0 0.5rem;
+    font-family: var(--font-heading);
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--color-text);
+}
+
+.detail-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: 1rem;
+    margin: 1rem 0 0;
+}
+
+.detail-fields dt {
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+    font-weight: 500;
+}
+
+.detail-fields dd {
+    margin: 0.25rem 0 0;
+    overflow-wrap: anywhere;
+}
+
+.criteria-warning {
+    color: var(--color-danger);
+}
+
+.parameters-table,
+.tasks-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+}
+
+.parameters-table td,
+.tasks-table th,
+.tasks-table td {
+    padding: 0.875rem 1rem;
+    border-bottom: 1px solid var(--color-border);
+    text-align: left;
+    vertical-align: middle;
+}
+
+.parameters-table td:first-child {
+    width: 40%;
+    color: var(--color-text-muted);
+}
+
+.tasks-table th {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--color-text-muted);
+}
+
+.tasks-table tbody tr:hover {
+    background-color: color-mix(in srgb, var(--color-accent) 4%, transparent);
+}
+
+.table-scroll {
+    overflow-x: auto;
+}
+
+.state-message {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+}
+
+.loading-state,
+.error-state {
+    padding: 0.75rem 0;
+    text-align: center;
+    color: var(--color-text-muted);
+}
+
+.error-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--color-danger);
+}
+
+.loading-state p,
+.error-state p {
+    margin: 0;
+}
