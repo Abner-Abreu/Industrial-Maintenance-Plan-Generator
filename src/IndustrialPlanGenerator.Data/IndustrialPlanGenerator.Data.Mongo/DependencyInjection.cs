@@ -8,6 +8,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using MongoDB.Bson;
+using MongoDB.Bson.Serialization;
+using MongoDB.Bson.Serialization.Serializers;
 using MongoDB.Driver;
 
 /// <summary>
@@ -20,10 +23,17 @@ public static class DependencyInjection
     /// </summary>
     /// <param name="services">Service collection.</param>
     /// <param name="configuration">Application configuration with 'Mongo' connection string and 'Mongo:Database'.</param>
-    /// <returns>The service collection for chaining.</returns>
+    /// <returns>The service collection for chaining.</param>
     /// <exception cref="InvalidOperationException">Thrown when connection string or database name is missing.</exception>
     public static IServiceCollection AddMongoData(this IServiceCollection services, IConfiguration configuration)
     {
+        // Register Guid serializer with Standard representation BEFORE creating MongoClient
+        // This must be done before any MongoClient is created to avoid "GuidRepresentation is Unspecified" errors
+        BsonSerializer.RegisterSerializer(new GuidSerializer(GuidRepresentation.Standard));
+
+        // Register class maps for MongoDB serialization
+        RegisterClassMaps();
+
         var connectionString = configuration.GetConnectionString("Mongo") 
             ?? throw new InvalidOperationException("Connection string 'Mongo' not found.");
 
@@ -41,6 +51,36 @@ public static class DependencyInjection
         services.AddHostedService<MongoIndexInitializer>();
 
         return services;
+    }
+
+    /// <summary>
+    /// Registers MongoDB class maps for domain entities to map properties to MongoDB fields.
+    /// </summary>
+    private static void RegisterClassMaps()
+    {
+        // Map EquipmentStatus: EquipmentId -> _id
+        if (!BsonClassMap.IsClassMapRegistered(typeof(EquipmentStatus)))
+        {
+            BsonClassMap.RegisterClassMap<EquipmentStatus>(cm =>
+            {
+                cm.AutoMap();
+                cm.MapIdMember(c => c.EquipmentId)
+                    .SetElementName("_id")
+                    .SetSerializer(new GuidSerializer(GuidRepresentation.Standard));
+            });
+        }
+
+        // Map SensorReading: Id -> _id
+        if (!BsonClassMap.IsClassMapRegistered(typeof(SensorReading)))
+        {
+            BsonClassMap.RegisterClassMap<SensorReading>(cm =>
+            {
+                cm.AutoMap();
+                cm.MapIdMember(c => c.Id)
+                    .SetElementName("_id")
+                    .SetSerializer(new GuidSerializer(GuidRepresentation.Standard));
+            });
+        }
     }
 }
 
@@ -116,18 +156,14 @@ internal sealed class MongoIndexInitializer : IHostedService
         // Equipment Status Collection Indexes
         var equipmentStatuses = database.GetCollection<EquipmentStatus>("equipment_statuses");
 
-        // Unique index on equipment_id (one status per equipment)
-        var equipmentIdIndex = new CreateIndexModel<EquipmentStatus>(
-            Builders<EquipmentStatus>.IndexKeys.Ascending(s => s.EquipmentId),
-            new CreateIndexOptions { Name = "ux_equipment_status_equipment_id", Unique = true });
-
         // TTL index on LastUpdated for automatic cleanup of stale cache entries (e.g., 24 hours)
         var ttlIndex = new CreateIndexModel<EquipmentStatus>(
             Builders<EquipmentStatus>.IndexKeys.Ascending(s => s.LastUpdated),
             new CreateIndexOptions { Name = "ix_equipment_status_last_updated_ttl", ExpireAfter = TimeSpan.FromHours(24) });
 
+        // Note: _id index is automatically created by MongoDB (unique on EquipmentId mapped to _id)
         await equipmentStatuses.Indexes.CreateManyAsync(
-            new[] { equipmentIdIndex, ttlIndex },
+            new[] { ttlIndex },
             cancellationToken: cancellationToken);
 
         _logger.LogInformation("Created indexes for equipment_statuses collection");
