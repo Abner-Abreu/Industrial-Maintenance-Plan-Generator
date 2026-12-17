@@ -9,6 +9,7 @@ using IndustrialPlanGenerator.Web.Client.Services.PlanReviewService;
 using IndustrialPlanGenerator.Web.Client.Services.PlanGeneratorService;
 using IndustrialPlanGenerator.Web.Client.Services.PlanAssignationsService;
 using IndustrialPlanGenerator.Web.Client.Services.ReInspectionsService;
+using IndustrialPlanGenerator.Web.Client.Services.ReportsService;
 using IndustrialPlanGenerator.Web.Client.Services.TaskBankService;
 using IndustrialPlanGenerator.Web.Client.Services.UserAdminService;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -67,5 +68,7 @@ builder.Services.AddScoped<IReInspectionsService, ReInspectionsService>();
 
 builder.Services.AddScoped<ILinePlansService, LinePlansService>();
 // builder.Services.AddScoped<ILinePlansService, MockLinePlansService>();
+
+builder.Services.AddScoped<IReportsService, MockReportsService>();
 
 await builder.Build().RunAsync();
