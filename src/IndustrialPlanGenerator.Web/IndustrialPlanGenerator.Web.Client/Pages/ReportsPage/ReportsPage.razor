@@ -1,0 +1,328 @@
+@page "/reports"
+@attribute [Authorize(Roles = "Administrator,Technician,PlantManager")]
+@using Microsoft.AspNetCore.Authorization
+@using System.Net.Http.Json
+@using Microsoft.JSInterop
+@using IndustrialPlanGenerator.Services.Contracts.Lines
+@using IndustrialPlanGenerator.Web.Client.Services.ReportsService
+@using IndustrialPlanGenerator.Web.Client.Components.Table
+@inject IReportsService ReportsService
+@inject HttpClient Http
+@inject IJSRuntime Js
+@implements IAsyncDisposable
+
+<PageTitle>Reports</PageTitle>
+
+<h1 class="page-title">Reports</h1>
+
+<div class="split-layout">
+    <nav class="split-panel" aria-label="Available reports">
+        @foreach (var group in Sections.GroupBy(s => s.MultiLine))
+        {
+            <h2 class="group-title">@(group.Key ? "Across lines" : "By line")</h2>
+            <ul>
+                @foreach (var item in group)
+                {
+                    <li>
+                        <button type="button"
+                                class="list-item @(item == _current ? "selected" : null)"
+                                aria-current="@(item == _current ? "page" : null)"
+                                @onclick="() => SelectSectionAsync(item)">
+                            <span class="list-item-content">
+                                <span class="list-item-title">@item.Title</span>
+                                <span class="list-item-subtitle">@item.Subtitle</span>
+                            </span>
+                        </button>
+                    </li>
+                }
+            </ul>
+        }
+    </nav>
+
+    <section class="split-panel">
+        <h2 class="h5">@_current.Title</h2>
+
+        @if (_lines is { Count: > 0 })
+        {
+            <div class="filters">
+                @if (_current.MultiLine)
+                {
+                    <fieldset>
+                        <legend class="form-label">Lines</legend>
+                        @foreach (var line in _lines)
+                        {
+                            <label class="line-option">
+                                <input type="checkbox" class="form-check-input"
+                                       checked="@_selectedLineIds.Contains(line.Id)"
+                                       @onchange="e => ToggleLineAsync(line.Id, e.Value is true)" />
+                                @line.Name
+                            </label>
+                        }
+                    </fieldset>
+                }
+                else
+                {
+                    <div>
+                        <label class="form-label" for="line-filter">Line</label>
+                        <select id="line-filter" class="form-control"
+                                @bind="_selectedLineId" @bind:after="LoadReportAsync">
+                            @foreach (var line in _lines)
+                            {
+                                <option value="@line.Id">@line.Name</option>
+                            }
+                        </select>
+                    </div>
+                }
+            </div>
+        }
+
+        @if (_isLoading)
+        {
+            <p class="state" role="status">Loading…</p>
+        }
+        else if (_error is not null)
+        {
+            <div class="state error" role="alert">
+                <span>@_error</span>
+                @if (_canRetry)
+                {
+                    <button type="button" class="action-button secondary" @onclick="RetryAsync">Retry</button>
+                }
+            </div>
+        }
+        else if (_lines is { Count: 0 })
+        {
+            <p class="state">There are no lines available to you.</p>
+        }
+        else if (_current.MultiLine && _selectedLineIds.Count == 0)
+        {
+            <p class="state">Select at least one line.</p>
+        }
+        else if (_report is null)
+        {
+            <p class="state">View under construction.</p>
+        }
+        else if (_report.Rows.Length == 0)
+        {
+            <p class="state">There is no data to show.</p>
+        }
+        else
+        {
+            @* @key: a new report gets a new table, so the previous sort is not carried over. *@
+            <SortableTable @key="_report"
+                           @ref="_table"
+                           Rows="_report.Rows"
+                           Titles="_report.Titles"
+                           NameTitle="@_report.NameTitle"
+                           AriaLabel="@_report.Title" />
+
+            <div class="table-actions">
+                <button type="button" class="action-button" disabled="@_isExporting" @onclick="ExportAsync">
+                    @(_isExporting ? "Exporting…" : "Export PDF")
+                </button>
+                @if (_exportError is not null)
+                {
+                    <span class="export-error" role="alert">@_exportError</span>
+                }
+            </div>
+        }
+    </section>
+</div>
+
+@code {
+    /// <summary>One entry of the left list.</summary>
+    private sealed record ReportSection(string Slug, string Title, string Subtitle, bool MultiLine);
+
+    /// <summary>What every view produces: the input of the table and of the PDF.</summary>
+    private sealed record ReportTable(string Title, string NameTitle, string[] Titles, string[][] Rows);
+
+    private static readonly ReportSection[] Sections =
+    [
+        new("plans", "Plan creation", "Date, creator and proportions", false),
+        new("executed-tasks", "Most executed tasks", "Ranking by line", false),
+        new("performance", "Operator performance", "Compliance by plan", false),
+        new("reinspection", "Reinspection", "Comparison by shift", false),
+        new("comparison", "Plan comparison", "Distribution and balance", true),
+        new("correlation", "Criticality and performance", "Compliance by criticality", true),
+        new("non-compliance", "Least fulfilled tasks", "Top 10", true)
+    ];
+
+    private ReportSection _current = Sections[0];
+    private IReadOnlyList<LineSummaryDto>? _lines;
+
+    // Both selections live in the page, so they survive a change of section.
+    private Guid _selectedLineId;
+    private readonly HashSet<Guid> _selectedLineIds = [];
+
+    private ReportTable? _report;
+    private SortableTable? _table;
+    private bool _isLoading;
+    private string? _error;
+    private bool _canRetry;
+
+    private bool _isExporting;
+    private string? _exportError;
+    private IJSObjectReference? _downloadModule;
+
+    private CancellationTokenSource? _loadCts;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadLinesAsync();
+        await LoadReportAsync();
+    }
+
+    private Task SelectSectionAsync(ReportSection section)
+    {
+        _current = section;
+        return LoadReportAsync();
+    }
+
+    private async Task LoadLinesAsync()
+    {
+        _isLoading = true;
+        _error = null;
+
+        try
+        {
+            _lines = await ReportsService.LoadLinesAsync();
+
+            if (_lines.Count > 0)
+            {
+                _selectedLineId = _lines[0].Id;
+                _selectedLineIds.UnionWith(_lines.Select(l => l.Id));
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or UnauthorizedAccessException or OperationCanceledException)
+        {
+            _error = "The lines could not be loaded.";
+            _canRetry = true;
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task RetryAsync()
+    {
+        if (_lines is null)
+            await LoadLinesAsync();
+
+        await LoadReportAsync();
+    }
+
+    private Task ToggleLineAsync(Guid lineId, bool selected)
+    {
+        if (selected)
+            _selectedLineIds.Add(lineId);
+        else
+            _selectedLineIds.Remove(lineId);
+
+        return LoadReportAsync();
+    }
+
+    private async Task LoadReportAsync()
+    {
+        // Without lines there is nothing to load; keep the message of LoadLinesAsync, if any.
+        if (_lines is null || _lines.Count == 0)
+            return;
+
+        // A newer request cancels the previous one, so a late answer never overwrites the screen.
+        _loadCts?.Cancel();
+        _loadCts = new CancellationTokenSource();
+        var token = _loadCts.Token;
+
+        _report = null;
+        _error = null;
+        _exportError = null;
+
+        if (_current.MultiLine && _selectedLineIds.Count == 0)
+        {
+            _isLoading = false;
+            return;
+        }
+
+        _isLoading = true;
+
+        try
+        {
+            var report = await BuildReportAsync(_current, token);
+            if (token.IsCancellationRequested)
+                return;
+
+            _report = report;
+        }
+        catch (Exception) when (token.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            _error = "You do not have access to the reports of this line.";
+            _canRetry = false;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            _error = "The report could not be loaded.";
+            _canRetry = true;
+        }
+
+        _isLoading = false;
+    }
+
+    /// <summary>
+    /// Each iteration adds one case here: load with the service and convert to title, columns and rows.
+    /// Null means the view is not implemented yet.
+    /// </summary>
+    private Task<ReportTable?> BuildReportAsync(ReportSection section, CancellationToken ct) =>
+        section.Slug switch
+        {
+            _ => Task.FromResult<ReportTable?>(null)
+        };
+
+    private async Task ExportAsync()
+    {
+        if (_table is null || _report is null)
+            return;
+
+        _isExporting = true;
+        _exportError = null;
+
+        try
+        {
+            var title = Uri.EscapeDataString($"{_report.Title} ({DateTime.Now:yyyy-MM-dd})");
+            using var response = await Http.PostAsJsonAsync($"api/table/pdf?title={title}", _table.GetSnapshot());
+            response.EnsureSuccessStatusCode();
+
+            using var reference = new DotNetStreamReference(await response.Content.ReadAsStreamAsync());
+            _downloadModule ??= await Js.InvokeAsync<IJSObjectReference>("import", "./js/download.js");
+            await _downloadModule.InvokeVoidAsync("downloadFile", $"report-{_current.Slug}.pdf", reference);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JSException or OperationCanceledException)
+        {
+            _exportError = "The PDF could not be exported.";
+        }
+        finally
+        {
+            _isExporting = false;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _loadCts?.Cancel();
+
+        if (_downloadModule is null)
+            return;
+
+        try
+        {
+            await _downloadModule.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // The connection is already gone; nothing to dispose.
+        }
+    }
+}
