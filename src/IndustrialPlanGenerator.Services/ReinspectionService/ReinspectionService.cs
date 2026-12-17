@@ -2,12 +2,14 @@ using IndustrialPlanGenerator.Domain.Entities;
 using IndustrialPlanGenerator.Domain.Enums;
 using IndustrialPlanGenerator.Services.Contracts.Reinspection;
 using IndustrialPlanGenerator.Domain.Persistence;
+using IndustrialPlanGenerator.Services.Auth;
 
 namespace IndustrialPlanGenerator.Services.Reinspection;
 
 /// <inheritdoc cref="IReinspectionService"/>
 public sealed class ReinspectionService(
-    IUnitOfWork uow) : IReinspectionService
+    IUnitOfWork uow,
+    ICurrentUser currentUser) : IReinspectionService
 {
     public async Task<(ReinspectionDto? reinspection, bool notBelongExec, bool TechUnauthorize, bool NotFound)> GenerateReinspection(ReinspectionCreateDto data, Guid userId)
     {
@@ -175,5 +177,46 @@ public sealed class ReinspectionService(
         await uow.SaveChangesAsync();
 
         return (false, false);
+    }
+
+
+    public async Task<(bool notFound, bool Unauthorized, bool unprocessableEntity)> PutReinspectionStatus(Guid id)
+    {
+        var reinspection = await uow.ReinspectionRequests.GetByIdAsync(id);
+
+        if (reinspection == null)
+        {
+            return (true, false, false);
+        }
+
+        if(reinspection.Status != ReinspectionStatus.Pending)
+        {
+            return (false, false, true);
+        }
+
+        var lineId = reinspection.TaskExecution.PlanAssignment.MaintenancePlan.LineId;
+
+        if (reinspection.SupportTechnicianId != null && currentUser.Id != reinspection.SupportTechnicianId)
+        {
+            return (false, true, false);
+        }
+
+        else if (reinspection.SupportTechnicianId == null && !await uow.Technicians.IsAuthorizedInLineAsync(currentUser.Id, lineId, TechnicianPermission.Validate))
+        {
+            return (false, true, false);
+        }
+
+        if (reinspection.SupportTechnicianId == null)
+        {
+            reinspection.SupportTechnicianId = currentUser.Id;
+            reinspection.Technician = (await uow.Technicians.GetByIdAsync(currentUser.Id))!;
+        }
+
+        reinspection.Status = ReinspectionStatus.InProgress;
+
+        uow.ReinspectionRequests.Update(reinspection);
+        await uow.SaveChangesAsync();
+
+        return (false, false, false);
     }
 }

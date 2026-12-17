@@ -172,5 +172,30 @@ public static class ReinspectionEndpoints
         return TypedResults.Ok();
     }
 
+    /// <summary>
+    /// Update the state of a reinspection
+    /// </summary>
+    /// <param name="id"> reinspection's Id</param>
+    /// <param name="service"> Interface that implement the logic of Reinspections</param>
+    /// <returns> Http Results: Ok (sucefully), Unauthorized (If tech was the support tech or was unauthorized), NotFound (reinspection was not found), UnprocessableEntity (reinspection status is not compatible with the request)</returns>
+    private static async Task<Results<Ok, UnauthorizedHttpResult, NotFound, UnprocessableEntity>> PutProgress(Guid id, IReinspectionService service)
+    {
+
+        var (NotFound, Unauthorized, unprocessableEntity) = await service.PutReinspectionStatus(id);
+        if (NotFound)
+        {
+            return TypedResults.NotFound();
+        }
+        if (Unauthorized)
+        {
+            return TypedResults.Unauthorized();
+        }
+        else if (unprocessableEntity)
+        {
+            return TypedResults.UnprocessableEntity();
+        }
+        return TypedResults.Ok();
+    }
+
 
 }

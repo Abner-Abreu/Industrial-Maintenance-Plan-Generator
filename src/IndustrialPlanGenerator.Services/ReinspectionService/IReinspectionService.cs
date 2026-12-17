@@ -39,4 +39,11 @@ public interface IReinspectionService
     /// <returns> Booleans that says if reinspection wasn't found or user was not authorized</returns>
     Task<(bool notFound, bool Unauthorized)> PutReinspectionResult(Guid id, ReinspectionUserInfo userInfo, ReinspectionResultDto result);
 
+
+    /// <summary>
+    /// Update the reinspection status
+    /// </summary>
+    /// <param name="id"> reinspection id</param>
+    /// <returns> Booleans that says if reinspection wasn't found, user was not authorized or reinspection status is not processable</returns>
+    Task<(bool notFound, bool Unauthorized, bool unprocessableEntity)> PutReinspectionStatus(Guid id);
 }
