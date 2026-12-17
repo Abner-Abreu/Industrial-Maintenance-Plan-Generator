@@ -75,7 +75,11 @@ public class MaintenanceTaskRepository : IMaintenanceTaskRepository
             query = query.Where(t => t.Criticality == criticality);
         }
 
-        return await query.ToListAsync(ct);
+        return await query
+        .AsSplitQuery()
+        .Include(t => t.EquipmentSystem).ThenInclude(e => e.ProductionLine)
+        .Include(t => t.PlanTasks).ThenInclude(e => e.MaintenancePlan)
+        .ToListAsync(ct);
     }
 
     /// <inheritdoc />
@@ -83,6 +87,9 @@ public class MaintenanceTaskRepository : IMaintenanceTaskRepository
     {
         return await _context.Tasks
             .Where(t => ids.Contains(t.Id))
+            .AsSplitQuery()
+            .Include(t => t.EquipmentSystem).ThenInclude(e => e.ProductionLine)
+            .Include(t => t.PlanTasks).ThenInclude(e => e.MaintenancePlan)
             .ToListAsync(ct);
     }
 
