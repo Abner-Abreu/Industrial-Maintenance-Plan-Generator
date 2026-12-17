@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Blazored.LocalStorage;
@@ -337,7 +336,9 @@ public sealed class ReportsService(HttpClient http, ILocalStorageService storage
         using var response = await http.SendAsync(request, ct);
         response.EnsureSuccessStatusCode(); // Throws HttpRequestException with StatusCode set.
 
-        return await response.Content.ReadFromJsonAsync<T>(Json, ct);
+        // An empty body is treated as no data; ReadFromJsonAsync would throw on it.
+        var body = await response.Content.ReadAsStringAsync(ct);
+        return string.IsNullOrWhiteSpace(body) ? default : JsonSerializer.Deserialize<T>(body, Json);
     }
 
     private static ComplianceModel Compliance(IEnumerable<bool> results)
