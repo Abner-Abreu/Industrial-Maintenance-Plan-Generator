@@ -767,20 +767,36 @@ public sealed class ReInspectionsServiceTests
         Assert.Empty(handler.Requests);
     }
 
-    // ------------------------------ UpdateStatusAsync (not implemented by the API) ------------------------------
+    // ------------------------------ UpdateStatusAsync (REI-5) ------------------------------
 
     [Theory]
-    [InlineData(ReinspectionStatus.Pending)]
-    [InlineData(ReinspectionStatus.InProgress)]
-    [InlineData(ReinspectionStatus.Completed)]
-    public async Task UpdateStatusAsync_ThrowsNotSupportedWithoutCallingTheApi(ReinspectionStatus status)
+    [InlineData(ReinspectionStatus.Pending, ReinspectionStatus.InProgress)]
+    [InlineData(ReinspectionStatus.InProgress, ReinspectionStatus.Completed)]
+    public async Task UpdateStatusAsync_PutsTheStatusEndpointWithTheTargetStatusInTheQuery(
+        ReinspectionStatus _, ReinspectionStatus target)
     {
         var handler = Respond(_ => Status(HttpStatusCode.OK));
 
-        await Assert.ThrowsAsync<NotSupportedException>(
-            () => CreateService(handler).UpdateStatusAsync(ReinspectionId, status));
+        await CreateService(handler).UpdateStatusAsync(ReinspectionId, target);
 
-        Assert.Empty(handler.Requests);
+        Assert.Equal(HttpMethod.Put, handler.Single.Method);
+        Assert.Equal($"/api/reinspecciones/{ReinspectionId}/estado", handler.Single.Uri.AbsolutePath);
+        Assert.Equal($"status={target}", handler.Single.Uri.Query.TrimStart('?'));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.NotFound)]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.UnprocessableEntity)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    public async Task UpdateStatusAsync_ErrorStatus_ThrowsHttpRequestExceptionWithStatusCode(HttpStatusCode status)
+    {
+        var handler = Respond(_ => Status(status));
+
+        var ex = await Assert.ThrowsAsync<HttpRequestException>(
+            () => CreateService(handler).UpdateStatusAsync(ReinspectionId, ReinspectionStatus.InProgress));
+
+        Assert.Equal(status, ex.StatusCode);
     }
 
     // ------------------------------ RecordResultAsync (REI-4) ------------------------------

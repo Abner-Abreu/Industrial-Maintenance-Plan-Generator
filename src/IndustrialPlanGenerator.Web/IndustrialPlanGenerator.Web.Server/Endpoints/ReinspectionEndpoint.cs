@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using IndustrialPlanGenerator.Domain.Enums;
 using IndustrialPlanGenerator.Web.Server.Auth;
 using System.Security.Claims;
 using IndustrialPlanGenerator.Services.Contracts.Validations;
@@ -47,7 +48,17 @@ public static class ReinspectionEndpoints
         .ProducesProblem(StatusCodes.Status401Unauthorized)
         .ProducesProblem(StatusCodes.Status404NotFound)
         .RequireAuthorization(policy => policy.RequireRole(Policies.Technician));
-        
+
+        // REI-5: PUT /api/reinspecciones/{id}/estado
+        reinspecciones.MapPut("/{id:guid}/estado", PutProgress)
+        .WithName("UpdateReinspectionStatus")
+        .WithSummary("Update the state of a reinspection")
+        .Produces(StatusCodes.Status200OK)
+        .ProducesProblem(StatusCodes.Status401Unauthorized)
+        .ProducesProblem(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+        .RequireAuthorization(policy => policy.RequireRole(Policies.Technician));
+
         return app;
     }
 
@@ -168,6 +179,32 @@ public static class ReinspectionEndpoints
         if (Unauthorized)
         {
             return TypedResults.Unauthorized();
+        }
+        return TypedResults.Ok();
+    }
+
+    /// <summary>
+    /// Update the state of a reinspection
+    /// </summary>
+    /// <param name="id"> reinspection's Id</param>
+    /// <param name="status"> target status, bound from the query (only one step forward: Pending to InProgress, InProgress to Completed)</param>
+    /// <param name="service"> Interface that implement the logic of Reinspections</param>
+    /// <returns> Http Results: Ok (sucefully), Unauthorized (If tech was the support tech or was unauthorized), NotFound (reinspection was not found), UnprocessableEntity (reinspection status is not compatible with the request)</returns>
+    private static async Task<Results<Ok, UnauthorizedHttpResult, NotFound, UnprocessableEntity>> PutProgress(Guid id, ReinspectionStatus status, IReinspectionService service)
+    {
+
+        var (NotFound, Unauthorized, unprocessableEntity) = await service.PutReinspectionStatus(id, status);
+        if (NotFound)
+        {
+            return TypedResults.NotFound();
+        }
+        if (Unauthorized)
+        {
+            return TypedResults.Unauthorized();
+        }
+        else if (unprocessableEntity)
+        {
+            return TypedResults.UnprocessableEntity();
         }
         return TypedResults.Ok();
     }

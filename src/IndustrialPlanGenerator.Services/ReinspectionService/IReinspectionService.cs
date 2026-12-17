@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using IndustrialPlanGenerator.Domain.Enums;
 using IndustrialPlanGenerator.Services.Contracts.Reinspection;
 
 public interface IReinspectionService
@@ -39,4 +40,13 @@ public interface IReinspectionService
     /// <returns> Booleans that says if reinspection wasn't found or user was not authorized</returns>
     Task<(bool notFound, bool Unauthorized)> PutReinspectionResult(Guid id, ReinspectionUserInfo userInfo, ReinspectionResultDto result);
 
+
+    /// <summary>
+    /// Update the reinspection status. Only one step forward is allowed:
+    /// Pending to InProgress, InProgress to Completed.
+    /// </summary>
+    /// <param name="id"> reinspection id</param>
+    /// <param name="status"> target status</param>
+    /// <returns> Booleans that says if reinspection wasn't found, user was not authorized or reinspection status is not processable</returns>
+    Task<(bool notFound, bool Unauthorized, bool unprocessableEntity)> PutReinspectionStatus(Guid id, ReinspectionStatus status);
 }

@@ -122,14 +122,14 @@ public sealed class ReInspectionsService(HttpClient http, ILocalStorageService s
         return (await ToItemsAsync([created], ct))[0];
     }
 
-    /// <summary>Not available: the API has no endpoint for this operation.</summary>
-    /// <exception cref="NotSupportedException">Always.</exception>
-    public Task UpdateStatusAsync(
+    /// <inheritdoc />
+    public async Task UpdateStatusAsync(
         Guid reinspectionId, ReinspectionStatus status, CancellationToken ct = default)
     {
-        // Backend gap: required, but not implemented by the API yet (reported to the backend owner).
-        throw new NotSupportedException(
-            "The API does not implement the reinspection status update yet.");
+        // The API takes the target status in the query; it only allows one step forward
+        // and answers 200 without a body (422 when the change is not allowed).
+        await SendCoreAsync(
+            HttpMethod.Put, $"{ReinspectionsUrl}/{reinspectionId}/estado?status={status}", body: null, ct);
     }
 
     /// <inheritdoc />

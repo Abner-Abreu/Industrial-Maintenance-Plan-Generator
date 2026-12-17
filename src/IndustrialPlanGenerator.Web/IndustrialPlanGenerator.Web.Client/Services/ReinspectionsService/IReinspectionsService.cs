@@ -76,12 +76,12 @@ public interface IReInspectionsService
     /// Updates the status of a reinspection. The status can only move forward:
     /// Pending, InProgress, Completed.
     /// Throws <see cref="HttpRequestException"/> with 404 when the reinspection does not exist,
-    /// or 422 when the status change is not allowed.
+    /// 401 when the technician is not allowed to update it, or 422 when the status change
+    /// is not allowed.
     /// </summary>
     /// <remarks>
-    /// Backend gap: this operation is required, but the API does not implement it yet
-    /// (reported to the backend owner). Only the mock service supports it for now;
-    /// the HTTP service throws <see cref="NotSupportedException"/>.
+    /// The API only allows one step forward: Pending to InProgress, InProgress to Completed.
+    /// It answers 422 for any other change (e.g. skipping steps or going back).
     /// </remarks>
     Task UpdateStatusAsync(
         Guid reinspectionId, ReinspectionStatus status, CancellationToken ct = default);
