@@ -27,7 +27,8 @@ public sealed class ReinspectionService(
         if (data.techId is Guid techId)
         {
             var technician = await uow.Technicians.GetWithLineAsync(techId);
-            if (technician != null && technician.Lines.Where(l => l.LineId == task.EquipmentSystem.LineId).Any(l => l.Permission != TechnicianPermission.Validate))
+            // The support technician must have Validate permission on the task's line.
+            if (technician == null || !technician.Lines.Any(l => l.LineId == task.EquipmentSystem.LineId && l.Permission == TechnicianPermission.Validate))
             {
                 return (null, false, true, false);
             }

@@ -2,6 +2,8 @@
 
 .result {
     margin-top: 1rem;
+    min-width: 0;
+    box-sizing: border-box;
 }
 
 .result-label {
@@ -12,14 +14,22 @@
 
 .result .form-control {
     display: block;
+    box-sizing: border-box;
     width: 100%;
+    max-width: 100%;
     margin-top: 0.25rem;
+}
+
+.result textarea.form-control {
+    min-height: 6rem;
+    resize: vertical;
 }
 
 .result-value {
     margin: 0.25rem 0 0;
     white-space: pre-line;
     overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .message {

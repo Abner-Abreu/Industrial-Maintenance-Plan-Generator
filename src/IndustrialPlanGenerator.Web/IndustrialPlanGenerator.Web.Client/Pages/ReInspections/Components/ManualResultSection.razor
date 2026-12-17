@@ -25,9 +25,9 @@
     }
 
     <AuthorizeView Roles="Technician">
-        @if (_isSupportTechnician)
+        @if (Item.SupportTechnicianId is not null && !_isSupportTechnician)
         {
-            <p class="message">You are the support technician, so you cannot update this reinspection.</p>
+            <p class="message">Only the assigned support technician can update this reinspection.</p>
         }
         else
         {
