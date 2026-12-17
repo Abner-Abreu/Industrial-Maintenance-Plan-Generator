@@ -1,6 +1,7 @@
 namespace IndustrialPlanGenerator.Domain.Repositories;
 
 using IndustrialPlanGenerator.Domain.Telemetry;
+using IndustrialPlanGenerator.Domain.Enums;
 
 /// <summary>
 /// Repository for sensor reading telemetry data.
@@ -26,7 +27,7 @@ public interface ISensorReadingRepository
     /// Gets aggregated sensor readings for equipment/line within a time range.
     /// </summary>
     Task<IReadOnlyList<SensorReadingAggregate>> GetAggregateAsync(
-        Guid? equipmentId, Guid? lineId, DateTime from, DateTime till,
+        Guid? equipmentId, Guid? lineId, SensorType? type, DateTime from, DateTime till,
         TimeSpan bucket, CancellationToken ct = default);
 
     /// <summary>

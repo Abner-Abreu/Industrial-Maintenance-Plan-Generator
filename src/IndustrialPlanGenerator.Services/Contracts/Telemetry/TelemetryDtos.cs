@@ -31,14 +31,13 @@ public sealed record TelemetryGranularity(bool hour, bool day, bool week, bool m
 /// <summary>
 /// Obtener Informacion adicional de los sensores
 /// </summary>
-/// <param name="id"> id del sensor</param>
-/// <param name="Name"> nombre del sensor</param>
+/// <param name="equipmentId"> id del equipo</param>
 /// <param name="lineId"> id de la linea</param>
 /// <param name="Start"> Tiempo de inicio del muestreo</param>
 /// <param name="Finish"> Tiempo final del muestreo</param>
 /// <param name="Granularity"></param>
 /// <param name="type"> tipo de sensor (opcional)</param>
-public sealed record TelemetryAggregateParamsDto(Guid id, string Name, Guid lineId, DateTime Start, DateTime Finish, TelemetryGranularity Granularity, SensorType? type);
+public sealed record TelemetryAggregateParamsDto(Guid equipmentId, Guid lineId, DateTime Start, DateTime Finish, TelemetryGranularity Granularity, SensorType? type);
 
 
 /// <summary>

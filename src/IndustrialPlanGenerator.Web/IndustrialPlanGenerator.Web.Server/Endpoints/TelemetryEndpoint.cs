@@ -57,8 +57,7 @@ public static class TelemetryEndpoints
     /// <summary>
     /// Obtener agregados de los sensores
     /// </summary>
-    /// <param name="id"> id del sensor</param>
-    /// <param name="name"> nombre del sensor</param>
+    /// <param name="equipmentId"> id del equipo</param>
     /// <param name="lineId"> id de la linea</param>
     /// <param name="start"> Tiempo de inicio del muestreo (ISO 8601)</param>
     /// <param name="finish"> Tiempo final del muestreo (ISO 8601)</param>
@@ -68,7 +67,7 @@ public static class TelemetryEndpoints
     /// <param name="service"> servicio de Telemetria</param>
     /// <returns></returns>
     private static async Task<Results<Ok<TelemetryAggregatesInfoDto>, UnauthorizedHttpResult>> GetTelemetryAggregates(
-        Guid id, string name, Guid lineId, DateTime start, DateTime finish, 
+        Guid equipmentId, Guid lineId, DateTime start, DateTime finish, 
         string granularity, SensorType? type, ClaimsPrincipal user, ITelemetryService service)
     {
         // Parse granularity
@@ -79,7 +78,7 @@ public static class TelemetryEndpoints
             month: granularity?.Equals("month", StringComparison.OrdinalIgnoreCase) ?? false
         );
 
-        var parameters = new TelemetryAggregateParamsDto(id, name, lineId, start, finish, gran, type);
+        var parameters = new TelemetryAggregateParamsDto(equipmentId, lineId, start, finish, gran, type);
         var (Informacion, Unauthorized) = await service.GetTelemetryAggregates(parameters, user);
         
         if(Unauthorized)

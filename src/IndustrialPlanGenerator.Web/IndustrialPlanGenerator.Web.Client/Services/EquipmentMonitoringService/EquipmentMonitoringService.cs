@@ -96,15 +96,14 @@ public sealed class EquipmentMonitoringService(HttpClient http, ILocalStorageSer
 
     /// <summary>
     /// Builds the TEL-2 URL. The API declares the parameters as individual query values on a GET
-    /// (id, name, lineId, start, finish, granularity, type), where granularity is a single string:
+    /// (equipmentId, lineId, start, finish, granularity, type), where granularity is a single string:
     /// hour, day, week or month. If the binding of the API changes, this is the only place to adjust.
     /// </summary>
     private static string BuildAggregateUrl(TelemetryAggregateParamsDto p)
     {
         var query = new List<string>
         {
-            $"id={p.id}",
-            $"name={Uri.EscapeDataString(p.Name ?? string.Empty)}",
+            $"equipmentId={p.equipmentId}",
             $"lineId={p.lineId}",
             $"start={Uri.EscapeDataString(FormatUtc(p.Start))}",
             $"finish={Uri.EscapeDataString(FormatUtc(p.Finish))}",

@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Web;
 using Blazored.LocalStorage;
+using IndustrialPlanGenerator.Domain.Enums;
 using IndustrialPlanGenerator.Services.Contracts.EquipmentStatus;
 using IndustrialPlanGenerator.Services.Contracts.Lines;
 using IndustrialPlanGenerator.Services.Contracts.Sensors;
@@ -61,7 +62,7 @@ public sealed class EquipmentMonitoringServiceTests
 
     // The default granularity is "day": the service requires exactly one flag, so an all-false default would throw.
     private static TelemetryAggregateParamsDto Params(DateTime start, DateTime finish, TelemetryGranularity? granularity = null) =>
-        new(SensorId, "temperature", LineId, start, finish,
+        new(SensorId, LineId, start, finish,
             granularity ?? new TelemetryGranularity(false, true, false, false), null);
 
     private static DateTime Utc(int year, int month, int day, int hour = 0) =>
@@ -244,8 +245,7 @@ public sealed class EquipmentMonitoringServiceTests
 
         Assert.Equal(HttpMethod.Get, request.Method);
         Assert.Equal("/api/telemetria/agregado", request.Uri.AbsolutePath);
-        Assert.Equal(SensorId.ToString(), query["id"]);
-        Assert.Equal("temperature", query["name"]);
+        Assert.Equal(SensorId.ToString(), query["equipmentId"]);
         Assert.Equal(LineId.ToString(), query["lineId"]);
         Assert.Equal("day", query["granularity"]);
         Assert.Null(query["granularity.hour"]); // The old flag-style keys are gone.
@@ -325,15 +325,15 @@ public sealed class EquipmentMonitoringServiceTests
     }
 
     [Fact]
-    public async Task LoadAggregateAsync_EscapesName()
+    public async Task LoadAggregateAsync_EscapesType()
     {
         var handler = Respond(_ => Json(new TelemetryAggregatesInfoDto(0, 0, 0, 0)));
-        var parameters = Params(Utc(2025, 1, 1), Utc(2025, 1, 2)) with { Name = "temp & pressure=1" };
+        var parameters = Params(Utc(2025, 1, 1), Utc(2025, 1, 2)) with { type = SensorType.Temperature };
 
         await CreateService(handler).LoadAggregateAsync(parameters);
 
         // If the value were not escaped, "&" would split it into a separate parameter.
-        Assert.Equal("temp & pressure=1", Query(handler.Single)["name"]);
+        Assert.Equal(SensorType.Temperature.ToString(), Query(handler.Single)["type"]);
     }
 
     [Fact]
