@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using IndustrialPlanGenerator.Domain.Enums;
 using IndustrialPlanGenerator.Services.Contracts.Lines;
 using IndustrialPlanGenerator.Web.Client.Components.Table;
 using IndustrialPlanGenerator.Web.Client.Services.ReportsService;
@@ -38,6 +39,11 @@ public partial class ReportsPage : IAsyncDisposable
     // Both selections live in the page, so they survive a change of section.
     private Guid _selectedLineId;
     private readonly HashSet<Guid> _selectedLineIds = [];
+
+    // Plans of the line in _plansLineId, used by the plan filter of the performance report.
+    private IReadOnlyList<PlanReportModel> _plans = [];
+    private Guid? _plansLineId;
+    private Guid _selectedPlanId;
 
     private ReportTable? _report;
     private SortableTable? _table;
@@ -165,6 +171,7 @@ public partial class ReportsPage : IAsyncDisposable
         {
             "plans" => BuildPlansReportAsync(ct),
             "executed-tasks" => BuildExecutedTasksReportAsync(ct),
+            "performance" => BuildPerformanceReportAsync(ct),
             _ => Task.FromResult<ReportTable?>(null)
         };
 
@@ -222,6 +229,64 @@ public partial class ReportsPage : IAsyncDisposable
             "Task",
             ["System", "Criticality", "Executions"],
             rows);
+    }
+
+    /// <summary>Operator performance (RF-20): compliance of each operator in the selected plan.</summary>
+    private async Task<ReportTable?> BuildPerformanceReportAsync(CancellationToken ct)
+    {
+        var line = _lines!.First(l => l.Id == _selectedLineId);
+
+        // The plans are loaded again only when the line changes; the newest one is selected.
+        if (_plansLineId != line.Id)
+        {
+            var plans = await ReportsService.LoadLinePlansAsync(line.Id, ct);
+            ct.ThrowIfCancellationRequested();
+
+            _plans = plans.OrderByDescending(p => p.CreationDate).ToArray();
+            _plansLineId = line.Id;
+            _selectedPlanId = _plans.Count > 0 ? _plans[0].PlanId : Guid.Empty;
+        }
+
+        string[] titles = ["Total", "Low", "Medium", "High"];
+
+        var plan = _plans.FirstOrDefault(p => p.PlanId == _selectedPlanId);
+        if (plan is null)
+            return new ReportTable($"Operator performance - {line.Name}", "Operator", titles, []);
+
+        var title = $"Operator performance - {line.Name} - plan {PlanLabel(plan)}";
+        var operators = await ReportsService.LoadOperatorPerformanceAsync(line.Id, plan.PlanId, ct);
+
+        var rows = operators
+            .OrderBy(o => o.OperatorName)
+            .Select(o => new[]
+            {
+                o.OperatorName,
+                RateText(o.Total),
+                RateText(ComplianceOf(o, Criticality.Low)),
+                RateText(ComplianceOf(o, Criticality.Medium)),
+                RateText(ComplianceOf(o, Criticality.High))
+            })
+            .ToArray();
+
+        return new ReportTable(title, "Operator", titles, rows);
+    }
+
+    private static ComplianceModel? ComplianceOf(OperatorPerformanceModel performance, Criticality criticality) =>
+        performance.ByCriticality.FirstOrDefault(c => c.Criticality == criticality)?.Compliance;
+
+    /// <summary>Empty when there are no executions, so the table places it last.</summary>
+    private static string RateText(ComplianceModel? compliance) =>
+        compliance?.Rate is double rate ? $"{Math.Round(rate * 100):0}%" : "";
+
+    /// <summary>Date and creator, numbered when two plans of the line share both.</summary>
+    private string PlanLabel(PlanReportModel plan)
+    {
+        var label = $"{plan.CreationDate:yyyy-MM-dd} - {plan.CreatorName}";
+        var twins = _plans
+            .Where(p => p.CreationDate == plan.CreationDate && p.CreatorName == plan.CreatorName)
+            .ToList();
+
+        return twins.Count > 1 ? $"{label} #{twins.IndexOf(plan) + 1}" : label;
     }
 
     private async Task ExportAsync()

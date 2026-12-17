@@ -1,5 +1,7 @@
 @page "/reports"
 @attribute [Authorize(Roles = "Administrator,Technician,PlantManager")]
+@using Microsoft.AspNetCore.Authorization
+@using IndustrialPlanGenerator.Web.Client.Components.Table
 
 <PageTitle>Reports</PageTitle>
 
@@ -62,6 +64,20 @@
                             }
                         </select>
                     </div>
+
+                    @if (_current.Slug == "performance" && _plansLineId == _selectedLineId && _plans.Count > 0)
+                    {
+                        <div>
+                            <label class="form-label" for="plan-filter">Plan</label>
+                            <select id="plan-filter" class="form-control"
+                                    @bind="_selectedPlanId" @bind:after="LoadReportAsync">
+                                @foreach (var plan in _plans)
+                                {
+                                    <option value="@plan.PlanId">@PlanLabel(plan)</option>
+                                }
+                            </select>
+                        </div>
+                    }
                 }
             </div>
         }
