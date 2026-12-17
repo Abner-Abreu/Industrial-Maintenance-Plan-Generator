@@ -69,6 +69,7 @@ builder.Services.AddScoped<IReInspectionsService, ReInspectionsService>();
 builder.Services.AddScoped<ILinePlansService, LinePlansService>();
 // builder.Services.AddScoped<ILinePlansService, MockLinePlansService>();
 
-builder.Services.AddScoped<IReportsService, MockReportsService>();
+builder.Services.AddScoped<IReportsService, ReportsService>();
+// builder.Services.AddScoped<IReportsService, MockReportsService>();
 
 await builder.Build().RunAsync();
