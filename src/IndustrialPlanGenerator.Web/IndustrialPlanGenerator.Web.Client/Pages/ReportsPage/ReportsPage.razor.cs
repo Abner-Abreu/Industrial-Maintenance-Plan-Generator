@@ -81,7 +81,6 @@ public partial class ReportsPage : IAsyncDisposable
             if (_lines.Count > 0)
             {
                 _selectedLineId = _lines[0].Id;
-                _selectedLineIds.UnionWith(_lines.Select(l => l.Id));
             }
         }
         catch (Exception ex) when (ex is HttpRequestException or UnauthorizedAccessException or OperationCanceledException)
@@ -150,7 +149,9 @@ public partial class ReportsPage : IAsyncDisposable
         }
         catch (UnauthorizedAccessException)
         {
-            _error = "You do not have access to the reports of this line.";
+            _error = _current.MultiLine
+                ? "You do not have access to the reports of one of the selected lines."
+                : "You do not have access to the reports of this line.";
             _canRetry = false;
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
@@ -173,6 +174,8 @@ public partial class ReportsPage : IAsyncDisposable
             "executed-tasks" => BuildExecutedTasksReportAsync(ct),
             "performance" => BuildPerformanceReportAsync(ct),
             "reinspection" => BuildReinspectionReportAsync(ct),
+            "correlation" => BuildCorrelationReportAsync(ct),
+            "non-compliance" => BuildNonComplianceReportAsync(ct),
             _ => Task.FromResult<ReportTable?>(null)
         };
 
@@ -263,17 +266,18 @@ public partial class ReportsPage : IAsyncDisposable
             {
                 o.OperatorName,
                 RateText(o.Total),
-                RateText(ComplianceOf(o, Criticality.Low)),
-                RateText(ComplianceOf(o, Criticality.Medium)),
-                RateText(ComplianceOf(o, Criticality.High))
+                RateText(ComplianceOf(o.ByCriticality, Criticality.Low)),
+                RateText(ComplianceOf(o.ByCriticality, Criticality.Medium)),
+                RateText(ComplianceOf(o.ByCriticality, Criticality.High))
             })
             .ToArray();
 
         return new ReportTable(title, "Operator", titles, rows);
     }
 
-    private static ComplianceModel? ComplianceOf(OperatorPerformanceModel performance, Criticality criticality) =>
-        performance.ByCriticality.FirstOrDefault(c => c.Criticality == criticality)?.Compliance;
+    private static ComplianceModel? ComplianceOf(
+        IReadOnlyList<CriticalityComplianceModel> levels, Criticality criticality) =>
+        levels.FirstOrDefault(c => c.Criticality == criticality)?.Compliance;
 
     /// <summary>Empty when there are no executions, so the table places it last.</summary>
     private static string RateText(ComplianceModel? compliance) =>
@@ -321,6 +325,66 @@ public partial class ReportsPage : IAsyncDisposable
         return shift.Requesters
             .OrderBy(r => r.OperatorName)
             .Select(r => new[] { r.OperatorName, shift.ShiftName, RateText(r.Compliance), average, requested });
+    }
+
+    /// <summary>Criticality and performance (RF-22): compliance by criticality level in each line.</summary>
+    private async Task<ReportTable?> BuildCorrelationReportAsync(CancellationToken ct)
+    {
+        var (lineIds, scope) = SelectedLines();
+        var lines = await ReportsService.LoadCriticalityCorrelationAsync(lineIds, ct);
+
+        var rows = lines
+            .OrderBy(l => l.LineName)
+            .Select(l => new[]
+            {
+                l.LineName,
+                RateText(ComplianceOf(l.Levels, Criticality.Low)),
+                RateText(ComplianceOf(l.Levels, Criticality.Medium)),
+                RateText(ComplianceOf(l.Levels, Criticality.High))
+            })
+            .ToArray();
+
+        return new ReportTable(
+            $"Criticality and performance - {scope}",
+            "Line",
+            ["Low", "Medium", "High"],
+            rows);
+    }
+
+    /// <summary>Least fulfilled tasks (RF-22): top 10 of the checked lines, highest non-compliance first.</summary>
+    private async Task<ReportTable?> BuildNonComplianceReportAsync(CancellationToken ct)
+    {
+        var (lineIds, scope) = SelectedLines();
+        var tasks = await ReportsService.LoadTopNonComplianceTasksAsync(lineIds, ct: ct);
+
+        var rows = tasks
+            .OrderByDescending(t => 1 - t.Compliance.Rate)
+            .Select(t => new[]
+            {
+                t.Description,
+                t.LineName,
+                t.TechnicianName ?? "",
+                t.Compliance.Rate is double rate ? $"{Math.Round((1 - rate) * 100):0}%" : ""
+            })
+            .ToArray();
+
+        return new ReportTable(
+            $"Least fulfilled tasks - {scope}",
+            "Task",
+            ["Line", "Technician", "Non-compliance"],
+            rows);
+    }
+
+    /// <summary>The checked lines and how to name them in the title of the report.</summary>
+    private (IReadOnlyList<Guid> Ids, string Scope) SelectedLines()
+    {
+        var selected = _lines!.Where(l => _selectedLineIds.Contains(l.Id)).ToList();
+
+        var scope = selected.Count == _lines!.Count ? "all lines"
+            : selected.Count <= 3 ? string.Join(", ", selected.Select(l => l.Name))
+            : $"{selected.Count} lines";
+
+        return (selected.Select(l => l.Id).ToArray(), scope);
     }
 
     private async Task ExportAsync()
